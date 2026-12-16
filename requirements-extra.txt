@@ -1,0 +1,15 @@
+# Optional extras, installed best-effort by `bin/demo setup` (a failure here is a warning, never
+# fatal: confluent-kafka and some mkdocs plugins can need a compiler or wheels that a host lacks).
+# The core stack is requirements.txt.
+
+# Docs (optional — needed only for mkdocs serve/build)
+mkdocs>=1.6,<2.0
+mkdocs-material>=9.7,<10.0
+mkdocs-glightbox>=0.5,<1.0
+mkdocs-git-revision-date-localized-plugin>=1.6,<2.0
+pymdown-extensions>=10.0,<13.0
+
+# Optional Kafka add-on (03-kafka/csv_to_kafka.py): typed Avro via Schema Registry.
+# AvroSerializer needs fastavro; requests/authlib/cachetools are already pulled in.
+confluent-kafka>=2.5,<3.0
+fastavro>=1.9,<2.0

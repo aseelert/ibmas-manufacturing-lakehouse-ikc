@@ -1,0 +1,538 @@
+# =============================================================================
+#  docker/docker-compose.yml — Medallion Lakehouse local stack
+# -----------------------------------------------------------------------------
+#  Location  : docker/docker-compose.yml
+#  Repository: https://github.com/aseelert/ibmas-manufacturing-lakehouse-ikc
+#  Project   : Medallion Lakehouse — dbt + IKC demo
+#  Author    : Alexander Seelert
+#
+#  ╔══════════════════════════════════════════════════════════════════════════╗
+#  ║  MAC / LOCAL DOCKER ONLY  ─  do NOT run on OpenShift / cpd-instance    ║
+#  ╚══════════════════════════════════════════════════════════════════════════╝
+#
+#  ONE FILE — all services share the project network "lakehouse".
+#
+#  COMPOSE-NATIVE RULES THAT THIS FILE FOLLOWS
+#  ─────────────────────────────────────────────────────────────────────────
+#  1. NO `container_name:` PINS.  Compose names containers
+#     "<project>-<service>-<n>" (project = the `name:` below, so e.g.
+#     ibmas-manufacturing-lakehouse-ikc-om-ingestion-1).  A pinned name defeats
+#     compose's own naming, blocks a second instance of the project, and
+#     tempts scripts into `docker exec <fixed-name>`.  Anything that needs to
+#     reach a container must use `docker compose exec <service>` (host side)
+#     or the SERVICE NAME over the "lakehouse" network (container side).
+#     Nothing in this stack requires a fixed container name.
+#
+#  2. SERVICE NAME, NOT localhost.  Every service is on the explicit `lakehouse`
+#     network, so container→container traffic uses the service name and the
+#     INTERNAL port (metabase:3000, om-mysql:3306, openmetadata-server:8585,
+#     om-elasticsearch:9200, marquez-api:5020).  The published host ports below
+#     exist only for humans and host-side tools — and are bound to 127.0.0.1,
+#     so nothing on the local network can reach them (Metabase/OpenMetadata/
+#     Airflow carry demo logins; Elasticsearch has no auth at all).
+#
+#  5. LEAST PRIVILEGE FOR SECRETS.  No service gets the whole ../.env
+#     (env_file) and nothing mounts the repo: a service lists exactly the
+#     variables it reads, as ${VAR:-} interpolated from the environment, and
+#     mounts only what it needs (Metabase: ../certs).  `bin/demo docker up`
+#     exports .env first; a raw compose call needs `--env-file .env` from the
+#     repo root.
+#
+#  3. NO `profiles:`.  Deliberate.  `docker compose config --volumes` and
+#     `docker compose ps --services` only render services in ACTIVE profiles,
+#     so a service parked behind an inactive profile would silently drop out of
+#     the volume list that `bin/demo reset` uses to wipe state.  If a profile is
+#     ever added here, reset MUST enumerate volumes with `--profile '*'`
+#     (or from an explicit literal list) — see docs/_pending/bin-demo-docker.patch.md.
+#
+#  4. Long-form `depends_on` with `condition: service_healthy` wherever a
+#     readiness order actually matters, and a healthcheck on every service that
+#     something else waits on.
+#
+#  SERVICES & ENDPOINTS
+#  ─────────────────────────────────────────────────────────────────────────
+#  Marquez API    : http://localhost:5020    ← OPENLINEAGE_URL (direct)
+#  Marquez Web    : http://localhost:3002    ← lineage browser
+#  Metabase       : http://localhost:3003    ← BI dashboards
+#    email:    admin@admin.com  (MB_SETUP_EMAIL in .env, default admin@admin.com)
+#    password: admin12345       (MB_SETUP_PASSWORD in .env, default admin12345)
+#  OpenMetadata   : http://localhost:8595    ← catalog + dbt lineage
+#    email:    admin@open-metadata.org
+#    password: admin
+#    Airflow UI   : http://localhost:8097
+#
+#  LINEAGE FLOW
+#    dbt / Spark  →  marquez-api :5020  (live, direct — no proxy needed)
+#    OpenMetadata gets lineage via ingestion workflow (not live HTTP):
+#      bash docker/openmetadata/ingestion/run-ingestion.sh
+#
+#  PORTS — this project only (no conflicts with ibmas-watsonxdata-dbt)
+#    ibmas-watsonxdata-dbt uses: 5010/5012/3001/3000/8082/8585/8080/9200/3306
+#    this project uses:          5020/5022/3002/3003/8595/8097/9230
+#    (5000=macOS AirPlay · 5001/5011=OrbStack on Apple Silicon)
+#
+#  QUICK START
+#    docker compose -f docker/docker-compose.yml up -d
+#    OPENLINEAGE_URL=http://localhost:5020   # set in .env
+#
+#  START LIGHTWEIGHT (Marquez + Metabase only)
+#    docker compose -f docker/docker-compose.yml up -d \
+#      marquez-db marquez-api marquez-web \
+#      metabase-db metabase metabase-provision
+#
+#  STOP / REMOVE
+#    docker compose -f docker/docker-compose.yml down
+#    docker compose -f docker/docker-compose.yml down -v   # also removes all data
+# =============================================================================
+
+name: ibmas-lakehouse-demo
+
+networks:
+  # Explicit, named, and attached to EVERY service — this is what makes
+  # container-to-container DNS by service name work under OrbStack.
+  lakehouse:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: "172.16.50.0/24"
+
+volumes:
+  # Marquez
+  marquez-db-data:
+  # Metabase
+  metabase-db-data:
+  # OpenMetadata
+  om-mysql-data:
+  om-es-data:
+  om-ingestion-dag-airflow:
+  om-ingestion-dags:
+  om-ingestion-tmp:
+
+services:
+
+# =============================================================================
+#  SECTION 1 — MARQUEZ (OpenLineage collector + lineage web UI)
+#  Host ports: API 5020 · admin 5022 · web 3002
+# =============================================================================
+
+  marquez-db:
+    image: postgres:18.6
+    platform: linux/amd64
+    environment:
+      POSTGRES_USER: marquez
+      POSTGRES_PASSWORD: marquez
+      POSTGRES_DB: marquez
+    volumes:
+      - marquez-db-data:/var/lib/postgresql
+    networks:
+      - lakehouse
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "marquez"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+  marquez-api:
+    image: marquezproject/marquez:0.51.1
+    # amd64-only image — emulated on Apple Silicon under OrbStack.
+    platform: linux/amd64
+    depends_on:
+      marquez-db:
+        condition: service_healthy
+    environment:
+      MARQUEZ_PORT: "5020"
+      MARQUEZ_ADMIN_PORT: "5022"
+      POSTGRES_HOST: marquez-db
+      POSTGRES_PORT: "5432"
+    ports:
+      - "127.0.0.1:5020:5020"
+      - "127.0.0.1:5022:5022"
+    networks:
+      - lakehouse
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:5020/api/v1/namespaces"]
+      interval: 15s
+      timeout: 10s
+      retries: 8
+      start_period: 45s
+    restart: unless-stopped
+
+  marquez-web:
+    image: marquezproject/marquez-web:0.51.1
+    # amd64-only image — emulated on Apple Silicon under OrbStack.
+    platform: linux/amd64
+    depends_on:
+      marquez-api:
+        condition: service_healthy
+    environment:
+      # Service name on the lakehouse network — never localhost.
+      MARQUEZ_HOST: marquez-api
+      MARQUEZ_PORT: "5020"
+      WEB_PORT: "3000"
+    ports:
+      - "127.0.0.1:3002:3000"
+    networks:
+      - lakehouse
+    # No healthcheck: nothing in the stack waits on marquez-web, and the image
+    # ships neither curl nor wget, so any probe would only mark it permanently
+    # unhealthy.  Readiness is the browser opening http://localhost:3002.
+    restart: unless-stopped
+
+# =============================================================================
+#  SECTION 2 — METABASE (BI dashboards — auto-provisioned on first boot)
+#  Host port: 3003
+#  Login:     admin@admin.com / admin12345
+#             (MB_SETUP_EMAIL / MB_SETUP_PASSWORD in .env — same defaults as
+#              the ibmas-watsonxdata-dbt reference project)
+#
+#  Dashboards (all auto-created on first boot):
+#    🏅 Medallion Story: Bronze→Silver→Gold   (3×3 grid, benefit per layer)
+#    🏭 Production Quality KPI                (Gold + Silver + Bronze)
+#    📋 Complaint & Quality Analysis          (Gold + Silver + Bronze)
+#    ⚙️  Machine OEE & Availability           (Gold + Silver + Bronze)
+#    📊 Medallion Lakehouse Overview          (cross-domain executive view)
+#
+#  IDEMPOTENT: re-run provision with:
+#    bin/demo docker up metabase-provision
+#    (raw compose, from the repo root: docker compose --env-file .env \
+#       -f docker/docker-compose.yml up metabase-provision)
+# =============================================================================
+
+  metabase-db:
+    image: postgres:18.6
+    platform: linux/amd64
+    environment:
+      POSTGRES_USER: metabase
+      POSTGRES_PASSWORD: metabase
+      POSTGRES_DB: metabase
+    volumes:
+      - metabase-db-data:/var/lib/postgresql
+    networks:
+      - lakehouse
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "metabase"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+  metabase:
+    image: metabase/metabase:v0.64.2.5
+    # amd64-only build is the one this stack is pinned against.
+    platform: linux/amd64
+    depends_on:
+      metabase-db:
+        condition: service_healthy
+    # No env_file: the server needs nothing from .env. The CA path is the
+    # container-side one under the certs/ mount below (entrypoint.sh resolves it).
+    environment:
+      WXD_SSL_VERIFY: certs/watsonxdata-ca.pem
+      MB_DB_TYPE: postgres
+      MB_DB_DBNAME: metabase
+      MB_DB_PORT: "5432"
+      MB_DB_USER: metabase
+      MB_DB_PASS: metabase
+      # Service name on the lakehouse network — never localhost.
+      MB_DB_HOST: metabase-db
+      MB_JETTY_PORT: "3000"
+      MB_PASSWORD_COMPLEXITY: weak
+    entrypoint: ["/bin/sh", "/scripts/entrypoint.sh"]
+    volumes:
+      - ./metabase/entrypoint.sh:/scripts/entrypoint.sh:ro
+      # certs/ only — the repo root holds .env, its backups and .state/kubeconfig.
+      - ../certs:/project/certs:ro
+    ports:
+      - "127.0.0.1:3003:3000"
+    networks:
+      - lakehouse
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:3000/api/health"]
+      interval: 20s
+      timeout: 10s
+      retries: 10
+      start_period: 90s
+    restart: unless-stopped
+
+  metabase-provision:
+    image: python:3.12-slim
+    # Exactly what provision.py reads — no env_file (that would hand the
+    # container every secret in .env, the OpenShift password included).
+    # Interpolated from the environment `bin/demo docker up` exports from .env.
+    environment:
+      # Service name + INTERNAL port (the published 3003 is loopback-only).
+      MB_URL: "http://metabase:3000"
+      # An unset variable still arrives as "" (compose cannot omit it), so each
+      # carries provision.py's own default — "" would override it there.
+      MB_SETUP_EMAIL: ${MB_SETUP_EMAIL:-admin@admin.com}
+      MB_SETUP_PASSWORD: ${MB_SETUP_PASSWORD:-admin12345}
+      MB_SITE_NAME: ${MB_SITE_NAME:-Medallion Lakehouse Demo}
+      MB_DB_NAME: ${MB_DB_NAME:-watsonx.data (Presto)}
+      MB_KEEP_SAMPLE_CONTENT: ${MB_KEEP_SAMPLE_CONTENT:-}
+      MB_DB_ADD_ATTEMPTS: ${MB_DB_ADD_ATTEMPTS:-20}
+      MB_DB_ADD_INTERVAL: ${MB_DB_ADD_INTERVAL:-15}
+      MB_DB_ADD_DEADLINE: ${MB_DB_ADD_DEADLINE:-300}
+      WXD_SCHEMA: ${WXD_SCHEMA:-dbt_lh}
+      WXD_SPARK_SCHEMA: ${WXD_SPARK_SCHEMA:-spark_lh}
+      WXD_KAFKA_MERGE_SCHEMA: ${WXD_KAFKA_MERGE_SCHEMA:-kafka_lh}
+      MB_USE_CASES: ${MB_USE_CASES:-dbt,spark,kafka}
+      WXD_METABASE_SCHEMA: ${WXD_METABASE_SCHEMA:-}
+      WXD_HOST: ${WXD_HOST:-}
+      WXD_PORT: ${WXD_PORT:-443}
+      WXD_USER: ${WXD_USER:-ibmlhapikey_cpadmin}
+      WXD_CATALOG: ${WXD_CATALOG:-iceberg_data}
+      WXD_INSTANCE_ID: ${WXD_INSTANCE_ID:-}
+      WXD_API_KEY: ${WXD_API_KEY:-}
+      # MB_SETUP_EMAIL and MB_SETUP_PASSWORD come from .env.
+      # Defaults match the ibmas-watsonxdata-dbt reference project:
+      #   admin@admin.com / admin12345
+      # MB_PASSWORD_COMPLEXITY=weak (set on the metabase service) allows
+      # admin12345 to pass Metabase's password-complexity check.
+    entrypoint: ["python", "/scripts/provision.py"]
+    volumes:
+      - ./metabase/provision.py:/scripts/provision.py:ro
+    networks:
+      - lakehouse
+    depends_on:
+      metabase:
+        condition: service_healthy
+    # One-shot job: it must not be resurrected after it exits.
+    restart: "no"
+
+# =============================================================================
+#  SECTION 3 — OPENMETADATA 2.0.7 (catalog + dbt lineage via ingestion)
+#  Host ports: UI 8595 · admin 8596 · Airflow 8097
+#  Login: admin@open-metadata.org / admin
+#
+#  Lineage ingested via:  bash docker/openmetadata/ingestion/run-ingestion.sh
+#  Service names prefixed "om-" to avoid name collisions.
+#
+#  NOTE: OpenMetadata 2.0.7 is paired with Elasticsearch 9.3.0 (the 1.3.x-era
+#        "ES 8.11.0, not 9.x" constraint no longer applies).  Security is off
+#        (xpack.security.enabled=false) for the single-node dev setup.
+#        cluster.routing.allocation.disk.threshold_enabled=false is set to
+#        avoid read-only mode when disk usage exceeds 95% on dev machines.
+#        [unverified] against a live 2.0.7 + ES 9.3.0 start on this host.
+#
+#  The OpenMetadata 2.0.7 images are published for amd64 only, hence the
+#  explicit `platform: linux/amd64` on every om-* service.
+# =============================================================================
+
+  om-mysql:
+    image: docker.getcollate.io/openmetadata/db:2.0.7
+    platform: linux/amd64
+    command: "--sort_buffer_size=10M"
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: password
+    expose:
+      - 3306
+    volumes:
+      - om-mysql-data:/var/lib/mysql
+    networks:
+      - lakehouse
+    healthcheck:
+      test: ["CMD", "mysql", "--user=root", "--password=password", "--silent",
+             "--execute", "use openmetadata_db"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+
+  om-elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.3.0
+    # No `platform: linux/amd64`: ES 9 ships arm64, and under amd64 emulation it
+    # aborts at boot ("seccomp unavailable"). Runs natively on Apple Silicon.
+    environment:
+      - discovery.type=single-node
+      - ES_JAVA_OPTS=-Xms1024m -Xmx1024m
+      - xpack.security.enabled=false
+      - cluster.routing.allocation.disk.threshold_enabled=false
+    networks:
+      - lakehouse
+    ports:
+      - "127.0.0.1:9230:9200"
+      - "127.0.0.1:9330:9300"
+    healthcheck:
+      test: ["CMD-SHELL",
+             "curl -s http://localhost:9200/_cluster/health | grep -qE 'green|yellow'"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 45s
+    volumes:
+      - om-es-data:/usr/share/elasticsearch/data
+    restart: unless-stopped
+
+  om-execute-migrate-all:
+    image: docker.getcollate.io/openmetadata/server:2.0.7
+    platform: linux/amd64
+    command: "./bootstrap/openmetadata-ops.sh migrate"
+    environment:
+      SERVER_PORT: "8585"
+      SERVER_ADMIN_PORT: "8586"
+      LOG_LEVEL: INFO
+      MIGRATION_LIMIT_PARAM: "1200"
+      AUTHORIZER_CLASS_NAME: org.openmetadata.service.security.DefaultAuthorizer
+      AUTHORIZER_REQUEST_FILTER: org.openmetadata.service.security.JwtFilter
+      AUTHORIZER_ADMIN_PRINCIPALS: "[admin]"
+      AUTHORIZER_ALLOWED_REGISTRATION_DOMAIN: '["all"]'
+      AUTHORIZER_INGESTION_PRINCIPALS: "[ingestion-bot]"
+      AUTHORIZER_PRINCIPAL_DOMAIN: open-metadata.org
+      AUTHENTICATION_PROVIDER: basic
+      AUTHENTICATION_PUBLIC_KEYS: "[http://openmetadata-server:8585/api/v1/system/config/jwks]"
+      AUTHENTICATION_AUTHORITY: https://accounts.google.com
+      AUTHENTICATION_SESSION_EXPIRY: ${AUTHENTICATION_SESSION_EXPIRY:-604800}
+      AUTHENTICATION_MAX_ACTIVE_SESSIONS_PER_USER: ${AUTHENTICATION_MAX_ACTIVE_SESSIONS_PER_USER:-5}
+      RSA_PUBLIC_KEY_FILE_PATH: ./conf/public_key.der
+      RSA_PRIVATE_KEY_FILE_PATH: ./conf/private_key.der
+      JWT_ISSUER: open-metadata.org
+      JWT_KEY_ID: Gb389a-9f76-gdjs-a92j-0242bk94356
+      PIPELINE_SERVICE_CLIENT_ENDPOINT: http://om-ingestion:8080
+      SERVER_HOST_API_URL: http://openmetadata-server:8585/api
+      PIPELINE_SERVICE_CLIENT_VERIFY_SSL: "no-ssl"
+      DB_DRIVER_CLASS: com.mysql.cj.jdbc.Driver
+      DB_SCHEME: mysql
+      DB_PARAMS: "allowPublicKeyRetrieval=true&useSSL=false&serverTimezone=UTC"
+      DB_USER: openmetadata_user
+      DB_USER_PASSWORD: openmetadata_password
+      DB_HOST: om-mysql
+      DB_PORT: "3306"
+      OM_DATABASE: openmetadata_db
+      ELASTICSEARCH_HOST: om-elasticsearch
+      ELASTICSEARCH_PORT: "9200"
+      ELASTICSEARCH_SCHEME: http
+      SEARCH_TYPE: elasticsearch
+      PIPELINE_SERVICE_CLIENT_ENABLED: "true"
+      PIPELINE_SERVICE_CLIENT_CLASS_NAME: org.openmetadata.service.clients.pipeline.airflow.AirflowRESTClient
+      AIRFLOW_USERNAME: admin
+      AIRFLOW_PASSWORD: admin
+      FERNET_KEY: ${OM_FERNET_KEY:-}
+      SECRET_MANAGER: db
+    depends_on:
+      om-elasticsearch:
+        condition: service_healthy
+      om-mysql:
+        condition: service_healthy
+    networks:
+      - lakehouse
+    # One-shot migration job; openmetadata-server gates on it exiting 0
+    # (`condition: service_completed_successfully`), so it must not restart.
+    restart: "no"
+
+  openmetadata-server:
+    image: docker.getcollate.io/openmetadata/server:2.0.7
+    platform: linux/amd64
+    restart: unless-stopped
+    environment:
+      SERVER_PORT: "8585"
+      SERVER_ADMIN_PORT: "8586"
+      LOG_LEVEL: INFO
+      AUTHORIZER_CLASS_NAME: org.openmetadata.service.security.DefaultAuthorizer
+      AUTHORIZER_REQUEST_FILTER: org.openmetadata.service.security.JwtFilter
+      AUTHORIZER_ADMIN_PRINCIPALS: "[admin]"
+      AUTHORIZER_ALLOWED_REGISTRATION_DOMAIN: '["all"]'
+      AUTHORIZER_INGESTION_PRINCIPALS: "[ingestion-bot]"
+      AUTHORIZER_PRINCIPAL_DOMAIN: open-metadata.org
+      AUTHENTICATION_PROVIDER: basic
+      AUTHENTICATION_PUBLIC_KEYS: "[http://openmetadata-server:8585/api/v1/system/config/jwks]"
+      AUTHENTICATION_AUTHORITY: https://accounts.google.com
+      AUTHENTICATION_SESSION_EXPIRY: ${AUTHENTICATION_SESSION_EXPIRY:-604800}
+      AUTHENTICATION_MAX_ACTIVE_SESSIONS_PER_USER: ${AUTHENTICATION_MAX_ACTIVE_SESSIONS_PER_USER:-5}
+      RSA_PUBLIC_KEY_FILE_PATH: ./conf/public_key.der
+      RSA_PRIVATE_KEY_FILE_PATH: ./conf/private_key.der
+      JWT_ISSUER: open-metadata.org
+      JWT_KEY_ID: Gb389a-9f76-gdjs-a92j-0242bk94356
+      PIPELINE_SERVICE_CLIENT_ENDPOINT: http://om-ingestion:8080
+      PIPELINE_SERVICE_CLIENT_HEALTH_CHECK_INTERVAL: "300"
+      SERVER_HOST_API_URL: http://openmetadata-server:8585/api
+      PIPELINE_SERVICE_CLIENT_VERIFY_SSL: "no-ssl"
+      PIPELINE_SERVICE_CLIENT_ENABLED: "true"
+      PIPELINE_SERVICE_CLIENT_CLASS_NAME: org.openmetadata.service.clients.pipeline.airflow.AirflowRESTClient
+      AIRFLOW_USERNAME: admin
+      AIRFLOW_PASSWORD: admin
+      AIRFLOW_TIMEOUT: "10"
+      FERNET_KEY: ${OM_FERNET_KEY:-}
+      SECRET_MANAGER: db
+      DB_DRIVER_CLASS: com.mysql.cj.jdbc.Driver
+      DB_SCHEME: mysql
+      DB_PARAMS: "allowPublicKeyRetrieval=true&useSSL=false&serverTimezone=UTC"
+      DB_USER: openmetadata_user
+      DB_USER_PASSWORD: openmetadata_password
+      DB_HOST: om-mysql
+      DB_PORT: "3306"
+      OM_DATABASE: openmetadata_db
+      ELASTICSEARCH_HOST: om-elasticsearch
+      ELASTICSEARCH_PORT: "9200"
+      ELASTICSEARCH_SCHEME: http
+      SEARCH_TYPE: elasticsearch
+      OPENMETADATA_HEAP_OPTS: "-Xmx1G -Xms1G"
+    expose:
+      - 8585
+      - 8586
+    ports:
+      - "127.0.0.1:8595:8585"
+      - "127.0.0.1:8596:8586"
+    depends_on:
+      om-elasticsearch:
+        condition: service_healthy
+      om-mysql:
+        condition: service_healthy
+      om-execute-migrate-all:
+        condition: service_completed_successfully
+    networks:
+      - lakehouse
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8586/healthcheck"]
+      interval: 20s
+      timeout: 10s
+      retries: 15
+      start_period: 90s
+
+  om-ingestion:
+    image: docker.getcollate.io/openmetadata/ingestion:2.0.7
+    platform: linux/amd64
+    restart: unless-stopped
+    depends_on:
+      om-elasticsearch:
+        condition: service_healthy
+      om-mysql:
+        condition: service_healthy
+      # The Airflow bootstrap registers itself against the OM API, so wait for
+      # the server to actually answer, not merely to have been created.
+      openmetadata-server:
+        condition: service_healthy
+    environment:
+      AIRFLOW__API__AUTH_BACKENDS: "airflow.api.auth.backend.basic_auth,airflow.api.auth.backend.session"
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__OPENMETADATA_AIRFLOW_APIS__DAG_GENERATED_CONFIGS: /opt/airflow/dag_generated_configs
+      DB_HOST: om-mysql
+      DB_PORT: "3306"
+      AIRFLOW_DB: airflow_db
+      DB_SCHEME: "mysql+mysqldb"
+      DB_USER: airflow_user
+      DB_PASSWORD: airflow_pass
+    entrypoint: /bin/bash
+    command: ["/opt/airflow/ingestion_dependency.sh"]
+    expose:
+      - 8080
+    ports:
+      - "127.0.0.1:8097:8080"
+    networks:
+      - lakehouse
+    volumes:
+      - om-ingestion-dag-airflow:/opt/airflow/dag_generated_configs
+      - om-ingestion-dags:/opt/airflow/dags
+      - om-ingestion-tmp:/tmp
+    # run-ingestion.sh gates on this: it execs `metadata ingest` in here, which
+    # needs the Airflow webserver up.  Probed with python (always present in the
+    # ingestion image) rather than curl/wget, which are not guaranteed.
+    healthcheck:
+      test: ["CMD-SHELL",
+             "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8080/api/v2/monitor/health', timeout=5)\""]
+      interval: 20s
+      timeout: 10s
+      retries: 20
+      start_period: 180s

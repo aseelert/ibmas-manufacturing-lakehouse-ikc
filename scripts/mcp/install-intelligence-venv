@@ -1,0 +1,129 @@
+#!/usr/bin/env zsh
+# install-intelligence-venv — create .venv-intelligence (Python 3.12) and install
+# ibm-watsonx-data-intelligence-mcp-server with the McpError compatibility patch.
+#
+# Run once after cloning, or after upgrading the package.
+# Safe to re-run: patches are idempotent, existing venv is reused.
+
+set -euo pipefail
+root="${0:A:h:h:h}"
+venv="${root}/.venv-intelligence"
+uv_bin="${root}/.venv/bin/uv"
+
+# Fallback to system uv
+if [[ ! -x "${uv_bin}" ]]; then
+  uv_bin="$(command -v uv 2>/dev/null)" || {
+    print -u2 "ERROR: uv not found. Install with: curl -LsSf https://astral.sh/uv/install.sh | sh"
+    exit 1
+  }
+fi
+
+echo "==> Creating .venv-intelligence with Python 3.12..."
+"${uv_bin}" venv "${venv}" --python 3.12 --allow-existing
+
+echo "==> Installing ibm-watsonx-data-intelligence-mcp-server..."
+"${uv_bin}" pip install --python "${venv}" \
+  "ibm-watsonx-data-intelligence-mcp-server" \
+  "httpx"
+
+echo "==> Applying McpError compatibility patch (mcp>=2.x rename + constructor change)..."
+middleware="${venv}/lib/python3.12/site-packages/app/core/middleware.py"
+if [[ ! -f "${middleware}" ]]; then
+  print -u2 "ERROR: middleware.py not found at ${middleware}"
+  exit 1
+fi
+
+# mcp>=2.x renamed McpError -> MCPError AND changed the constructor from
+# McpError(ErrorData(code=..., message=...)) to MCPError(code, message, data).
+# Renaming the import alone is not enough: every raise site still crashes with
+# "MCPError.__init__() missing 1 required positional argument: 'message'".
+# The shim below accepts both call styles.
+# Idempotent: keyed on the "_MCPError" marker.
+if grep -q "_MCPError" "${middleware}"; then
+  echo "    already patched — skipping"
+else
+  python3 - "${middleware}" <<'PY'
+import re, sys, pathlib
+
+SHIM = "\n".join([
+    "from mcp import MCPError as _MCPError  # patched: mcp>=2.x renamed McpError -> MCPError",
+    "",
+    "",
+    "def McpError(*args, **kwargs):  # patched: mcp>=2.x takes (code, message, data)",
+    '    """Accept the old McpError(ErrorData(...)) call style and the new signature."""',
+    '    if len(args) == 1 and not kwargs and hasattr(args[0], "code"):',
+    "        data = args[0]",
+    '        return _MCPError(data.code, data.message, getattr(data, "data", None))',
+    "    return _MCPError(*args, **kwargs)",
+    "",
+])
+
+path = pathlib.Path(sys.argv[1])
+src = path.read_text()
+pattern = r"^from mcp import (?:McpError|MCPError as McpError)$"
+assert re.search(pattern, src, re.M), "McpError import not found - package layout changed"
+path.write_text(re.sub(pattern, lambda _: SHIM, src, count=1, flags=re.M))
+PY
+  echo "    patched: McpError shim accepts ErrorData and (code, message)"
+fi
+
+echo "==> Applying client_params compatibility patch (mcp>=2.x renamed clientInfo/protocolVersion)..."
+detection="${venv}/lib/python3.12/site-packages/app/shared/utils/client_detection.py"
+if [[ ! -f "${detection}" ]]; then
+  print -u2 "ERROR: client_detection.py not found at ${detection}"
+  exit 1
+fi
+
+# Idempotent: only patch if the camelCase attributes are still present.
+if grep -q "client_params\.clientInfo\|client_params\.protocolVersion" "${detection}"; then
+  sed -i '' \
+    -e 's/client_params\.clientInfo/client_params.client_info/g' \
+    -e 's/client_params\.protocolVersion/client_params.protocol_version/g' \
+    "${detection}"
+  echo "    patched: client_params.clientInfo -> .client_info, .protocolVersion -> .protocol_version"
+else
+  echo "    already patched — skipping"
+fi
+
+echo "==> Applying FastMCPValidationError patch (it has no .errors(), unlike pydantic's)..."
+# Without this, ANY bad tool argument surfaces as the useless
+# "'ValidationError' object has no attribute 'errors'" instead of naming the field.
+if grep -q "FastMCP.s ValidationError is NOT pydantic" "${middleware}"; then
+  echo "    already patched — skipping"
+else
+  python3 - "${middleware}" <<'PY'
+import sys, pathlib
+f = pathlib.Path(sys.argv[1]); src = f.read_text()
+old = """        except FastMCPValidationError as e:
+            # FastMCP validation error
+            return self._handle_pydantic_validation_error(e, context)"""
+new = """        except FastMCPValidationError as e:
+            # FastMCP's ValidationError is NOT pydantic's — it has no .errors().
+            # Fall back to its own message so the offending field is still named.
+            self.logger.warning(
+                f"Parameter validation error in {context.method or 'unknown'}: {e}"
+            )
+            raise McpError(
+                ErrorData(code=INVALID_PARAMS, message=f"Parameter validation failed: {e}")
+            ) from e"""
+assert src.count(old) == 1, "unexpected FastMCPValidationError branch"
+f.write_text(src.replace(old, new))
+PY
+  echo "    patched: FastMCPValidationError now reports its own message"
+fi
+
+echo ""
+echo "==> Verifying..."
+"${venv}/bin/python3" -c "
+from app.core.middleware import ValidationErrorHandlingMiddleware
+from app.shared.utils.client_detection import supports_rich_text_format
+from fastmcp import FastMCP
+print('  middleware:       OK')
+print('  client_detection: OK')
+print('  FastMCP:          OK')
+"
+
+bin="${venv}/bin/ibm-watsonx-data-intelligence-mcp-server"
+echo "  binary:      ${bin}"
+echo ""
+echo "Done. Run 'scripts/mcp/launch-mcp ibm-watsonx-data-intelligence' to start."

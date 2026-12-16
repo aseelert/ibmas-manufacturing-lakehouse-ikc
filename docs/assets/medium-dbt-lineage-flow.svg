@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="title desc">
+  <title id="title">dbt lineage flow for watsonx.data and OpenLineage</title>
+  <desc id="desc">A neutral lakehouse lineage flow showing source files, Iceberg raw tables, dbt models on Presto, OpenLineage events, Marquez, and IBM Manta Data Lineage.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#2b5f87"/>
+    </marker>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#0f172a" flood-opacity="0.16"/>
+    </filter>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f7fbff"/>
+      <stop offset="100%" stop-color="#eef7f1"/>
+    </linearGradient>
+  </defs>
+  <rect width="1600" height="900" fill="url(#bg)"/>
+  <text x="80" y="88" font-family="Inter, Arial, sans-serif" font-size="46" font-weight="700" fill="#172033">From dbt Run to Governed Lineage</text>
+  <text x="82" y="126" font-family="Inter, Arial, sans-serif" font-size="22" fill="#4b5b6f">One execution path, two lineage targets: open source Marquez and IBM Manta Data Lineage.</text>
+
+  <g font-family="Inter, Arial, sans-serif" filter="url(#shadow)">
+    <rect x="76" y="230" width="245" height="170" rx="12" fill="#ffffff" stroke="#c6d4df"/>
+    <text x="105" y="280" font-size="24" font-weight="700" fill="#172033">Source data</text>
+    <text x="105" y="318" font-size="18" fill="#516174">CSV or application export</text>
+    <text x="105" y="350" font-size="18" fill="#516174">Operational events</text>
+    <text x="105" y="382" font-size="18" fill="#516174">Reference dimensions</text>
+
+    <rect x="415" y="230" width="260" height="170" rx="12" fill="#ffffff" stroke="#c6d4df"/>
+    <text x="444" y="280" font-size="24" font-weight="700" fill="#172033">watsonx.data</text>
+    <text x="444" y="318" font-size="18" fill="#516174">Iceberg raw tables</text>
+    <text x="444" y="350" font-size="18" fill="#516174">Open table format</text>
+    <text x="444" y="382" font-size="18" fill="#516174">Queried through Presto</text>
+
+    <rect x="769" y="230" width="275" height="170" rx="12" fill="#ffffff" stroke="#c6d4df"/>
+    <text x="798" y="280" font-size="24" font-weight="700" fill="#172033">dbt models</text>
+    <text x="798" y="318" font-size="18" fill="#516174">Bronze, Silver, Gold</text>
+    <text x="798" y="350" font-size="18" fill="#516174">Tests and docs</text>
+    <text x="798" y="382" font-size="18" fill="#516174">Compiled SQL on Presto</text>
+
+    <rect x="1140" y="230" width="320" height="170" rx="12" fill="#ffffff" stroke="#c6d4df"/>
+    <text x="1169" y="280" font-size="24" font-weight="700" fill="#172033">OpenLineage events</text>
+    <text x="1169" y="318" font-size="18" fill="#516174">Jobs, runs, datasets</text>
+    <text x="1169" y="350" font-size="18" fill="#516174">Inputs and outputs</text>
+    <text x="1169" y="382" font-size="18" fill="#516174">Optional column lineage</text>
+  </g>
+
+  <g fill="none" stroke="#2b5f87" stroke-width="4" marker-end="url(#arrow)">
+    <path d="M 321 315 L 405 315"/>
+    <path d="M 675 315 L 759 315"/>
+    <path d="M 1044 315 L 1130 315"/>
+  </g>
+
+  <g font-family="Inter, Arial, sans-serif" filter="url(#shadow)">
+    <rect x="430" y="570" width="310" height="155" rx="12" fill="#0f2238" stroke="#25445f"/>
+    <text x="462" y="620" font-size="25" font-weight="700" fill="#ffffff">Marquez</text>
+    <text x="462" y="657" font-size="18" fill="#d2e3f3">Open source lineage store</text>
+    <text x="462" y="688" font-size="18" fill="#d2e3f3">Fast local validation</text>
+
+    <rect x="860" y="570" width="360" height="155" rx="12" fill="#132d24" stroke="#315d4c"/>
+    <text x="892" y="620" font-size="25" font-weight="700" fill="#ffffff">IBM Manta Data Lineage</text>
+    <text x="892" y="657" font-size="18" fill="#d6eadf">Governed lineage in IKC</text>
+    <text x="892" y="688" font-size="18" fill="#d6eadf">Enterprise impact analysis</text>
+  </g>
+
+  <g fill="none" stroke="#2b5f87" stroke-width="4" marker-end="url(#arrow)">
+    <path d="M 1298 400 C 1298 482 627 480 596 560"/>
+    <path d="M 1298 400 C 1298 489 1038 490 1038 560"/>
+  </g>
+
+  <g font-family="Inter, Arial, sans-serif">
+    <rect x="82" y="768" width="1440" height="52" rx="10" fill="#ffffff" stroke="#c6d4df"/>
+    <text x="112" y="802" font-size="18" fill="#415267">The critical contract is stable dataset naming: Iceberg catalog, schema, table, and namespace must match across dbt, OpenLineage, and the governed catalog.</text>
+  </g>
+</svg>

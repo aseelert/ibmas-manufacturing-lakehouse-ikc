@@ -1,0 +1,266 @@
+version: 2
+
+models:
+
+  - name: bronze_sap_production_orders
+    description: >
+      Bronze landing table for SAP production orders. Adds ingestion metadata
+      (_ingested_at, _source_file, _ingest_batch_id) with no type casting or
+      business logic. All 23 CSV columns are kept, including the mostly
+      empty Abschlussdatum and TagesDatum. Source: raw_sap_production_orders (5,552 rows).
+    columns:
+      - name: autoIncID
+        description: >
+          Auto-incremented surrogate key from SAP export. NOTE: not unique in the
+          source data — the same order can appear with multiple autoIncID values
+          (SAP export artifact). Use AuftragsNummer as the natural PK instead.
+        tests:
+          - not_null
+      - name: werk
+        description: SAP plant code.
+        tests:
+          - not_null
+          # accepted_values always quotes list items as strings; Presto rejects
+          # 'integer IN (string)' with a type error. dbt_utils is not installed.
+          # Plant code validation is covered by silver_sap_production_orders.plant_id
+          # accepted_values test (uses cast(... as varchar) to match the string list).
+      - name: auftragsnummer
+        description: Production order number — natural primary key. Format sdv-id-*.
+        tests:
+          - not_null
+          - unique
+      - name: erfassungsdatum
+        description: Order creation date string as received from SAP.
+      - name: geplanterStartTermin
+        description: Planned start date string.
+      - name: geplanterEndTermin
+        description: Planned end date string.
+      - name: ersteRueckMeldung
+        description: First feedback confirmation date string.
+      - name: letzteRueckMeldung
+        description: Last feedback confirmation date string.
+      - name: technischesAbschlussdatum
+        description: Technical completion date string.
+      - name: auftragsmenge
+        description: Planned order quantity (integer). 1,107 orders have value 0.
+      - name: wareneingangsmenge
+        description: Goods receipt / delivered quantity.
+      - name: eingeplanterAusschuss
+        description: Planned scrap quantity.
+      - name: ungeplanterAusschuss
+        description: Unplanned scrap quantity incurred during production.
+      - name: basismengeneinheit
+        description: Base unit of measure.
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['ST', 'KG', 'LE', 'SA']
+      - name: auftragsart
+        description: Order type.
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['PP01', 'BP01', 'BP02', 'BP03', 'RP02']
+      - name: disponent
+        description: Material planner / MRP controller ID.
+      - name: fertigungssteuerer
+        description: Production controller ID.
+      - name: prueflos
+        description: Quality inspection lot number.
+      - name: Auftragsfreigabe
+        description: SAP order release date/flag, string as in the CSV.
+      - name: BedarfKomponente
+        description: Component requirement reference, string as in the CSV.
+      - name: Lieferdatum
+        description: Delivery date, string; typed in silver.
+      - name: Abschlussdatum
+        description: Completion date. Always empty in the source; kept so bronze mirrors the CSV.
+      - name: TagesDatum
+        description: Day date, string; about 63% null in the source; kept so bronze mirrors the CSV.
+      - name: _ingested_at
+        description: Timestamp when this row was loaded into the bronze table.
+        tests:
+          - not_null
+      - name: _source_file
+        description: Source file path from which this row was ingested.
+        tests:
+          - not_null
+      - name: _ingest_batch_id
+        description: Date-formatted batch identifier (YYYYMMDD) for this ingestion run.
+        tests:
+          - not_null
+
+  - name: bronze_sap_operations
+    description: >
+      Bronze landing table for SAP operation steps (routings). Each production
+      order has on average 12 operations. Adds ingestion metadata. No type casting.
+      IstStartVorgang is 61% null (operations not yet started). AusschussmengeZumVorgang
+      is always 0 at step level but retained for audit. Source: raw_sap_operations (66,496 rows).
+    columns:
+      - name: autoIncID
+        description: Auto-incremented surrogate key from SAP export.
+        tests:
+          - not_null
+          - unique
+      - name: werksnummer
+        description: Plant number — matches Werk in production orders.
+        tests:
+          - not_null
+      - name: auftragsnummer
+        description: Foreign key to bronze_sap_production_orders.AuftragsNummer.
+        tests:
+          - not_null
+      - name: vorgangsnummer
+        description: Operation step number within the order (1 to 9100).
+        tests:
+          - not_null
+      - name: arbeitsplatz
+        description: Work center / machine group. 6.5% null (unassigned operations).
+      - name: mengezumvorgang
+        description: Planned quantity for this operation step.
+      - name: gutmengegesamtrueckgemeldet
+        description: Total confirmed good quantity for this operation step.
+      - name: ausschussmengezumvorgang
+        description: Step-level scrap quantity (always 0 — retained for audit trail).
+      - name: ausschussgesamtrueckgemeldet
+        description: Total confirmed scrap quantity.
+      - name: mengeneinheitzumvorgang
+        description: Unit of measure for this operation step.
+      - name: kurztextzumvorgang
+        description: Short operation description (e.g. Montage, Prüfung).
+      - name: spaetesterterminierterdurchfuehrstart
+        description: Scheduled start date string. 38.6% non-null.
+      - name: spaetesteterminiertedurchfuehrende
+        description: Scheduled end date string.
+      - name: iststartvorgang
+        description: Actual start date/time string. 61% null (not yet started).
+      - name: istendevorgang
+        description: Actual end date/time string.
+      - name: ParalleleFolge
+        description: Parallel sequence, string as in the CSV.
+      - name: Kurzbezeichnung
+        description: Short designation of the operation.
+      - name: VerantwortlicherZumArbeitsplatz
+        description: Person responsible for the work center.
+      - name: _ingested_at
+        description: Timestamp when this row was loaded into the bronze table.
+        tests:
+          - not_null
+      - name: _source_file
+        description: Source file path for this ingestion.
+        tests:
+          - not_null
+      - name: _ingest_batch_id
+        description: Date-formatted batch identifier (YYYYMMDD).
+        tests:
+          - not_null
+
+  - name: bronze_babtec_complaints
+    description: >
+      Bronze landing table for Babtec quality complaints. REK_BEENDET_AM is 47%
+      null (open complaints). All complaints link to a production order via FAUF.
+      Adds ingestion metadata. No type casting. Source: raw_babtec_complaints (2,329 rows).
+    columns:
+      - name: autoIncID
+        description: Auto-incremented surrogate key from Babtec export. Unique in source.
+        tests:
+          - not_null
+          - unique
+      - name: rek_vorgang_nr
+        description: >
+          Complaint number. Format: REK-YYYY-NNNNN. NOT unique — one complaint
+          can have multiple line items (one row per failure mode). Use autoIncID
+          as row PK; use rek_vorgang_nr as the complaint-level grouping key.
+        tests:
+          - not_null
+      - name: fauf
+        description: Foreign key to bronze_sap_production_orders.AuftragsNummer.
+        tests:
+          - not_null
+      - name: rek_angelegt_am
+        description: Complaint creation date string.
+        tests:
+          - not_null
+      - name: rek_beendet_am
+        description: Complaint close date string. NULL for open complaints (47%).
+      - name: rekt_bez
+        description: Complaint category (Fertigung / Logistik).
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['Fertigung', 'Logistik']
+      - name: rek_status
+        description: Current status of the complaint.
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['Abgeschlossen', 'In Bearbeitung']
+      - name: art_nr
+        description: Article / part number affected.
+      - name: fh_mc
+        description: Failure mode code from the Babtec catalogue.
+      - name: fh_bez
+        description: Failure mode description.
+      - name: abteilung_ersteller
+        description: Department that raised the complaint.
+      - name: abteilung_qmanager
+        description: Quality manager department handling the complaint.
+      - name: reklamation_benutzer_standort
+        description: Plant location of the complaint.
+      - name: reka_grund
+        description: Free-text root cause description.
+      - name: ART_BEZ1
+        description: Article description (first line).
+      - name: ABTEILUNG_ERSTELLER_CoC
+        description: Creating department, CoC variant.
+      - name: _ingested_at
+        description: Timestamp when this row was loaded into the bronze table.
+        tests:
+          - not_null
+      - name: _source_file
+        description: Source file path for this ingestion.
+        tests:
+          - not_null
+      - name: _ingest_batch_id
+        description: Date-formatted batch identifier (YYYYMMDD).
+        tests:
+          - not_null
+
+  - name: bronze_opcua_component_states
+    description: >
+      Bronze landing table for OPC-UA machine/component state telemetry. Records
+      time-bounded operating states per component. row_id (pandas index artifact) is kept. operating_state_short has trailing spaces trimmed in silver.
+      Source: raw_opcua_component_states (1,000 rows).
+    columns:
+      - name: component_type_name
+        description: Machine or component name from OPC-UA node hierarchy.
+        tests:
+          - not_null
+      - name: component_state_start
+        description: Start timestamp string of this operating state interval.
+        tests:
+          - not_null
+      - name: component_state_end
+        description: End timestamp string of this operating state interval.
+        tests:
+          - not_null
+      - name: operating_state_short
+        description: Short state code string (has trailing spaces in source — trimmed in silver).
+        tests:
+          - not_null
+      - name: operating_state_description
+        description: Full description of the operating state.
+      - name: row_id
+        description: Row index from the CSV export (pandas artifact); kept so bronze mirrors the CSV.
+      - name: _ingested_at
+        description: Timestamp when this row was loaded into the bronze table.
+        tests:
+          - not_null
+      - name: _source_file
+        description: Source file path for this ingestion.
+        tests:
+          - not_null
+      - name: _ingest_batch_id
+        description: Date-formatted batch identifier (YYYYMMDD).
+        tests:
+          - not_null

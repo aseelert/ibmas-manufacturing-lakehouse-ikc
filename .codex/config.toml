@@ -1,0 +1,43 @@
+# Project-local Codex configuration for the manufacturing lakehouse repo.
+# Codex loads this file only after the project is trusted.
+
+[features]
+multi_agent = true
+skill_mcp_dependency_install = true
+
+[mcp_servers.ibm-watsonx-data-intelligence-chemnitz]
+command = "/bin/zsh"
+args = ["scripts/mcp/launch-mcp", "ibm-watsonx-data-intelligence"]
+cwd = "."
+enabled = true
+startup_timeout_sec = 30
+tool_timeout_sec = 180
+
+[mcp_servers.ibm-watsonx-data-lakehouse-chemnitz]
+# Through launch-mcp, not a bare `python3`: the launcher picks a version-checked
+# interpreter instead of whatever PATH happens to resolve.
+command = "/bin/zsh"
+args = ["scripts/mcp/launch-mcp", "ibm-watsonx-data-lakehouse"]
+cwd = "."
+enabled = true
+startup_timeout_sec = 15
+tool_timeout_sec = 120
+
+# This is the IBM Bob remote endpoint shape, but this cluster currently returns
+# HTTP 404 for it and exposes no matching OpenShift route/service/pod.
+[mcp_servers.ibm-agentic-data-integration-mcp-remote]
+url = "https://cpd-cpd-instance.apps.cluster.example.com/data_intg_ai/v1/mcp"
+enabled = false
+startup_timeout_sec = 30
+tool_timeout_sec = 180
+
+[mcp_servers.ibm-agentic-data-integration-mcp-remote.env_http_headers]
+Authorization = "IBM_AGENTIC_DATA_INTEGRATION_MCP_AUTHORIZATION"
+
+[agents.ibm_governance]
+description = "Use for IBM watsonx.data Intelligence, IKC governance artifacts, metadata enrichment, lineage, and data product tasks in this repo. Prefer the ibm-watsonx-data-intelligence MCP server and the repo skills."
+config_file = "agents/ibm_governance.config.toml"
+
+[agents.ibm_lakehouse_ops]
+description = "Use for IBM CPD/OpenShift/watsonx.data operational checks, engine status, REST API verification, dbt medallion modeling, and lakehouse pipeline troubleshooting in this repo."
+config_file = "agents/ibm_lakehouse_ops.config.toml"

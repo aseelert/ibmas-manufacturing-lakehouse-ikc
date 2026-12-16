@@ -1,0 +1,173 @@
+#!/usr/bin/env zsh
+# launch-mcp — MCP server launcher for this project.
+# Sources .env from the project root so no secrets are hardcoded anywhere.
+#
+# Usage: scripts/mcp/launch-mcp <server>
+#   Servers: ibm-watsonx-data-lakehouse
+#            ibm-watsonx-data-intelligence
+#            ibm-agentic-data-integration
+#
+# Every server goes through this script so no MCP client config has to know
+# which interpreter or venv is correct — that decision lives here, once.
+#
+#   ibm-watsonx-data-lakehouse    stdlib only, needs no venv, but must NOT be
+#                                 handed whatever `python3` a minimal PATH
+#                                 resolves to. Interpreter is picked and
+#                                 version-checked below (floor: 3.9, the
+#                                 release that added str.removeprefix).
+#   ibm-watsonx-data-intelligence .venv-intelligence (Python 3.12) — and the
+#                                 three compatibility patches must be present,
+#                                 or the server starts, lists all 87 tools and
+#                                 returns success:false inside 200 responses.
+#                                 Build it with: scripts/mcp/install-intelligence-venv
+#
+# Compatible with Bob, Claude Desktop, Codex, or any MCP host that supports stdio.
+
+set -euo pipefail
+
+server="${1:-}"
+root="${0:A:h:h:h}"
+env_file="${root}/.env"
+
+if [[ -f "${env_file}" ]]; then
+  set -a
+  source "${env_file}"
+  set +a
+fi
+
+# Resolve connection settings from .env (WXD_* vars)
+cpd_host="${WXD_CPD_HOST:-cpd-cpd-instance.apps.cluster.example.com}"
+if [[ "${cpd_host}" == http://* || "${cpd_host}" == https://* ]]; then
+  cpd_endpoint="${cpd_host}"
+else
+  cpd_endpoint="https://${cpd_host}"
+fi
+
+ca_bundle="${WXD_SSL_VERIFY:-${root}/certs/watsonxdata-ca.pem}"
+cpd_username="${WXD_CPD_USERNAME:-cpadmin}"
+cpd_password="${WXD_CPD_PASSWORD:-}"
+di_apikey="${WXD_API_KEY:-}"
+
+require_file() {
+  local path="$1" label="$2"
+  if [[ ! -f "${path}" ]]; then
+    print -u2 "ERROR: Missing ${label}: ${path}"
+    exit 1
+  fi
+}
+
+require_value() {
+  local value="$1" label="$2"
+  if [[ -z "${value}" ]]; then
+    print -u2 "ERROR: ${label} is empty — set it in .env or as an env var"
+    exit 1
+  fi
+}
+
+require_file "${ca_bundle}" "CA bundle (WXD_SSL_VERIFY)"
+
+# Pick the first interpreter that exists and satisfies a minimum version.
+# Prints the resolved path on stdout; empty when nothing qualifies.
+pick_python() {
+  local min_major="$1" min_minor="$2"; shift 2
+  local candidate resolved
+  for candidate in "$@"; do
+    [[ -n "${candidate}" ]] || continue
+    if [[ "${candidate}" == /* ]]; then
+      resolved="${candidate}"
+    else
+      resolved="$(command -v "${candidate}" 2>/dev/null)" || continue
+    fi
+    [[ -x "${resolved}" ]] || continue
+    if "${resolved}" -c \
+        "import sys; sys.exit(0 if sys.version_info[:2] >= (${min_major}, ${min_minor}) else 1)" \
+        2>/dev/null; then
+      print -r -- "${resolved}"
+      return 0
+    fi
+  done
+  return 1
+}
+
+case "${server}" in
+  ibm-watsonx-data-lakehouse)
+    validator="${root}/scripts/mcp/watsonxdata-validator-mcp.py"
+    require_file "${validator}" "lakehouse validator"
+    # WXD_PYTHON overrides everything; .venv first so the project's own
+    # interpreter is used when it exists; the numbered names next because a
+    # bare `python3` can be macOS's 3.9 even when a newer one is installed;
+    # plain python3 last so a wiped .venv (bin/demo reset) still starts.
+    validator_py="$(pick_python 3 9 \
+      "${WXD_PYTHON:-}" \
+      "${root}/.venv/bin/python" \
+      "${root}/.venv-intelligence/bin/python3" \
+      python3.13 python3.12 python3.11 python3.10 python3.9 python3)" || {
+      print -u2 "ERROR: no Python >= 3.9 found for the lakehouse validator."
+      print -u2 "       Tried: WXD_PYTHON, .venv/bin/python, .venv-intelligence/bin/python3,"
+      print -u2 "              python3.13 … python3.9, python3"
+      print -u2 "       Fix:   set WXD_PYTHON=/path/to/python3 in .env, or run bin/demo setup"
+      exit 1
+    }
+    # The validator reads .env itself; no credential is exported here.
+    exec "${validator_py}" "${validator}"
+    ;;
+  ibm-watsonx-data-intelligence)
+    intelligence_bin="${root}/.venv-intelligence/bin/ibm-watsonx-data-intelligence-mcp-server"
+    if [[ ! -x "${intelligence_bin}" ]]; then
+      print -u2 "ERROR: .venv-intelligence not set up. Run: scripts/mcp/install-intelligence-venv"
+      exit 1
+    fi
+    intelligence_py="${root}/.venv-intelligence/bin/python3"
+    if ! "${intelligence_py}" -c \
+        "import sys; sys.exit(0 if sys.version_info[:2] == (3, 12) else 1)" 2>/dev/null; then
+      print -u2 "ERROR: .venv-intelligence is not Python 3.12 (the package requires it)."
+      print -u2 "       Rebuild: rm -rf .venv-intelligence && scripts/mcp/install-intelligence-venv"
+      exit 1
+    fi
+    # Verify the three compatibility patches by their markers. Without them the
+    # server negotiates MCP, lists all 87 tools, and fails only on real calls —
+    # a failure mode no client surfaces as an error. Cheap: two file reads.
+    site="${root}/.venv-intelligence/lib/python3.12/site-packages"
+    typeset -A patch_markers
+    patch_markers=(
+      "${site}/app/core/middleware.py|_MCPError"                       "McpError shim"
+      "${site}/app/core/middleware.py|ValidationError is NOT pydantic" "FastMCPValidationError"
+      "${site}/app/shared/utils/client_detection.py|client_params.client_info" "client_params rename"
+    )
+    for spec in "${(@k)patch_markers}"; do
+      patch_file="${spec%%|*}"
+      patch_marker="${spec#*|}"
+      if [[ ! -f "${patch_file}" ]] || ! grep -q -- "${patch_marker}" "${patch_file}"; then
+        print -u2 "ERROR: .venv-intelligence is missing the '${patch_markers[$spec]}' patch."
+        print -u2 "       Unpatched, the server lists all 87 tools and then returns"
+        print -u2 "       success:false inside 200 responses — it looks healthy and is not."
+        print -u2 "       Fix: scripts/mcp/install-intelligence-venv   (idempotent)"
+        exit 1
+      fi
+    done
+    require_value "${di_apikey}" "WXD_API_KEY"
+    export DI_ENV_MODE="${DI_ENV_MODE:-CPD}"
+    export DI_SERVICE_URL="${DI_SERVICE_URL:-${cpd_endpoint}}"
+    export DI_APIKEY="${di_apikey}"
+    export DI_USERNAME="${DI_USERNAME:-${cpd_username}}"
+    export DI_CONTEXT="${DI_CONTEXT:-cpd}"
+    export SSL_CONFIG_MODE="${SSL_CONFIG_MODE:-custom_ca_bundle}"
+    export SSL_CONFIG_CA_BUNDLE_PATH="${SSL_CONFIG_CA_BUNDLE_PATH:-${ca_bundle}}"
+    export LOG_FILE_PATH="${LOG_FILE_PATH:-/tmp/ibm-watsonx-data-intelligence-mcp-server.log}"
+    exec "${intelligence_bin}" --transport stdio
+    ;;
+  ibm-agentic-data-integration)
+    uvx_bin="${root}/.venv/bin/uvx"
+    [[ -x "${uvx_bin}" ]] || uvx_bin="$(command -v uvx 2>/dev/null)" || { print -u2 "ERROR: uvx not found"; exit 1; }
+    require_value "${cpd_password}" "WXD_CPD_PASSWORD"
+    export CP4D_USERNAME="${CP4D_USERNAME:-${cpd_username}}"
+    export CP4D_PASSWORD="${CP4D_PASSWORD:-${cpd_password}}"
+    export CP4D_URL="${CP4D_URL:-${cpd_endpoint}}"
+    export CP4D_DISABLE_SSL_VERIFICATION="${CP4D_DISABLE_SSL_VERIFICATION:-true}"
+    exec "${uvx_bin}" --python 3.12 --from ibm_watsonx_data_integration_mcp data-intg-mcp --transport stdio --disable-execution-tools --use-local-docs
+    ;;
+  *)
+    print -u2 "Usage: $0 {ibm-watsonx-data-lakehouse|ibm-watsonx-data-intelligence|ibm-agentic-data-integration}"
+    exit 2
+    ;;
+esac

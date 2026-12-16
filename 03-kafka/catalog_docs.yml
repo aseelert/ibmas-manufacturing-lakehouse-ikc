@@ -1,0 +1,54 @@
+# Catalogue documentation for the objects that exist ONLY in the Kafka path, so they are not
+# in 01-dbt/models/*/schema.yml. Same shape as a dbt schema.yml; scripts/governance/document_catalog.py
+# reads it next to the dbt docs (dbt stays the source of truth for everything it defines).
+# A column listed here under a dbt model name is added to that model's documentation; columns absent
+# from an asset (dbt and Spark have no _kafka_metadata) are skipped, never invented.
+version: 2
+
+models:
+  - name: bronze_sap_production_orders
+    columns:
+      - name: _kafka_metadata
+        description: >
+          Kafka provenance written by the Iceberg sink: a ROW of topic, partition, offset and the message
+          timestamp. Replaces _ingested_at, _source_file and _ingest_batch_id on the Kafka bronze tables.
+  - name: bronze_sap_operations
+    columns:
+      - name: _kafka_metadata
+        description: >
+          Kafka provenance written by the Iceberg sink: a ROW of topic, partition, offset and the message
+          timestamp. Replaces _ingested_at, _source_file and _ingest_batch_id on the Kafka bronze tables.
+  - name: bronze_babtec_complaints
+    columns:
+      - name: _kafka_metadata
+        description: >
+          Kafka provenance written by the Iceberg sink: a ROW of topic, partition, offset and the message
+          timestamp. Replaces _ingested_at, _source_file and _ingest_batch_id on the Kafka bronze tables.
+  - name: bronze_opcua_component_states
+    columns:
+      - name: _kafka_metadata
+        description: >
+          Kafka provenance written by the Iceberg sink: a ROW of topic, partition, offset and the message
+          timestamp. Replaces _ingested_at, _source_file and _ingest_batch_id on the Kafka bronze tables.
+
+  - name: merge_state
+    description: >
+      Progress table of the Spark MERGE in the Kafka path: one row per source entity with the batch that
+      last ran, how many rows it read and merged, and the Iceberg snapshot of the bronze table it read up
+      to. The next run starts after that snapshot. Operational watermark, no business content; it exists
+      only in kafka_lh_03_silver.
+    columns:
+      - name: entity
+        description: Source entity of the row - sap_production_orders, sap_operations, babtec_complaints or component_state.
+      - name: batch_id
+        description: Identifier of the merge run that last processed the entity, for example kafka-merge-20261106134219.
+      - name: landing_table
+        description: Fully qualified Kafka bronze table the merge read from (catalog.schema.table).
+      - name: rows_read
+        description: Rows the last merge read from the bronze table, counted before de-duplication.
+      - name: rows_merged
+        description: Rows the last merge wrote to silver; equals rows_read when the run completed.
+      - name: last_snapshot_id
+        description: Iceberg snapshot id of the bronze table up to which the merge has read; the next run starts after it.
+      - name: last_run_at
+        description: Time the merge last processed the entity (timestamp with time zone).

@@ -1,0 +1,330 @@
+#!/usr/bin/env bash
+# =============================================================================
+#  bin/demo — single-entry-point launcher for the IBM Medallion Lakehouse demo
+#
+#  Location  : bin/demo
+#  Repository: https://github.com/aseelert/ibmas-manufacturing-lakehouse-ikc
+#  Project   : IBM Medallion Lakehouse — dbt + IKC demo
+#  Author    : Alexander Seelert
+#
+#  This file is only the entry point: global options, module loading and the
+#  command dispatch. The commands live in scripts/cli/*.sh, and ALL usage text
+#  (overview, per-command help, topics) lives in scripts/cli/help.sh — the one
+#  place to document a command.
+#
+#    bin/demo help                 overview, global options, all commands
+#    bin/demo help <command>       options, needs and examples for one command
+#    bin/demo <command> --help     the same
+#    bin/demo help first-run|rotation|lineage|logs|options|troubleshooting
+#    bin/demo preflight            read-only readiness check — run before run-all
+#    bin/demo run-all              the whole chain: setup → upload → ingest → dbt →
+#                                  governance → catalog → reporting
+#                                  (--from/--only/--skip/--redo)
+#
+#  Every run is logged to logs/ (stderr, secrets masked) — see `bin/demo help logs`.
+#  Mutating commands take a per-checkout run lock (.state/demo.lock); a second one
+#  is refused with exit 75 (EX_TEMPFAIL). Ctrl-C / TERM / HUP are recorded as
+#  failed (130/143/129). An unknown command or option exits 2 (nothing was run).
+#  For `dbt`, only `bin/demo dbt --help` shows this wrapper's page; a help flag
+#  after a dbt verb (`bin/demo dbt run --help`) goes to dbt itself.
+# =============================================================================
+set -euo pipefail
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+VENV="${REPO_ROOT}/.venv"
+PYTHON="${VENV}/bin/python3"
+
+# Path of this script, for help (reads the header) and the menu (re-execs it).
+# Modules are sourced, so BASH_SOURCE inside them would name the module.
+DEMO_SELF="${BASH_SOURCE[0]}"
+
+# ---------------------------------------------------------------------------
+# Modules — scripts/cli/*.sh. Plain `source`: one shell, one set of globals,
+# so a function moved out of this file behaves exactly as it did inside it.
+# ---------------------------------------------------------------------------
+# shellcheck source=../scripts/cli/runtime.sh
+source "${REPO_ROOT}/scripts/cli/runtime.sh"
+# shellcheck source=../scripts/cli/common.sh
+source "${REPO_ROOT}/scripts/cli/common.sh"
+# shellcheck source=../scripts/cli/help.sh
+source "${REPO_ROOT}/scripts/cli/help.sh"
+# shellcheck source=../scripts/cli/setup.sh
+source "${REPO_ROOT}/scripts/cli/setup.sh"
+# shellcheck source=../scripts/cli/services.sh
+source "${REPO_ROOT}/scripts/cli/services.sh"
+# shellcheck source=../scripts/cli/kafka.sh
+source "${REPO_ROOT}/scripts/cli/kafka.sh"
+# shellcheck source=../scripts/cli/governance.sh
+source "${REPO_ROOT}/scripts/cli/governance.sh"
+# shellcheck source=../scripts/cli/datastage.sh
+source "${REPO_ROOT}/scripts/cli/datastage.sh"
+# shellcheck source=../scripts/cli/tools.sh
+source "${REPO_ROOT}/scripts/cli/tools.sh"
+# shellcheck source=../scripts/cli/rotate.sh
+source "${REPO_ROOT}/scripts/cli/rotate.sh"
+# shellcheck source=../scripts/cli/data.sh
+source "${REPO_ROOT}/scripts/cli/data.sh"
+# shellcheck source=../scripts/cli/run_all.sh
+source "${REPO_ROOT}/scripts/cli/run_all.sh"
+# shellcheck source=../scripts/cli/reset.sh
+source "${REPO_ROOT}/scripts/cli/reset.sh"
+# shellcheck source=../scripts/cli/menu.sh
+source "${REPO_ROOT}/scripts/cli/menu.sh"
+
+
+# ---------------------------------------------------------------------------
+# Global options — everything before the command word
+# ---------------------------------------------------------------------------
+_WANT_DEBUG=false
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --debug)          _WANT_DEBUG=true ;;
+    --log)            DEMO_LOG="${2:?--log needs a file}"; shift ;;
+    --log=*)          DEMO_LOG="${1#--log=}" ;;
+    --no-log)         export DEMO_NO_LOG=1 ;;
+    --no-timestamps)  export DEMO_TIMESTAMPS=0 ;;
+    --no-color)       export DEMO_COLOR=0 NO_COLOR=1 ;;
+    --ascii)          export DEMO_ASCII=1 ;;
+    --skip-preflight) export DEMO_SKIP_PREFLIGHT=1 ;;
+    *) break ;;
+  esac
+  shift
+done
+
+# No command at all: an interactive terminal gets the menu, anything else
+# (CI, a pipe, `bin/demo | cat`) gets the overview — the menu reads a line from
+# stdin, which would otherwise hang a non-interactive caller forever.
+if [[ $# -eq 0 ]]; then
+  if [[ -t 0 && -t 1 ]]; then
+    cmd_menu
+    exit 0
+  fi
+  cmd_help
+  exit 0
+fi
+
+CMD="$1"
+shift
+
+# `bin/demo <command> --help|-h` and `bin/demo help <command>` are the same thing.
+case "${CMD}" in
+  help|--help|-h) cmd_help "${1:-}"; exit 0 ;;
+esac
+# `menu` and `data` are dispatched below even before the help registry lists them
+_known_cmd=false
+if _cmd_exists "${CMD}"; then _known_cmd=true; fi
+case "${CMD}" in menu|data) _known_cmd=true ;; esac
+if [[ "${_known_cmd}" == "true" ]]; then
+  # Where a help flag means bin/demo's page depends on who owns the arguments:
+  #   free (dbt), docker   only as the FIRST argument — later ones belong to dbt/compose
+  #   static (run-all …)   anywhere, except as the value of a value flag (--dbt-args -h)
+  #   script, setup, …     anywhere (shown before logging, .env or preflight)
+  _spec="$(_cmd_argspec "${CMD}")"
+  _want_help=false
+  case "${_spec%%:*}" in
+    free|docker)
+      case "${1:-}" in --help|-h) _want_help=true ;; esac
+      # `docker up|down` parse their own flags (this page documents them) and act before
+      # compose sees a --help (recreate a stale stack, drop the env fingerprint)
+      if [[ "${_spec}" == "docker" && ( "${1:-}" == "up" || "${1:-}" == "down" ) ]]; then
+        for _a in "${@:2}"; do
+          case "${_a}" in --help|-h) _want_help=true; break ;; esac
+        done
+      fi ;;
+    static)
+      _skipval=false
+      for _a in "$@"; do
+        if [[ "${_skipval}" == "true" ]]; then _skipval=false; continue; fi
+        case "${_a}" in
+          --help|-h) _want_help=true; break ;;
+          -*=*) ;;
+          -*) for _f in ${_spec#static:}; do [[ "${_f}" == "${_a}=" ]] && _skipval=true; done ;;
+        esac
+      done ;;
+    *)
+      for _a in "$@"; do
+        case "${_a}" in --help|-h) _want_help=true; break ;; esac
+      done ;;
+  esac
+  if [[ "${_want_help}" == "true" ]]; then
+    if _cmd_exists "${CMD}"; then _cmd_doc "${CMD}"; else cmd_help; fi
+    exit 0
+  fi
+else
+  # Did-you-mean: registry names containing what was typed, or typed-prefixed by them.
+  _guess=""
+  for _c in $(_cmd_known); do
+    [[ "${_c}" == *"${CMD}"* || "${CMD}" == "${_c}"* ]] && _guess+="${_c}, "
+  done
+  # exit 2 like an unknown option: nothing was run (1 means "ran and failed")
+  echo "  [demo] ✗  Unknown command: ${CMD}${_guess:+  — did you mean: ${_guess%, }?}  (run 'bin/demo help' for the list)" >&2
+  exit 2
+fi
+
+# DEMO_SKIP_VALIDATE=1 bypasses the option check (for testing new flags before
+# the help registry lists them); every flag must still be registered in help.sh.
+_demo_validate() {
+  if [[ "${DEMO_SKIP_VALIDATE:-0}" != "1" ]] && _cmd_exists "${CMD}"; then
+    _validate_args "${CMD}" "$@"
+  fi
+}
+
+# The menu is a launcher, not a run: it neither logs nor locks, and each entry
+# runs as a child bin/demo that logs (and locks) like a direct call. Dispatched
+# here, like the no-argument path, so nothing below leaks into those children.
+if [[ "${CMD}" == "menu" ]]; then
+  _demo_validate "$@"
+  cmd_menu "$@"
+  exit 0
+fi
+
+# From here on the run is logged (stderr → logs/), timestamped and, with
+# --debug, traced. Help paths above stay quiet and write nothing.
+# Validate every option BEFORE anything runs: a typo must stop the command, not
+# silently change what it does (see _validate_args in scripts/cli/help.sh).
+# `run-all -i` runs its dialog first, BEFORE logging starts: once stderr is tee'd
+# into logs/ it is no longer a terminal and the dialog would refuse to draw.
+# The typed flags and stage names are checked BEFORE the dialog (it spends time on
+# --check probes and questions); the dialog's choices become ordinary flags,
+# validated again like typed ones.
+_demo_validate "$@"
+if [[ "${CMD}" == "run-all" ]]; then
+  _want_dialog=false
+  _stage_names=()
+  _next_is_stage=false
+  for _a in "$@"; do
+    if [[ "${_next_is_stage}" == "true" ]]; then _next_is_stage=false; _stage_names+=("${_a//,/ }"); continue; fi
+    case "${_a}" in
+      -i|--interactive) _want_dialog=true ;;
+      --from|--until|--only|--skip|--redo|--with) _next_is_stage=true ;;
+      --from=*|--until=*|--only=*|--skip=*|--redo=*|--with=*) _v="${_a#*=}"; _stage_names+=("${_v//,/ }") ;;
+    esac
+  done
+  # shellcheck disable=SC2068  # each entry is a space-separated stage list: split it
+  _ra_check_stage_names ${_stage_names[@]+${_stage_names[@]}}
+  if [[ "${_want_dialog}" == "true" ]]; then
+    # another run holds the lock: say so now, not after the whole dialog
+    _demo_lock_precheck
+    _dlg_rc=0
+    _ra_interactive_expand "$@" || _dlg_rc=$?
+    [[ ${_dlg_rc} -eq 3 ]] && exit 0
+    [[ ${_dlg_rc} -eq 0 ]] || exit "${_dlg_rc}"
+    set -- "${_RA_EXPANDED[@]+"${_RA_EXPANDED[@]}"}"
+    _demo_validate "$@"
+  fi
+fi
+
+# What a command does decides how it is logged and whether it takes the run lock:
+#   nolog     read-only, no log at all: status, preflight, lint, a run-all plan,
+#             data status
+#   readonly  read-only probes (--check/--status/--dry-run forms, governance check,
+#             dbt --help, docker ps/logs, a spark dry run): they keep their own log
+#             but never repoint logs/latest.log or rewrite logs/last-status.json
+#             (→ logs/last-readonly.json) — looking at a failure must not overwrite
+#             it — record no run history and take no lock
+#   mutating  the rest; the commands in _DEMO_LOCKED take .state/demo.lock
+# Flags are matched per command, never generically: dbt forwards its args verbatim.
+_mode="mutating"
+case "${CMD}" in
+  status|preflight|lint) _mode="nolog" ;;
+  run-all) for _a in "$@"; do
+             case "${_a}" in --list|--dry-run|--plan|--list-stages) _mode="nolog" ;; esac
+           done ;;
+  data)    if [[ "${1:-status}" == "status" ]]; then _mode="nolog"; fi ;;
+  reset|delete-all|setup|env)
+           if _has_arg --dry-run "$@"; then _mode="readonly"; fi ;;
+  catalog) if [[ $# -eq 1 && "$1" == "--status" ]] || _has_arg --dry-run "$@"; then _mode="readonly"; fi ;;
+  reporting-db)   # --dry-run (also with --drop) prints the writes instead of doing them
+           if _has_arg --dry-run "$@"; then _mode="readonly"; fi ;;
+  governance)
+           if [[ "${1:-}" == "check" ]] || _has_arg --dry-run "$@" || _has_arg --verify-only "$@"; then _mode="readonly"; fi ;;
+  rotate)  if _has_arg --status-only "$@" || _has_arg --dry-run "$@"; then _mode="readonly"; fi ;;
+  upload)  if _has_arg --check "$@" || _has_arg --print-env "$@"; then _mode="readonly"; fi ;;
+  ingest)  if _has_arg --check "$@" || _has_arg --status "$@"; then _mode="readonly"; fi ;;
+  datastage-native-scan)
+           if [[ $# -eq 1 && "$1" == "--status" ]]; then _mode="readonly"; fi ;;
+  mcp-check) if ! _has_arg --fix "$@"; then _mode="readonly"; fi ;;
+  ru-metric) _mode="readonly" ;;   # reads the cluster, writes only .state/ru-metrics.html
+  features) if [[ "${1:-status}" == "status" ]] || _has_arg --dry-run "$@"; then _mode="readonly"; fi ;;
+  dbt)     if _has_arg --help "$@" || _has_arg -h "$@"; then _mode="readonly"; fi
+           # a local web server that runs until Ctrl-C: holding the lock would block every run
+           if [[ "${1:-}" == "docs" && "${2:-}" == "serve" ]]; then _mode="readonly"; fi ;;
+  docker)  case "${1:-up}" in
+             ps|logs|status|urls) _mode="readonly" ;;
+             up) # `up --show-urls` alone only prints a table: nothing started, no lock
+                 if [[ $# -eq 2 && "$2" == "--show-urls" ]]; then _mode="readonly"; fi ;;
+           esac ;;
+  kafka)   # the OPTIONAL add-on. status/lineage/help read only; verify only SELECTs; the dry-run forms
+           # print what they would do. up, down, topics, produce, deploy and run change the stack and
+           # take the lock. Not a run-all stage.
+           case "${1:-status}" in
+             status|help) _mode="nolog" ;;
+             lineage) if _has_arg --emit "$@" && ! _has_arg --dry-run "$@"; then _mode="mutating"; else _mode="nolog"; fi ;;
+             verify) _mode="readonly" ;;
+             produce|deploy|run) if _has_arg --dry-run "$@"; then _mode="readonly"; fi ;;
+           esac ;;
+  spark)   # `spark submit` is a dry run unless --submit / WXD_SPARK_DRY_RUN=false (data.sh)
+           _mode="readonly"
+           case "${1:-help}" in
+             upload) _mode="mutating" ;;
+             relay) if ! _has_arg --dry-run "$@"; then _mode="mutating"; fi ;;
+             submit)
+               if ! _has_arg --dry-run "$@" && ! _has_arg --validate-config "$@"; then
+                 if _has_arg --submit "$@"; then _mode="mutating"; fi
+                 case "$(printf '%s' "${WXD_SPARK_DRY_RUN:-}" | tr '[:upper:]' '[:lower:]')" in
+                   0|false|no) _mode="mutating" ;;
+                 esac
+               fi ;;
+           esac ;;
+esac
+# Commands that change the checkout, .env or the cluster: one at a time per checkout.
+_DEMO_LOCKED=" run-all reset delete-all setup env upload ingest dbt governance catalog reporting-db docker kafka spark rotate "
+# Commands that run `oc` themselves get the .env oc login when .env is loaded;
+# every other command gets the no-network kubeconfig (common.sh: _load_env).
+case "${CMD}" in
+  setup|env|upload|reset|delete-all|datastage-*) export DEMO_OC_LOGIN=1 ;;
+esac
+case "${_mode}" in
+  nolog)    export DEMO_NO_LOG=1 DEMO_NO_HISTORY=1 ;;
+  readonly) export DEMO_READONLY=1 DEMO_NO_HISTORY=1 ;;
+  *)        if [[ "${_DEMO_LOCKED}" == *" ${CMD} "* ]]; then _demo_lock_acquire "${CMD}${*:+ $(_demo_redact_args "$@")}"; fi ;;
+esac
+# .env holds the OpenShift password and the API key: owner-only, whatever the command
+# (a `cp .env.example .env` gets the umask's 0644). Once, with one line when it changed.
+_env_secure
+_demo_start_logging "${CMD}" "$@"
+if [[ "${_WANT_DEBUG}" == "true" ]]; then _demo_enable_debug; fi
+
+case "${CMD}" in
+  reset)           cmd_reset           "$@" ;;
+  run-all)         cmd_run_all         "$@" ;;
+  delete-all)      cmd_delete_all      "$@" ;;
+  setup)           cmd_setup           "$@" ;;
+  rotate)          cmd_rotate          "$@" ;;
+  env)             cmd_env             "$@" ;;
+  token)           cmd_token           "$@" ;;
+  excel)           cmd_excel           "$@" ;;
+  upload)          cmd_upload          "$@" ;;
+  ingest)          cmd_ingest          "$@" ;;
+  dbt)             cmd_dbt             "$@" ;;
+  docker)          cmd_docker          "$@" ;;
+  kafka)           cmd_kafka           "$@" ;;
+  metabase-repair) cmd_metabase_repair "$@" ;;
+  om-ingest)       cmd_om_ingest       "$@" ;;
+  governance)      cmd_governance      "$@" ;;
+  catalog)         cmd_catalog         "$@" ;;
+  reporting-db)    cmd_reporting_db    "$@" ;;
+  datastage-demo)         cmd_datastage_demo         "$@" ;;
+  datastage-export)       cmd_datastage_export       "$@" ;;
+  datastage-import)       cmd_datastage_import       "$@" ;;
+  datastage-lineage)      cmd_datastage_lineage      "$@" ;;
+  datastage-native-scan)  cmd_datastage_native_scan  "$@" ;;
+  preflight)       cmd_preflight       "$@" ;;
+  status)          cmd_status          "$@" ;;
+  mcp-check)       cmd_mcp_check       "$@" ;;
+  ru-metric)       cmd_ru_metric       "$@" ;;
+  features)        cmd_features        "$@" ;;
+  spark)           cmd_spark           "$@" ;;
+  lint)            cmd_lint            "$@" ;;
+  data)            cmd_data            "$@" ;;
+esac

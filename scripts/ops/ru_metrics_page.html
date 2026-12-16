@@ -1,0 +1,977 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>watsonx licence metering</title>
+<style>
+:root{color-scheme:light;--ink:#0e1a33;--ink2:#3b4766;--mute:#68738f;--line:#e2e7f2;--line2:#cfd7e8;--bg:#f4f6fc;--surface:#fff;--bg2:#eef1f9;
+--primary:#3355ff;--primary-d:#1f38c9;--sky:#eaeeff;--sky2:#d7dfff;--ok:#0f9f72;--ok-bg:#e5f8f0;--warn:#9a6a00;--warn-bg:#fff5d6;--warn-line:#f3c94a;--bad:#d63a30;--bad-bg:#ffeceb;--info:#139ccc;--info-bg:#e3f5fb;
+--shadow:0 1px 2px rgba(14,26,51,.05),0 8px 24px rgba(14,26,51,.06);--side:244px;--k:#7a5cff;--s:#0f9f72;--n:#d12771;--b:#3355ff}
+:root[data-theme=dark]{color-scheme:dark;--ink:#eef1f6;--ink2:#c3cbdb;--mute:#9aa6b8;--line:#2a3340;--line2:#38445a;--bg:#0e1116;--surface:#171c25;--bg2:#1e2530;--primary:#78a9ff;--primary-d:#a6c8ff;--sky:#1d2a45;--sky2:#2a3b60;
+--ok:#42be65;--ok-bg:#12301f;--warn:#f1c21b;--warn-bg:#352b0a;--warn-line:#6b5410;--bad:#ff8389;--bad-bg:#3a1618;--info:#4fc3f7;--info-bg:#10303f;--shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.35);--k:#a58cff;--s:#42be65;--n:#ff7eb6;--b:#78a9ff}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Inter","SF Pro Text",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;letter-spacing:-.003em}
+button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid #9db0ff;outline-offset:2px}
+code,.mono,pre{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px}
+b,strong{font-weight:620}a{color:var(--primary)}.hide{display:none!important}
+.small,.note{font-size:12.5px;color:var(--mute)}.mt{margin-top:16px}.mt8{margin-top:8px}.grow{flex:1}.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.app{display:grid;grid-template-columns:var(--side) minmax(0,1fr);min-height:100vh}
+.side{position:sticky;top:0;height:100vh;overflow:auto;background:var(--surface);border-right:1px solid var(--line);padding:18px 12px 20px;display:flex;flex-direction:column;gap:16px}
+.brand{display:flex;gap:11px;align-items:center;padding:2px 8px}.brand .mark{width:36px;height:36px;border-radius:11px;background:var(--primary);display:grid;place-items:center;flex:none;color:#fff;font-weight:700}
+.brand .t{font-weight:700;font-size:15px;line-height:1.1;letter-spacing:-.02em}.brand .s{font-size:11.5px;color:var(--mute);line-height:1.25;margin-top:2px}
+.navgrp{display:flex;flex-direction:column;gap:2px}.navgrp h6{margin:0 8px 5px;font-size:11.5px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
+.nav{display:flex;gap:10px;align-items:center;border:0;background:none;width:100%;text-align:left;padding:8px 10px;border-radius:10px;color:var(--ink2);font-weight:520}
+.nav i{width:8px;height:8px;border-radius:50%;background:var(--line2);flex:none}.nav:hover{background:var(--bg2);color:var(--ink)}
+.nav.on{background:var(--sky);color:var(--primary-d);font-weight:650}.nav.on i{background:var(--primary)}
+.nav .bd{margin-left:auto;font-size:11px;background:var(--surface);border:1px solid var(--line2);border-radius:99px;padding:0 7px;color:var(--mute)}
+.nav .bd.warn{color:var(--warn);border-color:var(--warn-line);background:var(--warn-bg)}.nav .bd.bad{color:var(--bad);border-color:var(--bad);background:var(--bad-bg)}
+.side .foot{margin-top:auto;font-size:11.5px;color:var(--mute);padding:10px 8px 0;border-top:1px solid var(--line)}
+.main{min-width:0}
+.ribbon{position:sticky;top:0;z-index:30;background:color-mix(in srgb,var(--surface) 94%,transparent);backdrop-filter:saturate(1.4) blur(10px);border-bottom:1px solid var(--line)}
+.ribbon .in{max-width:1500px;margin:0 auto;padding:10px 26px;display:grid;grid-template-columns:auto minmax(220px,1fr) auto;gap:20px;align-items:center}
+.rtotal{display:flex;align-items:baseline;gap:8px}.rtotal .n{font-size:36px;font-weight:700;letter-spacing:-.04em;line-height:1;font-variant-numeric:tabular-nums}.rtotal .u{font-weight:600;color:var(--ink2)}
+.rctx{font-size:12px;color:var(--mute);margin-top:2px;max-width:36ch;line-height:1.3}
+.rbar{display:flex;height:13px;border-radius:99px;overflow:hidden;background:var(--line);gap:2px}.rbar i{display:block;height:100%;min-width:3px;transition:flex-grow .5s}
+.rleg{display:flex;flex-wrap:wrap;gap:3px 12px;margin-top:6px;font-size:11.5px;color:var(--ink2)}.rleg span{display:inline-flex;align-items:center;gap:5px}.rleg span i{width:8px;height:8px;border-radius:2px;display:inline-block}
+.racts{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.btn{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--primary);background:var(--primary);color:#fff;border-radius:10px;padding:7px 13px;font-weight:600;white-space:nowrap}
+.btn:hover{filter:brightness(1.08)}.btn.sec{background:var(--surface);color:var(--primary-d);border-color:var(--line2)}.btn.sec:hover{background:var(--sky)}.btn.sm{padding:4px 10px;font-size:12.5px;border-radius:8px}.btn[disabled]{opacity:.55;pointer-events:none}
+.pill{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:12px;background:var(--surface);color:var(--mute)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--ok);animation:pulse 2.2s infinite}.dot.snap{background:var(--mute);animation:none}
+@keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ok) 55%,transparent)}70%{box-shadow:0 0 0 8px transparent}100%{box-shadow:0 0 0 0 transparent}}
+.pagehead{max-width:1500px;margin:0 auto;padding:24px 26px 4px}.pagehead h1{margin:0;font-size:26px;letter-spacing:-.03em;line-height:1.15}.pagehead p{margin:6px 0 0;color:var(--ink2);max-width:84ch}
+.page{max-width:1500px;margin:0 auto;padding:12px 26px 80px}
+section.tab{display:none}section.tab.on{display:block;animation:fade .3s ease}@keyframes fade{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:18px 20px}
+.panel+.panel,.grid+.panel,.panel+.grid,.grid+.grid{margin-top:16px}
+.grid{display:grid;gap:16px}.g3{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}.g2{grid-template-columns:repeat(auto-fit,minmax(420px,1fr))}.g4{grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
+h2{font-size:15px;margin:0 0 4px;font-weight:650}h3{font-size:13px;margin:0 0 4px;font-weight:650}
+.chipx{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;padding:1px 9px;border-radius:99px;border:1px solid var(--line2);color:var(--ink2);background:var(--surface);white-space:nowrap}
+.chipx.ok{color:var(--ok);background:var(--ok-bg);border-color:transparent}.chipx.warn{color:var(--warn);background:var(--warn-bg);border-color:var(--warn-line)}.chipx.bad,.chipx.fail{color:var(--bad);background:var(--bad-bg);border-color:transparent}
+.chipx.info{color:var(--info);background:var(--info-bg);border-color:transparent}.chipx.li{color:var(--primary-d);background:var(--sky);border-color:transparent}
+.guide{border:1px solid var(--sky2);background:var(--sky);border-radius:12px;margin:12px 0 0}.guide summary{padding:8px 14px;font-weight:600;color:var(--primary-d);cursor:pointer;list-style:none}
+.guide summary::before{content:"?";display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--primary);color:#fff;font-size:11px;margin-right:9px}
+.guide .gb{padding:0 16px 12px 41px;color:var(--ink2)}.guide .gb p{margin:6px 0}.guide .gb ul{margin:6px 0;padding-left:18px}body.noguide .guide{display:none}
+.flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0;margin-top:6px}
+.fs{position:relative;padding:14px 16px 14px 18px;border:1px solid var(--line);background:var(--surface);animation:rise .5s both}.fs:first-child{border-radius:14px 0 0 14px}.fs:last-child{border-radius:0 14px 14px 0}.fs+.fs{border-left:0}
+.fs .k{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}.fs .v{font-size:30px;font-weight:650;letter-spacing:-.03em;line-height:1.1;margin:3px 0}.fs .d{font-size:12.5px;color:var(--ink2)}
+.fs::after{content:"";position:absolute;right:-9px;top:50%;width:16px;height:16px;background:var(--surface);border-top:1px solid var(--line);border-right:1px solid var(--line);transform:translateY(-50%) rotate(45deg);z-index:2}.fs:last-child::after{display:none}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.pc{position:relative;overflow:hidden;animation:rise .55s both}.pc .l{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
+.pc .v{font-size:44px;font-weight:300;line-height:1.05;margin:6px 0 2px;font-variant-numeric:tabular-nums}.pc .v small{font-size:15px;color:var(--mute);margin-left:6px}
+.pc.na .v{color:var(--mute)}.pc svg.spark{position:absolute;right:12px;bottom:12px;width:44%;height:44px}
+.bars .r{display:grid;grid-template-columns:minmax(160px,260px) 1fr 80px;gap:10px;align-items:center;padding:5px 0}.bar{height:10px;background:var(--bg2);border-radius:6px;overflow:hidden}.bar i{display:block;height:100%;width:0;border-radius:6px;transition:width .9s cubic-bezier(.2,.8,.2,1)}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.qa{border-left:3px solid var(--primary);padding:2px 0 2px 14px;margin:12px 0}.qa p{margin:2px 0 0;color:var(--ink2)}.qa.history{border-color:var(--warn)}.qa.duplicate,.qa.convert{border-color:var(--info)}.qa.platform{border-color:var(--mute)}.qa.integration{border-color:var(--bad)}
+.tbl{overflow:auto}table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--mute);font-weight:550;font-size:12px;white-space:nowrap}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+tr.grp td{background:var(--bg2);font-weight:600;border-top:1px solid var(--line2)}tr.sub td{color:var(--mute);font-size:12.5px;border-bottom:2px solid var(--line2)}
+tr.p{cursor:pointer}tr.p:hover{background:var(--bg2)}tr.p .car{display:inline-block;transition:transform .2s;color:var(--mute);margin-right:6px}tr.p.open .car{transform:rotate(90deg)}tr.d{display:none}tr.d.open{display:table-row}tr.d>td{background:var(--bg2);padding:12px 18px}
+.sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:7px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}.tg{border:1px solid var(--line2);background:var(--surface);border-radius:999px;padding:3px 11px;font-size:12px;color:var(--mute)}.tg.on{background:var(--primary);border-color:var(--primary);color:#fff}
+.steps{display:flex;flex-direction:column;gap:0}.st{display:grid;grid-template-columns:34px 1fr;gap:12px;position:relative;padding-bottom:16px}
+.st::before{content:"";position:absolute;left:16px;top:30px;bottom:0;width:2px;background:var(--line2)}.st:last-child::before{display:none}
+.st .ic{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;background:var(--mute)}.ic.ok{background:var(--ok)}.ic.warn{background:var(--warn)}.ic.fail{background:var(--bad)}.ic.info{background:var(--info)}
+.st .t{font-weight:620}.st .dd{color:var(--ink2);margin-top:2px}.st ul{margin:6px 0 0;padding-left:18px;color:var(--mute)}
+.callout{border-radius:12px;padding:12px 16px;border:1px solid var(--line2);background:var(--bg2);margin:12px 0}.callout.warn{background:var(--warn-bg);border-color:var(--warn-line)}.callout.bad{background:var(--bad-bg);border-color:var(--bad)}.callout.ok{background:var(--ok-bg);border-color:var(--ok)}.callout.info{background:var(--info-bg);border-color:var(--info)}
+.callout b.h{display:block;margin-bottom:2px}
+.calc{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-variant-numeric:tabular-nums}.calc input{width:84px;border:1px solid var(--line2);background:var(--surface);border-radius:8px;padding:5px 8px}.calc .res{font-size:22px;font-weight:650;color:var(--primary-d)}
+.eq{font-family:ui-monospace,Menlo,monospace;background:var(--bg2);border-radius:8px;padding:8px 12px;display:inline-block}
+#chart{width:100%;height:380px;position:relative}#chart svg{width:100%;height:100%;display:block}
+.tip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px;box-shadow:var(--shadow);font-size:12px;min-width:200px;opacity:0;transition:opacity .1s;z-index:5}
+.tip .d{font-weight:600;margin-bottom:4px}.tip .t{display:flex;justify-content:space-between;gap:14px}
+.vi{border:1px solid var(--line);border-radius:12px;margin:8px 0;background:var(--surface);overflow:hidden}.vi>button{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;background:none;border:0;padding:11px 14px}
+.vi .ic{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:12px;margin-top:1px}.vi .ev{display:none;padding:0 14px 12px 48px}.vi.open .ev{display:block}.ev li{margin:3px 0;color:var(--mute)}.ev ul{margin:0;padding-left:16px}
+.node{display:flex;align-items:center;gap:8px}.cap{height:8px;border-radius:5px;background:var(--bg2);overflow:hidden;flex:1;min-width:60px}.cap i{display:block;height:100%;background:var(--primary)}
+input[type=search],input[type=text],input[type=password],select{border:1px solid var(--line2);background:var(--surface);color:var(--ink);border-radius:9px;padding:7px 10px;font:inherit;outline:none}input:focus,select:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--sky2)}
+label.f{display:block;font-size:12.5px;font-weight:560;color:var(--ink2);margin:10px 0 4px}dialog input[type=text],dialog input[type=password]{width:100%}
+dialog{border:1px solid var(--line2);border-radius:16px;background:var(--surface);color:var(--ink);padding:0;max-width:540px;width:92vw;box-shadow:0 20px 60px rgba(0,0,0,.35)}dialog::backdrop{background:rgba(10,16,30,.45);backdrop-filter:blur(2px)}
+dialog .dh{padding:16px 20px;border-bottom:1px solid var(--line)}dialog .db{padding:6px 20px 16px}dialog .df{padding:12px 20px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+/* stack diagrams */
+.stk{display:flex;flex-direction:column;gap:12px;margin-top:10px}
+.stk-p{border:2px solid var(--primary);border-radius:16px;background:color-mix(in srgb,var(--primary) 5%,var(--surface));padding:12px 14px}
+.stk-ph{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.stk-ph .t{font-weight:700;font-size:15px}.stk-ph .v{font-size:22px;font-weight:650;color:var(--primary-d)}
+.stk-lab{font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--mute);margin:10px 0 6px}.stk-lab b{color:var(--ink2)}
+.stk-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
+.sn{border:1px solid var(--line2);border-left-width:5px;border-radius:10px;background:var(--surface);padding:8px 10px;font-size:12.5px;break-inside:avoid}
+.sn .nm{font-weight:620;margin-bottom:4px}.sn .lim{margin-top:5px;font-size:11.5px;color:var(--mute)}
+.sn.bundled{border-left-color:var(--primary)}.sn.supporting{border-style:dashed;border-left-style:solid;border-left-color:var(--warn-line)}.sn.not_counted{background:var(--bg2);border-left-color:var(--line2);color:var(--mute)}
+.sn.st-reported{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ok) 45%,transparent)}
+.stk-s{border:2px dashed var(--warn-line);border-radius:16px;padding:10px 14px;background:color-mix(in srgb,var(--warn-bg) 40%,var(--surface))}
+.stk-n{border:1px solid var(--line2);border-radius:16px;padding:8px 14px;background:var(--bg2)}
+.lgd{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--ink2)}.lgd i{display:inline-block;width:14px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.cmp{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}.cmp>div{border-radius:14px;padding:12px 16px;border:1px solid var(--line2)}
+.cmp .bu{border-color:var(--primary);background:color-mix(in srgb,var(--primary) 6%,var(--surface))}.cmp .su{border:2px dashed var(--warn-line)}.cmp .nc{background:var(--bg2)}
+.cmp h3{font-size:14px}.cmp q{display:block;color:var(--ink2);font-size:12.5px;margin-top:6px;quotes:none;border-left:3px solid var(--line2);padding-left:10px}
+.fp .r{display:grid;grid-template-columns:minmax(150px,280px) 1fr 70px;gap:10px;align-items:center;padding:3px 0;font-size:12.5px}
+.rep{display:none}
+.cs{display:grid;grid-template-columns:34px 1fr;gap:12px;padding:6px 0 18px;position:relative}
+.cs::before{content:"";position:absolute;left:16px;top:38px;bottom:0;width:2px;background:var(--line2)}.cs:last-child::before{display:none}
+.cs .nn{width:32px;height:32px;border-radius:50%;background:var(--primary);color:#fff;display:grid;place-items:center;font-weight:700}
+.cs.key .nn{background:var(--warn)}
+.cb{position:relative;margin:8px 0}.cb pre{margin:0;background:#0e1a33;color:#e8edff;border-radius:10px;padding:11px 78px 11px 14px;overflow:auto;white-space:pre;line-height:1.55}
+.cb button{position:absolute;right:8px;top:8px;border:1px solid #3b4a78;background:#1b2a55;color:#cfd9ff;border-radius:7px;padding:2px 9px;font-size:11.5px}.cb button:hover{background:#2a3d78}
+.cb pre .c{color:#8fa0d4}.cb pre .k{color:#ffd479}
+.seg{display:inline-flex;border:1px solid var(--line2);border-radius:10px;overflow:hidden}.seg button{border:0;background:var(--surface);padding:6px 14px;font-weight:600;color:var(--mute)}.seg button.on{background:var(--primary);color:#fff}
+@media print{
+  :root,:root[data-theme=dark]{--ink:#0e1a33;--ink2:#3b4766;--mute:#68738f;--line:#e2e7f2;--line2:#cfd7e8;--bg:#fff;--surface:#fff;--bg2:#f4f6fc;--primary:#3355ff;--primary-d:#1f38c9;--sky:#eaeeff;--sky2:#d7dfff}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  @page{size:A4;margin:12mm}
+  body{background:#fff}
+  body.printing .app,body.printing .toast,body.printing dialog{display:none!important}
+  body.printing .rep{display:block}
+  .rep h1{font-size:24px;margin:0}.rep h2{font-size:15px;margin:0 0 6px}.rep .panel{box-shadow:none;break-inside:avoid;margin:0 0 10px;padding:12px 14px}
+  .rep .panel:has(.stk){break-inside:auto}.rep .sn,.rep .stk-p,.rep .stk-s,.rep .stk-n{break-inside:avoid}.rep .pb{break-before:page}.rep pre{font-size:7.5px;line-height:1.25;white-space:pre-wrap;word-break:break-all;margin:0}
+  .rep .tbl{overflow:visible}.rep table{font-size:10.5px}.rep th,.rep td{padding:4px 6px}
+  .rep .bar i{transition:none}
+}
+body.printing .rep{display:block;max-width:1100px;margin:0 auto;padding:20px}body.printing .app,body.printing .toast{display:none!important}
+/* json tree */
+.jt{background:var(--bg2);border-radius:10px;padding:10px 6px;max-height:680px;overflow:auto;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.55}
+.jt ul{list-style:none;margin:0;padding-left:18px;border-left:1px dotted var(--line2);margin-left:7px}.jt>ul{border:0;margin:0;padding-left:6px}
+.jt .row2{display:flex;gap:4px;align-items:baseline;padding:0 4px;border-radius:5px;white-space:pre-wrap;word-break:break-all}.jt .row2:hover{background:color-mix(in srgb,var(--primary) 9%,transparent)}
+.jt .tw{display:inline-block;width:14px;flex:none;text-align:center;color:var(--mute);cursor:pointer;user-select:none;transition:transform .12s}.jt .tw.o{transform:rotate(90deg)}.jt .tw.leaf{cursor:default;visibility:hidden}
+.jt .k{color:var(--k);cursor:pointer}.jt .s{color:var(--s)}.jt .n{color:var(--b)}.jt .b{color:var(--n)}.jt .z{color:var(--mute)}.jt .m{color:var(--mute);font-size:11.5px;margin-left:6px}
+.jt mark,mark{background:color-mix(in srgb,var(--warn-line) 70%,transparent);color:inherit;border-radius:3px}
+iframe{width:100%;height:720px;border:1px solid var(--line);border-radius:10px;background:#fff}
+ul.urls{padding-left:18px;margin:6px 0}ul.urls li{margin:5px 0}
+.toast{position:fixed;right:20px;bottom:20px;background:var(--ink);color:var(--surface);padding:9px 14px;border-radius:10px;opacity:0;transform:translateY(8px);transition:.2s;pointer-events:none;z-index:99}.toast.on{opacity:1;transform:none}
+@media (max-width:980px){.app{grid-template-columns:1fr}.side{position:static;height:auto;flex-direction:row;flex-wrap:wrap;gap:8px}.navgrp{flex-direction:row;flex-wrap:wrap}.navgrp h6,.side .foot{display:none}.ribbon .in{grid-template-columns:1fr}.fs{border-radius:12px!important;border-left:1px solid var(--line)!important}.fs::after{display:none}}
+@media print{.side,.ribbon .racts{display:none}.app{display:block}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="side">
+  <div class="brand"><div class="mark">RU</div><div><div class="t">Licence metering</div><div class="s">watsonx.data family<br>RU, VPC and usage</div></div></div>
+  <div id="nav" style="display:contents"></div>
+  <div class="foot" id="foot"></div>
+</aside>
+<div class="main">
+  <div class="ribbon"><div class="in">
+    <div><div class="rtotal"><span class="n" id="rt">0</span><span class="u">RU</span></div><div class="rctx" id="rctx"></div></div>
+    <div><div class="rbar" id="rbar"></div><div class="rleg" id="rleg"></div></div>
+    <div class="racts"><span class="pill"><span class="dot" id="livedot"></span><span id="livetxt"></span></span>
+      <button class="btn sec sm" id="conn">Connection</button><button class="btn sec sm" id="guidebtn" title="show or hide the explanation boxes">Guide: on</button>
+      <button class="btn sec sm" id="theme">Theme</button><button class="btn sec sm" id="export">Export PDF / JSON</button><button class="btn" id="refresh">Refresh from cluster</button></div>
+  </div></div>
+  <div id="pagehead" class="pagehead"></div>
+  <div class="page">
+    <section class="tab" id="overview"></section><section class="tab" id="stack"></section><section class="tab" id="bundled"></section><section class="tab" id="integration"></section>
+    <section class="tab" id="licence"></section><section class="tab" id="timeline"></section><section class="tab" id="products"></section>
+    <section class="tab" id="ums"></section><section class="tab" id="validation"></section><section class="tab" id="cluster"></section>
+    <section class="tab" id="cmds"></section><section class="tab" id="raw"></section><section class="tab" id="sources"></section><section class="tab" id="status"></section>
+  </div>
+</div>
+</div>
+<dialog id="dlg"><div class="dh"><h2 style="margin:0">Connection</h2><div class="note" id="dlgsub"></div></div><div class="db" id="dlgbody"></div><div class="df" id="dlgfoot"></div></dialog>
+<div class="rep" id="report"></div>
+<div class="toast" id="toast"></div>
+<script type="text/x-cmd" id="cmd-src">
+### Log in to the cluster | skip
+%why Your own login (this page uses its own, from the project's .env). The password is asked interactively.
+%sh
+oc login --server={{API}} -u <your-user>
+%out "Login successful."
+
+### Set the names and the window
+%why Namespaces and dates used by every later command. The date line works on macOS and on Linux.
+%sh
+export NS={{NS}}          # IBM License Service
+export CPD={{CPD}}        # Software Hub / CPD instance (Usage Metering Service, product pods)
+export END=$(date +%F)
+export START=$(date -v-30d +%F 2>/dev/null || date -d '30 days ago' +%F)   # macOS || GNU/Linux
+echo "$START .. $END"
+%out the two dates, 30 days apart.
+
+### Find the License Service address
+%why The License Service has an OpenShift route. Its host name is the address you call.
+%sh
+export HOST=$(oc get route {{ROUTE}} -n $NS -o jsonpath='{.spec.host}')
+echo "$HOST"
+%out ibm-licensing-service-instance-ibm-licensing.apps.<your-cluster-domain>
+
+### Get the key (reader token) | key
+%why The API wants a bearer token. The operator keeps a read-only one in a secret: ibm-licensing-default-reader-token, field "token" (base64 encoded, so it is decoded here). No output is intended: never echo it, never paste it into a ticket.
+%sh
+export TOKEN=$(oc get secret ibm-licensing-default-reader-token -n $NS -o jsonpath='{.data.token}' | base64 --decode)
+test -n "$TOKEN" && echo "token loaded (${#TOKEN} characters)"
+%out token loaded (a few hundred characters). If it is empty: the secret is missing, or you may not read secrets in this namespace.
+
+### Trust the route's certificate (do not use -k)
+%why The route serves a self-signed certificate, so a normal TLS check fails (openssl: "self-signed certificate", code 18). Save that one certificate and tell the client to trust exactly it. This keeps verification on.
+%sh
+oc get route {{ROUTE}} -n $NS -o jsonpath='{.spec.tls.certificate}' > ils-route.pem
+head -1 ils-route.pem
+%out -----BEGIN CERTIFICATE-----
+
+### Ask the version (no key needed)
+%why The first proof that address, certificate and route work. This endpoint is open; all the others need the token. (httpie: --ignore-stdin stops it from reading a request body from a pipe, which in a script turns the call into a POST and gives 405.)
+%curl
+curl -sS --cacert ils-route.pem "https://$HOST/version" | jq .
+%http
+http -b --pretty=format --ignore-stdin --verify=ils-route.pem "https://$HOST/version"
+%out {"version":"4.2.20", "buildDate":..., "commit":...}
+
+### Products: the peak per product in the window
+%why One row per product with its highest daily value in the window (metricQuantity, in VIRTUAL_PROCESSOR_CORE or RESOURCE_UNIT) and the day it happened. startDate and endDate are inclusive; one day = the peak of that day.
+%curl
+curl -sS --cacert ils-route.pem -H "Authorization: Bearer $TOKEN" \
+  "https://$HOST/products?startDate=$START&endDate=$END" | jq .
+%http
+http -b --pretty=format --ignore-stdin --verify=ils-route.pem "https://$HOST/products" \
+  startDate==$START endDate==$END "Authorization:Bearer $TOKEN"
+%out a JSON list: name, id, metricName, metricQuantity, metricPeakDate. Without the token: 401.
+
+### Bundled products: the parts a product is made of
+%why The same peak, per bundled part, with how the part was converted: metricMeasuredQuantity (cores), metricConversion ("2:1" = 2 VPC per RU), metricConvertedQuantity (what counts for the product). cloudpakId says which product the part belongs to.
+%curl
+curl -sS --cacert ils-route.pem -H "Authorization: Bearer $TOKEN" \
+  "https://$HOST/bundled_products?startDate=$START&endDate=$END" | jq .
+%http
+http -b --pretty=format --ignore-stdin --verify=ils-route.pem "https://$HOST/bundled_products" \
+  startDate==$START endDate==$END "Authorization:Bearer $TOKEN"
+%out a JSON list of parts: productName, cloudpakId, metricMeasuredQuantity, metricConversion, metricConvertedQuantity.
+
+### A helper, so the recipes stay short
+%why Wraps the call from above. Every recipe below is "ils <path> | jq ...". Define it once per shell.
+%curl
+ils() { curl -sS --cacert ils-route.pem -H "Authorization: Bearer $TOKEN" "https://$HOST/$1"; }
+ils "products?startDate=$END&endDate=$END" | jq length
+%http
+ils() { http -b --ignore-stdin --verify=ils-route.pem "https://$HOST/$1" "Authorization:Bearer $TOKEN"; }
+ils "products?startDate=$END&endDate=$END" | jq length
+%out the number of products with a reading today.
+
+### Recipe: today's products as a table
+%sh
+ils "products?startDate=$END&endDate=$END" \
+  | jq -r '.[] | [.name, .metricName, .metricQuantity, .metricPeakDate] | @tsv' | column -t -s$'\t'
+
+### Recipe: re-check the VPC to RU conversion
+%why Recomputes ceil(measured x b / a) for every part and compares it with what the License Service counted. DIFF would be a finding.
+%sh
+ils "bundled_products?startDate=$END&endDate=$END" | jq -r '
+  .[] | (.metricConversion | split(":") | map(tonumber)) as [$a,$b]
+      | ((.metricMeasuredQuantity * $b / $a) | ceil) as $e
+      | [.productName, .metricMeasuredQuantity, .metricConversion, $e, .metricConvertedQuantity,
+         (if $e == .metricConvertedQuantity then "ok" else "DIFF" end)] | @tsv' | column -t -s$'\t'
+%out one line per part, last column ok.
+
+### Recipe: the sum of the parts per product
+%why A product's figure is the sum of its parts (converted). The product name comes from /products, where the id equals the part's cloudpakId.
+%sh
+jq -n --argjson p "$(ils "products?startDate=$END&endDate=$END")" \
+      --argjson b "$(ils "bundled_products?startDate=$END&endDate=$END")" '
+  ($p | map({(.id): .name}) | add) as $n
+  | $b | group_by(.cloudpakId)
+  | map({product: $n[.[0].cloudpakId], unit: .[0].cloudpakMetricName, sum_of_parts: (map(.metricConvertedQuantity) | add)})
+  | .[]' -c
+%out for example {"product":"IBM watsonx.data Premium Edition","unit":"RESOURCE_UNIT","sum_of_parts":13}
+
+### Recipe: the daily peaks of the last 7 days
+%why The API gives one peak per window, so a daily series is one request per day.
+%sh
+for i in 6 5 4 3 2 1 0; do
+  d=$(date -v-${i}d +%F 2>/dev/null || date -d "$i days ago" +%F)
+  printf '%s  ' "$d"
+  ils "products?startDate=$d&endDate=$d" \
+    | jq -r '[.[] | select(.name | test("watsonx.data (Premium|intelligence|integration)")) | "\(.name | sub("IBM watsonx.data ";"")) = \(.metricQuantity)"] | join("   ")'
+done
+
+### Usage Metering Service: what it stored
+%why The Usage Metering Service keeps its events in a ConfigMap. Only products that send usage to it appear; MAU would show as a metric of its own.
+%sh
+oc get cm ibm-usage-metering-events -n $CPD -o jsonpath='{.data.usage-data}' \
+  | jq -r 'to_entries[] | .value as $p | $p.instances[] | to_entries[]
+           | [$p.productName, .key, .value.metricType, (.value.dailyAggregates | to_entries | last | "\(.key) = \(.value.metricQuantity)")] | @tsv' \
+  | column -t -s$'\t'
+%out one line per product and metric, type ADOPTION.
+
+### What the pods claim (the License Service's input)
+%why The meter works from annotations on running pods. Pods without cloudpakId / cloudpakName are skipped. This groups pods by the licence they claim and their metric (FREE = not metered).
+%sh
+oc get pods -A -o json | jq -r '
+  .items[] | select(.status.phase == "Running") | .metadata.annotations as $a
+  | select($a.productName != null or $a.cloudpakName != null)
+  | [$a.cloudpakName // "-", $a.productName // "-", $a.productMetric // "-"] | @tsv' \
+  | sort | uniq -c | sort -rn | column -t -s$'\t'
+
+### Usage that products upload themselves, and pods the meter skipped
+%why For metrics that are not CPU (an RU), the product uploads the value. A product that uploads 0 shows nothing in /products. This is how watsonx.data integration (Databand) can be installed yet absent.
+%sh
+oc logs -n $NS -l app=ibm-licensing-service-instance -c license-service --since=72h --tail=-1 > ils.log   # --tail=-1: with a selector oc shows only 10 lines otherwise
+grep -c 'Metric usage upload' ils.log || true
+grep 'Metric usage upload' ils.log | tail -3 | cut -c1-220
+grep -o 'Skipping pod[^"]*' ils.log | sort | uniq -c | sort -rn | head -5 || true
+%out upload lines with productId, cloudpakId and metricValue; then pods skipped for a missing cloudpakId/cloudpakName.
+
+### No route? Ask from inside the pod
+%why If the route is not reachable from your machine, query the service from inside its pod over loopback. The token goes in on stdin, so it never appears in a process list. The certificate is not checked here because the call never leaves the pod.
+%sh
+POD=$(oc get pod -n $NS -l app=ibm-licensing-service-instance -o jsonpath='{.items[0].metadata.name}')
+printf '%s\n' "$TOKEN" | oc exec -i "$POD" -n $NS -c license-service -- sh -c '
+  read -r T; curl -sk -H "Authorization: Bearer $T" "https://localhost:8080/products?startDate='"$END"'&endDate='"$END"'"' | jq length
+</script>
+<script>
+"use strict";
+const LIVE = __LIVE__;
+let DATA = __DATA__;
+const STATUS_HTML = DATA.status_html || "";
+
+/* ---------- helpers ---------- */
+const $ = (s, r = document) => r.querySelector(s);
+function h(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === "class") e.className = v; else if (k === "style") e.style.cssText = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (v !== false && v != null) e.setAttribute(k, v);
+  }
+  for (const c of kids.flat(Infinity)) { if (c == null || c === false) continue; e.append(c.nodeType ? c : document.createTextNode(String(c))); }
+  return e;
+}
+const NS = "http://www.w3.org/2000/svg";
+function s(tag, attrs, ...kids) { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs || {})) e.setAttribute(k, v); for (const c of kids.flat()) if (c != null) e.append(c.nodeType ? c : document.createTextNode(String(c))); return e; }
+const unit = m => (m === "RESOURCE_UNIT" || m === "RU") ? "RU" : "VPC";
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const PAL = ["#3355ff", "#0f9f72", "#7a5cff", "#e0488f", "#12a39a", "#f08a24", "#d63a30", "#139ccc", "#6f6f6f", "#ba4e00", "#1192e8", "#9f1853"];
+const colorOf = (() => { const m = {}; let i = 0; return id => (m[id] ??= PAL[i++ % PAL.length]); })();
+function countUp(el, to, ms = 900) { if (reduce || typeof to !== "number") { el.textContent = to; return; } const t0 = performance.now(); (function f(t) { const p = Math.min(1, (t - t0) / ms); el.textContent = Math.round(to * (1 - Math.pow(1 - p, 3))); if (p < 1) requestAnimationFrame(f); })(t0); }
+const fmtDay = d => d ? d.slice(5) : "";
+const sum = (a, f) => a.reduce((x, y) => x + (f ? f(y) : y), 0);
+const prod = n => DATA.products.find(p => p.name === n);
+const prodById = id => DATA.products.find(p => p.id === id);
+const stat = st => ({ ok: "✓", warn: "!", fail: "✕", info: "i" }[st] || "?");
+const chip = (k, t, title) => h("span", { class: "chipx " + k, title }, t);
+const guide = (title, ...kids) => h("details", { class: "guide", open: true }, h("summary", {}, title || "What am I looking at?"), h("div", { class: "gb" }, ...kids));
+const callout = (k, head, ...kids) => h("div", { class: "callout " + k }, head ? h("b", { class: "h" }, head) : null, ...kids);
+const ceilDiv = (a, b) => Math.ceil(a / b);
+const toast = t => { const e = $("#toast"); e.textContent = t; e.classList.add("on"); setTimeout(() => e.classList.remove("on"), 1800); };
+const nowTotal = () => sum(DATA.products.filter(p => p.category === "licensed" && p.metric === "RESOURCE_UNIT" && p.last_day === DATA.latest_day), p => p.latest || 0);
+const licById = id => DATA.licence.docs[id];
+const liChip = id => chip("li", id, (licById(id) || {}).name);
+
+/* ---------- navigation ---------- */
+const TABS = [
+  ["Understand", [["overview", "Overview"], ["stack", "Stack: bundled vs supporting"], ["bundled", "Bundled parts and conversion"], ["integration", "Integration, DataStage, Databand"], ["licence", "Licence terms and supporting programs"]]],
+  ["Evidence", [["timeline", "Timeline"], ["products", "Every product"], ["ums", "Usage Metering (UMS)"], ["validation", "Validation"], ["cluster", "Cluster and installed software"]]],
+  ["Source", [["cmds", "Manual commands (curl, httpie, jq)"], ["raw", "Raw input"], ["sources", "Sources and connection"], ["status", "License Service page"]]]];
+const TITLES = {
+  overview: ["Where you stand", "What the License Service measured for your watsonx.data family, how it got there, and what is deliberately not in the headline."],
+  stack: ["What is bundled, what only supports, and what is running", "Each licence names a principal program, the programs bundled into it, the ones that may only support it, and the components that are used but not counted. Every box shows what this cluster has."],
+  bundled: ["Bundled parts and the VPC to RU conversion", "A product's RU is the sum of its parts. Each part is measured in cores (VPC) and converted at a ratio. This page shows every step and re-checks it."],
+  integration: ["Why watsonx.data integration shows nothing, and where DataStage and Databand fit", "Installed and running, yet the meter lists no usage. Each step below is taken from the cluster and the License Service log."],
+  licence: ["Licence terms, supporting programs and what they mean here", "The three IBM License Information documents (LIs), set against what actually runs on this cluster. IBM's terms and the contract win."],
+  timeline: ["Timeline", "The daily peak per product over the window. An earlier installation's usage is shaded."],
+  products: ["Every product the License Service knows", "Everything in the raw answer, classified from the data: current, add-on, platform or history."],
+  ums: ["Usage Metering Service (UMS)", "The second meter. What it is, what it publishes here, how it compares with the License Service, and what the licence says about it."],
+  validation: ["Validation", "Every number re-computed from the raw answers, the custom resources and the running pods."],
+  cluster: ["Cluster and installed software", "The OpenShift cluster, the product custom resources found on it, and what the License Service says about the pods it skipped."],
+  cmds: ["Do it by hand: curl or httpie, with jq", "The same requests this page makes, as commands you can run yourself or send to support. Which key to use and where to get it is step 4."],
+  raw: ["Raw input", "Exactly what every number was computed from. Nothing on this tab is derived."],
+  sources: ["Sources and connection", "Where each reading comes from, whether it is reachable, and how to point this page at another cluster."],
+  status: ["License Service page", "A snapshot of the License Service's own status page."]};
+function buildNav() {
+  const nav = $("#nav"); nav.replaceChildren();
+  const cur = location.hash.slice(1) || "overview";
+  const bad = DATA.validation.filter(v => v.status === "warn" || v.status === "fail").length;
+  const badges = { validation: bad ? [bad + "", "warn"] : null, integration: DATA.integration.steps.some(x => x.status === "warn") ? ["!", "warn"] : null };
+  TABS.forEach(([g, items]) => nav.append(h("div", { class: "navgrp" }, h("h6", {}, g), items.map(([id, label]) => h("button", { class: "nav" + (cur === id ? " on" : ""), "data-t": id, onclick: () => show(id) }, h("i"), label, badges[id] ? h("span", { class: "bd " + badges[id][1] }, badges[id][0]) : null)))));
+}
+function show(id) {
+  if (id === "print") return;
+  if (!TITLES[id]) id = "overview";
+  history.replaceState(null, "", "#" + id); scrollTo(0, 0);
+  document.querySelectorAll("section.tab").forEach(x => x.classList.toggle("on", x.id === id));
+  document.querySelectorAll(".nav").forEach(b => b.classList.toggle("on", b.dataset.t === id));
+  $("#pagehead").replaceChildren(h("h1", {}, TITLES[id][0]), h("p", {}, TITLES[id][1]));
+  if (id === "timeline") drawChart();
+  if (id === "status" && !$("#status iframe") && STATUS_HTML) { $("#status").append(h("iframe", { sandbox: "", title: "IBM License Service status page" })); $("#status iframe").srcdoc = STATUS_HTML; }
+  if (id === "overview") animateOverview();
+}
+
+/* ---------- ribbon ---------- */
+function ribbon() {
+  const t = nowTotal(), last = DATA.latest_day;
+  countUp($("#rt"), t);
+  const lic = DATA.products.filter(p => p.category === "licensed" && p.last_day === last);
+  $("#rctx").textContent = `${DATA.licensed.map(n => n.replace("IBM watsonx.data ", "")).join(" + ")} on ${last}, daily peak. Integration reports 0 (see Integration).`;
+  const segs = []; lic.forEach(p => p.parts.forEach(pt => { if (pt.converted[last] && p.metric === "RESOURCE_UNIT") segs.push({ n: pt.name, v: pt.converted[last], id: pt.id }); }));
+  const bar = $("#rbar"), leg = $("#rleg"); bar.replaceChildren(); leg.replaceChildren();
+  if (!segs.length) bar.append(h("i", { style: "flex-grow:1;background:var(--line2)" }));
+  segs.forEach(x => { bar.append(h("i", { style: `flex-grow:${x.v};background:${colorOf(x.id)}`, title: `${x.n}: ${x.v} RU` })); leg.append(h("span", {}, h("i", { style: `background:${colorOf(x.id)}` }), `${x.n.replace("IBM ", "")} ${x.v}`)); });
+}
+
+/* ---------- overview ---------- */
+function overview() {
+  const el = $("#overview"); el.replaceChildren();
+  const last = DATA.latest_day;
+  const ann = DATA.pod_licences.filter(g => g.metric !== "FREE");
+  const readings = sum(Object.values(DATA.raw.ils_daily), x => x.bundled.length);
+  const lic = DATA.installed.filter(r => r.role === "licensed");
+  const vbad = DATA.validation.filter(v => v.status === "warn" || v.status === "fail").length;
+  el.append(h("div", { class: "flow" },
+    h("div", { class: "fs", style: "animation-delay:0ms" }, h("div", { class: "k" }, "1 Installed"), h("div", { class: "v" }, DATA.discovered.length), h("div", { class: "d" }, `product custom resources on the cluster; ${lic.filter(r => r.installed).length} of ${lic.length} principal programs present`)),
+    h("div", { class: "fs", style: "animation-delay:90ms" }, h("div", { class: "k" }, "2 Annotated"), h("div", { class: "v" }, sum(ann, g => g.pods)), h("div", { class: "d" }, `running pods claim a licence metric (CPU limit ${sum(ann, g => g.cpu_limit).toFixed(0)} cores). The pods say what they are.`)),
+    h("div", { class: "fs", style: "animation-delay:180ms" }, h("div", { class: "k" }, "3 Measured"), h("div", { class: "v" }, readings), h("div", { class: "d" }, `bundled-part readings by the License Service in ${DATA.days} days, peak of each day`)),
+    h("div", { class: "fs", style: "animation-delay:270ms" }, h("div", { class: "k" }, "4 Converted and counted"), h("div", { class: "v" }, nowTotal() + " RU"), h("div", { class: "d" }, `principal programs on ${last}. ${vbad ? vbad + " checks to look at" : "all checks pass"}.`))));
+  el.append(guide("How to read this page in a minute",
+    h("p", {}, "The three IBM License Information documents define three principal programs. The License Service (ILS) reads what the pods claim, measures it, converts cores (VPC) to resource units (RU) at the ratio each part carries, and keeps the peak of every day. The four boxes above are that chain with this cluster's numbers."),
+    h("ul", {}, h("li", {}, "Big number, top left: today's RU for the principal programs. The bar shows which parts make it up."), h("li", {}, "Principal program cards: one per program in the licences, each with its status and the reason when it shows nothing."),
+      h("li", {}, "Everything else the meter sees is listed under it and kept out of the headline."), h("li", {}, "Open any other page from the left. Raw input is the source of truth: every figure there can be traced to it."))));
+  // principal programs
+  el.append(h("div", { class: "grid g3 mt" }, DATA.licensed.map((name, i) => {
+    const p = prod(name), inst = DATA.installed.find(r => r.cloudpak === name), ok = p && p.last_day === last && p.category === "licensed";
+    const why = DATA.validation.find(x => x.id === "ils-" + name), li = DATA.licence.principals.find(x => x.name === name);
+    const card = h("div", { class: "panel pc" + (ok ? "" : " na"), style: `animation-delay:${i * 90}ms` },
+      h("div", { class: "row" }, h("div", { class: "l" }, name.replace("IBM ", "")), h("span", { class: "grow" }), li ? liChip(li.li) : null),
+      h("div", { class: "v" }, h("span", { class: "cnt", "data-to": ok ? p.latest : "" }, ok ? "0" : "0"), h("small", {}, ok ? unit(p.metric) : "RU")),
+      h("div", { class: "chips" }, inst ? chip(inst.installed ? (inst.state === "Completed" ? "ok" : "warn") : "bad", inst.installed ? `${inst.version} ${inst.state}` : "not installed") : null,
+        ok ? chip("ok", "reported " + p.last_day) : chip("warn", "reports 0")),
+      h("div", { class: "note mt8" }, ok ? `peak since this install: ${p.peak_install} on ${fmtDay(p.peak_install_day)}` : h("span", {}, why ? why.detail.slice(0, 330) + (why.detail.length > 330 ? " ..." : "") : "")),
+      !ok && name.includes("integration") ? h("div", { class: "mt8" }, h("button", { class: "btn sm", onclick: () => show("integration") }, "Why? Step by step")) : h("div", { class: "mt8" }, h("button", { class: "btn sm sec", onclick: () => show("bundled") }, "See its parts")),
+      ok ? spark(p) : null);
+    return card;
+  })));
+  // everything else
+  const others = DATA.products.filter(p => p.category !== "licensed" && p.category !== "history" && p.last_day === last);
+  el.append(h("div", { class: "panel" }, h("h2", {}, `Everything else the meter sees on ${last}`),
+    h("div", { class: "note" }, "Measured by the License Service because the pods say so, but not one of the three principal programs. Whether an entitlement covers them depends on the licence information (Licence terms page) and your contract; this page does not decide that."),
+    h("div", { class: "tbl mt8" }, h("table", {}, h("thead", {}, h("tr", {}, ["Product", "Latest", "Relation in the LIs", "Pods", "CPU limit"].map((x, i) => h("th", { class: i === 1 || i > 2 ? "n" : "" }, x)))),
+      h("tbody", {}, others.map(p => { const rel = DATA.licence.relations.find(r => r.match.some(m => p.name.toLowerCase().includes(m)));
+        return h("tr", {}, h("td", {}, h("span", { class: "sw", style: `background:${colorOf(p.id)}` }), p.name), h("td", { class: "n" }, p.latest + " " + unit(p.metric)),
+          h("td", {}, rel ? chip(rel.role === "platform" ? "info" : "li", rel.role + (rel.ratio ? ", " + rel.ratio : ""), rel.label) : chip("warn", "not named in the three LIs", "check with IBM")),
+          h("td", { class: "n" }, p.pods.count || "-"), h("td", { class: "n" }, p.pods.cpu_limit || "-")); })))),
+    DATA.products.some(p => p.category === "history") ? h("div", { class: "note mt8" }, `Not counted: ${DATA.products.filter(p => p.category === "history").length} earlier-install product(s) (history), see "Every product".`) : null));
+  // bars
+  const rows = [];
+  DATA.licensed.forEach(n => { const p = prod(n); if (p && p.last_day === last) p.parts.forEach(pt => { if (pt.converted[last] != null) rows.push({ prod: n, p, pt, v: pt.converted[last] }); }); });
+  const top = Math.max(1, ...rows.map(r => r.v));
+  el.append(h("div", { class: "panel bars" }, h("h2", {}, `What makes up the figure on ${last}`), h("div", { class: "note" }, "Each bar is a bundled part the License Service counted. VPC is converted to RU at the ratio shown."),
+    rows.map(r => h("div", { class: "r" }, h("div", {}, h("span", { class: "sw", style: `background:${colorOf(r.pt.id)}` }), r.pt.name, h("div", { class: "note" }, r.prod.replace("IBM ", "") + (r.pt.ratio === "1:1" ? "" : ` · ${r.pt.measured[last]} VPC at ${r.pt.ratio}`))),
+      h("div", { class: "bar" }, h("i", { "data-w": (100 * r.v / top).toFixed(1), style: `background:${colorOf(r.pt.id)}` })), h("div", { class: "num" }, r.v + " " + unit(r.p.metric))))));
+  el.append(h("div", { class: "panel" }, h("h2", {}, "Questions this page answers from the data"), DATA.explain.map(x => h("div", { class: "qa " + x.tag }, h("h3", {}, x.title), h("p", {}, x.body)))));
+  const c = { ok: 0, warn: 0, fail: 0, info: 0 }; DATA.validation.forEach(v => c[v.status]++);
+  el.append(h("div", { class: "panel row" }, h("h2", { style: "margin:0" }, "Validation"), ["ok", "info", "warn", "fail"].filter(k => c[k]).map(k => chip(k, c[k] + " " + k)), h("span", { class: "grow" }), h("button", { class: "btn sec", onclick: () => show("validation") }, "Open the checks")));
+}
+function spark(p) {
+  const days = Object.keys(p.series).sort().filter(d => !DATA.install_start || d >= DATA.install_start); if (days.length < 2) return null;
+  const vals = days.map(d => p.series[d]), mx = Math.max(...vals, 1);
+  const pts = vals.map((v, i) => `${(i / (vals.length - 1) * 100).toFixed(1)},${(36 - v / mx * 32).toFixed(1)}`).join(" ");
+  return s("svg", { class: "spark", viewBox: "0 0 100 40", preserveAspectRatio: "none" }, s("polyline", { points: pts, fill: "none", stroke: colorOf(p.id), "stroke-width": "2", "vector-effect": "non-scaling-stroke", pathLength: "1", style: reduce ? "" : "stroke-dasharray:1;stroke-dashoffset:1;animation:dash 1.2s .3s forwards" }));
+}
+document.head.append(Object.assign(document.createElement("style"), { textContent: "@keyframes dash{to{stroke-dashoffset:0}}" }));
+function animateOverview() {
+  document.querySelectorAll("#overview .cnt").forEach(e => { const t = e.dataset.to; if (t !== "") countUp(e, +t); });
+  requestAnimationFrame(() => document.querySelectorAll("#overview .bar i").forEach(i => { i.style.width = i.dataset.w + "%"; }));
+}
+
+
+/* ---------- stack: bundled vs supporting ---------- */
+const ST = { reported: ["ok", "reported by the meter"], annotated: ["warn", "pods claim a metric, meter lists nothing"], running: ["info", "pods run, not metered"], installed: ["info", "installed, no pods"], absent: ["", "not found"], unknown: ["", "not visible from here"] };
+function stNode(n, role, S) {
+  const [k, t] = ST[n.status] || ST.unknown;
+  const lim = role === "supporting" ? Object.values(S.restrictions).find(r => r.who.split(/,\s*/).some(w => w.trim() === n.name || n.name.includes(w.trim()))) : null;
+  return h("div", { class: "sn " + role + " st-" + n.status }, h("div", { class: "nm" }, n.name),
+    h("div", { class: "chips" }, chip(k, n.ils ? `${n.ils.value} ${n.ils.unit} on ${n.ils.day.slice(5)}` : t, n.ils ? "the License Service's own reading" : ""), n.pods ? chip("", `${n.pods} pods · ${n.cpu} cores`) : null, (n.metrics || []).includes("RESOURCE_UNIT") ? chip("info", "RU, uploaded by product") : null),
+    n.crs && n.crs.length ? h("div", { class: "lim" }, "installed: " + n.crs.map(c => `${c.kind} ${c.version}`).join(", ")) : null,
+    lim ? h("div", { class: "lim" }, h("b", {}, "Limit " + lim.sec + ": "), lim.text) : null);
+}
+function stackDiagram(S) {
+  const P = S.principal, v = P.value;
+  return h("div", { class: "stk" },
+    h("div", { class: "stk-p" }, h("div", { class: "stk-ph" }, h("span", { class: "t" }, S.name + " " + S.version), liChip(S.li), chip("li", "principal program"), h("span", { class: "grow" }),
+      v ? h("span", { class: "v" }, v.latest + " " + v.unit) : chip("warn", P.status === "annotated" ? "pods annotated, meter lists 0" : "no reading"), v ? h("span", { class: "note" }, "on " + v.day) : null),
+      h("div", { class: "stk-lab" }, h("b", {}, "Bundled programs"), " · part of the Program as a whole, covered by its entitlement"),
+      S.bundled.length ? h("div", { class: "stk-g" }, S.bundled.map(n => stNode(n, "bundled", S))) : h("div", { class: "note" }, "This licence names no bundled program.")),
+    h("div", { class: "stk-s" }, h("div", { class: "stk-lab", style: "margin-top:0" }, h("b", {}, "Supporting programs"), " · may be installed and used only to support the principal program"), h("div", { class: "stk-g" }, S.supporting.map(n => stNode(n, "supporting", S)))),
+    h("div", { class: "stk-n" }, h("div", { class: "stk-lab", style: "margin-top:0" }, h("b", {}, "Used but not counted"), " · installed under the licence, not used to determine the entitlements required"), h("div", { class: "stk-g" }, S.not_counted.map(n => stNode(n, "not_counted", S)))));
+}
+function footprint(S) {
+  const rows = [["principal", S.principal], ...S.bundled.map(n => ["bundled", n]), ...S.supporting.map(n => ["supporting", n])].filter(([, n]) => n.cpu > 0);
+  const mx = Math.max(1, ...rows.map(([, n]) => n.cpu)), col = { principal: "var(--primary-d)", bundled: "var(--primary)", supporting: "var(--warn-line)" };
+  return h("div", { class: "fp" }, rows.sort((a, b) => b[1].cpu - a[1].cpu).map(([r, n]) => h("div", { class: "r" }, h("div", {}, n.name.replace("IBM ", ""), " ", h("span", { class: "note" }, r)), h("div", { class: "bar" }, h("i", { "data-w": (100 * n.cpu / mx).toFixed(1), style: `background:${col[r]}` })), h("div", { class: "num" }, n.cpu + " cores"))));
+}
+function stack() {
+  const el = $("#stack"); el.replaceChildren(); const T = DATA.licence.terms;
+  el.append(guide("Bundled, supporting, not counted: what the three words mean",
+    h("div", { class: "cmp" },
+      h("div", { class: "bu" }, h("h3", {}, "Bundled program"), h("div", {}, "Ships inside the product. Installing and using it is covered by the principal program's entitlement; it is metered with it, often through its own conversion ratio (for example DataStage 1 VPC : 30 RU)."), h("q", {}, T.bundled)),
+      h("div", { class: "su" }, h("h3", {}, "Supporting program"), h("div", {}, "A different product you may install only to support the principal program. A use that is not necessary for, or directly related to, a licensed use of the principal program is not allowed. The licence can restrict it further (see the limits in each box)."), h("q", {}, T.supporting)),
+      h("div", { class: "nc" }, h("h3", {}, "Used but not counted"), h("div", {}, "Components you may run that do not add to the entitlement count. They still show up in the pods and, here, in the License Service: seeing a number is not the same as owing it."), h("q", {}, T.not_counted))),
+    h("p", {}, h("b", {}, "Both bundled and supporting programs have to be covered by the Program's entitlements as a whole"), ", unless the licence gives a separate entitlement. The licence's own example: ", T.example),
+    h("p", {}, "Supporting is therefore not \"free\": it means \"allowed, for that purpose only\". The difference to bundled is the purpose limit, and that a bundled program usually has its own ratio into RU.")));
+  el.append(callout("info", "How to read the boxes", h("div", { class: "lgd" }, h("span", {}, h("i", { style: "background:var(--primary)" }), "bundled"), h("span", {}, h("i", { style: "border:2px dashed var(--warn-line)" }), "supporting"), h("span", {}, h("i", { style: "background:var(--line2)" }), "not counted"),
+    h("span", {}, chip("ok", "reported"), " the License Service lists a number"), h("span", {}, chip("warn", "annotated"), " pods claim a metric but the meter lists nothing"), h("span", {}, chip("info", "running"), " pods run, no metric"), h("span", {}, chip("", "not visible"), " nothing on the cluster can show it by name")),
+    h("div", { class: "note mt8" }, "The meter works from pod annotations, not from these licence relations. So it can list a supporting program (Cloud Pak for Data, watsonx.ai) as its own product with its own VPC, and it can list nothing for a bundled one (Databand uploads 0). Which figure counts towards an entitlement is decided by the licence and the contract, not by the meter.")));
+  DATA.stack.forEach(S => el.append(h("div", { class: "panel" }, h("h2", {}, S.name), h("div", { class: "note" }, "Boxes are read from the licence information; their content is read from this cluster (pods, custom resources, the License Service)."), stackDiagram(S),
+    h("h3", { class: "mt" }, "Footprint: pod CPU limit per program"), h("div", { class: "note" }, "A size hint from the pods' CPU limits. It is not a measurement and not an entitlement."), footprint(S))));
+  el.append(intelOptions());
+  requestAnimationFrame(() => document.querySelectorAll("#stack .bar i").forEach(i => { i.style.width = i.dataset.w + "%"; }));
+}
+function intelOptions() {
+  const O = DATA.intel_options, o1 = O.option1, o2 = O.option2;
+  const rec = h("input", { type: "number", value: 500, min: 0, step: 1 }), dq = h("input", { type: "checkbox" }), gb = h("input", { type: "number", value: 0, min: 0 });
+  const v2 = h("input", { type: "number", value: Math.round(O.ccs_cpu_limit + O.ae_cpu_limit), min: 0 });
+  const r1 = h("span", { class: "res" }), r1d = h("span", { class: "note" }), r2 = h("span", { class: "res" });
+  const calc = () => { const rn = +rec.value || 0, blocks = Math.ceil(rn / o1.records_per), un = Math.ceil((+gb.value || 0) / o1.unstructured_gb);
+    const ru = blocks * (o1.governance_ru + (dq.checked ? o1.quality_ru : 0)) + un * o1.unstructured_ru;
+    r1.textContent = ru + " RU"; r1d.textContent = `${rn} Records -> ${blocks} block(s) of 1000 x ${o1.governance_ru}${dq.checked ? " + " + o1.quality_ru + " (Data Quality)" : ""}${un ? " + " + un + " x " + o1.unstructured_ru + " (unstructured)" : ""}`;
+    r2.textContent = ((+v2.value || 0) * o2.vpc_ru) + " RU"; };
+  [rec, dq, gb, v2].forEach(i => i.addEventListener("input", calc)); calc();
+  const k = O.ils_kc;
+  return h("div", { class: "panel" }, h("h2", {}, "watsonx.data intelligence: why 1 RU in the meter, and what \"1000 Records / 40 RU\" means"),
+    h("div", { class: "grid g2 mt8" },
+      h("div", {}, h("h3", {}, "What the licence says (Option 1, structured data)"), h("div", { class: "note" }, DATA.licence.terms.records),
+        h("div", { class: "callout warn mt8" }, h("b", { class: "h" }, "So 1 to 999 Records need 40 RU, not 1"), "\"The number of Records will be rounded up to the next 1000\": 1 Record, 500 Records and 1000 Records all land in the first block, which is 40 RU for Data Governance & Catalog (29 RU more if Data Quality is used on any Record). This is how the licence reads; whether your contract uses Option 1 or Option 2 is not visible from the cluster."),
+        h("div", { class: "note" }, "Reading, not advice: confirm the option you bought with IBM.")),
+      h("div", {}, h("h3", {}, "What the meter shows here"), h("table", {}, h("tbody", {},
+        h("tr", {}, h("td", {}, "License Service, IBM Knowledge Catalog Premium"), h("td", { class: "n" }, k ? `${k.value} RU (measured ${k.measured}, ratio ${k.ratio})` : "-")),
+        h("tr", {}, h("td", {}, "Usage Metering Service, same product"), h("td", { class: "n" }, O.ums_kc ? `${O.ums_kc.value} (${O.ums_kc.type})` : "-")))),
+        h("div", { class: "note mt8" }, "The meter does not know Records. 1:1 means it applies no conversion: the product sends 1 resource unit of use. The licence's conversion (1000 Records : 40 RU) is an entitlement rule applied to a Record count the product holds, not something the License Service computes. So the 1 is a usage reading, not the RU the contract needs [unverified: how the product derives the 1]."))),
+    h("div", { class: "grid g2 mt" },
+      h("div", { class: "callout" }, h("b", { class: "h" }, "Option 1: try your Record count"), h("div", { class: "calc" }, rec, "Records", h("label", {}, dq, " Data Quality"), gb, "GB unstructured", "=", r1), r1d),
+      h("div", { class: "callout" }, h("b", { class: "h" }, "Option 2: per VPC (1 VPC : 48 RU) and Cloud Pak for Data"), h("div", { class: "calc" }, v2, "VPC", "=", r2),
+        h("div", { class: "note mt8" }, `Option 2 counts only the VPC of Common Core Services and Analytics Engine from Cloud Pak for Data Enterprise Edition (plus the native Spark engine of Premium). The License Service lists Cloud Pak for Data as one product at ${O.cp4d_vpc ?? "?"} VPC: that is the whole platform, not only those two. The field above is prefilled with the pod CPU limits of Common Core Services (${O.ccs_cpu_limit} cores, ${O.ccs_pods} pods) plus Analytics Engine (${O.ae_cpu_limit} cores, ${O.ae_pods} pods): an upper bound, not a measurement.`))));
+}
+
+
+/* ---------- manual commands ---------- */
+const CM = { tool: localStorage.getItem("ru-tool") === "http" ? "http" : "curl" };
+function cmdSteps() {
+  const src = document.getElementById("cmd-src").textContent;
+  const sub = x => x.replaceAll("{{NS}}", (DATA.ns.ils || {}).name || "ibm-licensing").replaceAll("{{CPD}}", (DATA.ns.cpd || {}).name || "cpd-instance").replaceAll("{{API}}", DATA.cluster.api || DATA.conn_default.api || "https://api.<cluster>:6443").replaceAll("{{ROUTE}}", "ibm-licensing-service-instance");
+  return src.split(/^### /m).slice(1).map(blk => {
+    const lines = blk.split("\n"), head = lines.shift().split("|").map(x => x.trim()), st = { title: head[0], key: head[1] === "key", skip: head[1] === "skip", why: "", out: "", curl: "", http: "", sh: "" };
+    let cur = null;
+    for (const l of lines) { const m = l.match(/^%(why|out|curl|http|sh)\b ?(.*)$/); if (m) { cur = m[1]; if (m[2]) st[cur] += m[2] + "\n"; } else if (cur) st[cur] += l + "\n"; }
+    for (const k of ["why", "out", "curl", "http", "sh"]) st[k] = sub(st[k]).replace(/\n+$/, "");
+    return st;
+  });
+}
+const cmdFor = st => st.sh || st[CM.tool] || st.curl;
+function hlSh(code) { return code.split("\n").map(l => { const i = l.search(/(^|\s)#\s/); return i < 0 ? [l, "\n"] : [l.slice(0, i), h("span", { class: "c" }, l.slice(i)), "\n"]; }); }
+function codeBlock(code) { return h("div", { class: "cb" }, h("pre", { class: "mono" }, hlSh(code)), h("button", { onclick: () => { navigator.clipboard && navigator.clipboard.writeText(code); toast("copied"); } }, "Copy")); }
+function cmdScript(steps) {
+  return ["#!/usr/bin/env bash", "# Licence metering by hand (" + (CM.tool === "http" ? "httpie" : "curl") + " + jq). Needs: oc (logged in), jq, " + (CM.tool === "http" ? "http (httpie)" : "curl") + ".", "# Read-only. The token is kept in a shell variable and never printed.", "set -euo pipefail", ""]
+    .concat(steps.filter(s => !s.skip).map(s => "# --- " + s.title + "\n" + cmdFor(s) + "\n")).join("\n");
+}
+function cmds() {
+  const el = $("#cmds"); el.replaceChildren(); const steps = cmdSteps();
+  const seg = h("div", { class: "seg" }, ["curl", "http"].map(k => h("button", { class: CM.tool === k ? "on" : "", onclick: () => { CM.tool = k; localStorage.setItem("ru-tool", k); cmds(); } }, k === "curl" ? "curl" : "httpie")));
+  el.append(h("div", { class: "panel" }, h("div", { class: "row" }, h("h2", { style: "margin:0" }, "Pick your tool"), seg, h("span", { class: "grow" }),
+    h("button", { class: "btn sec sm", onclick: () => { navigator.clipboard && navigator.clipboard.writeText(cmdScript(steps)); toast("script copied"); } }, "Copy everything as a script"),
+    h("button", { class: "btn sec sm", onclick: () => { const a = h("a", { href: URL.createObjectURL(new Blob([cmdScript(steps)], { type: "text/x-shellscript" })), download: "licence-metering-by-hand.sh" }); document.body.append(a); a.click(); a.remove(); } }, "Download .sh")),
+    h("div", { class: "note mt8" }, "Everything is read-only. Needs ", h("span", { class: "mono" }, "oc"), " (logged in to this cluster), ", h("span", { class: "mono" }, "jq"), " and ", h("span", { class: "mono" }, CM.tool === "http" ? "http (httpie 3.x: brew install httpie, or pipx install httpie)" : "curl"), ". Names and namespaces below come from this cluster; the window is the last 30 days."),
+    callout("warn", "The key", "Only the ", h("b", {}, "reader token"), " opens the data endpoints. It is a secret: the commands keep it in a shell variable and never print it. Do not paste it into tickets. ",
+      h("span", {}, "Checked on this cluster: ", h("span", { class: "mono" }, "ibm-licensing-default-reader-token"), " (key ", h("span", { class: "mono" }, "token"), ") gives 200 on /products, /bundled_products and /status; ", h("span", { class: "mono" }, "ibm-licensing-token"), " and ", h("span", { class: "mono" }, "ibm-licensing-upload-token"), " give 401 (the upload token is for products that upload usage). /version needs no key."))));
+  steps.forEach((st, i) => el.append(h("div", { class: "panel", style: "padding-bottom:6px" }, h("div", { class: "cs" + (st.key ? " key" : "") }, h("div", { class: "nn" }, i + 1), h("div", {}, h("h2", {}, st.title), st.why ? h("div", { class: "note", style: "color:var(--ink2);font-size:13px" }, st.why) : null, codeBlock(cmdFor(st)), st.out ? h("div", { class: "note" }, "You should see: " + st.out) : null)))));
+}
+
+/* ---------- export: PDF report and JSON ---------- */
+function bundle(which) {
+  const meta = { tool: "bin/demo ru-metric", generated: DATA.generated, window: DATA.window, days: DATA.days, license_service: DATA.ils_version, ums: DATA.ums.version, read_as: DATA.conn.who, cluster: DATA.cluster.api };
+  if (which === "api") return { ...meta, note: "Native answers: License Service REST (/products, /bundled_products per window and per day) and the Usage Metering Service ConfigMap, unmodified.", license_service_window: DATA.raw.ils_window, license_service_daily: DATA.raw.ils_daily, usage_metering_events: DATA.raw.ums_events };
+  const { status_html, ...rest } = DATA; return { ...meta, ...rest };
+}
+function saveJson(name, obj) { const a = h("a", { href: URL.createObjectURL(new Blob([JSON.stringify(obj, null, 2)], { type: "application/json" })), download: name }); document.body.append(a); a.click(); a.remove(); toast("saved " + name); }
+function staticChart(metric, cats, W, H) {
+  const m = { l: 40, r: 12, t: 10, b: 24 }, from = DATA.install_start || DATA.window[0], days = [];
+  for (let d = new Date(from + "T00:00:00Z"), b = new Date(DATA.window[1] + "T00:00:00Z"); d <= b; d = new Date(d.getTime() + 864e5)) days.push(d.toISOString().slice(0, 10));
+  const ps = DATA.products.filter(p => unit(p.metric) === unit(metric) && cats.includes(p.category) && days.some(d => p.series[d] != null));
+  const mx = Math.max(1, ...ps.flatMap(p => days.map(d => p.series[d] ?? 0))) * 1.1, X = i => m.l + i * (W - m.l - m.r) / Math.max(1, days.length - 1), Y = v => H - m.b - v / mx * (H - m.t - m.b), svg = s("svg", { viewBox: `0 0 ${W} ${H}`, width: W, height: H, style: "max-width:100%;height:auto" });
+  for (let i = 0; i <= 4; i++) { const v = mx * i / 4; svg.append(s("line", { x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v), stroke: "#e2e7f2" }), s("text", { x: m.l - 6, y: Y(v) + 3, "text-anchor": "end", fill: "#68738f", "font-size": 9 }, Math.round(v))); }
+  days.forEach((d, i) => { if (i % Math.max(1, Math.ceil(days.length / 8)) === 0 || i === days.length - 1) svg.append(s("text", { x: X(i), y: H - 8, "text-anchor": "middle", fill: "#68738f", "font-size": 9 }, fmtDay(d))); });
+  ps.forEach(p => { let dp = "", pen = false; days.forEach((d, i) => { if (p.series[d] == null) { pen = false; return; } dp += (pen ? "L" : "M") + X(i).toFixed(1) + " " + Y(p.series[d]).toFixed(1); pen = true; }); svg.append(s("path", { d: dp, fill: "none", stroke: colorOf(p.id), "stroke-width": 2 })); });
+  return h("div", {}, svg, h("div", { class: "chips mt8" }, ps.map(p => h("span", { class: "chipx" }, h("span", { class: "sw", style: `background:${colorOf(p.id)}` }), p.name.replace("IBM ", "")))));
+}
+function buildReport() {
+  const r = $("#report"); r.replaceChildren(); const last = DATA.latest_day, pre = o => h("pre", { class: "mono" }, JSON.stringify(o, null, 2));
+  r.append(h("div", { class: "panel" }, h("div", { class: "row" }, h("div", {}, h("h1", {}, "watsonx.data licence metering report"), h("div", { class: "note" }, `Cluster ${DATA.cluster.api || "-"} · OpenShift ${DATA.cluster.ocp || "?"} · License Service ${DATA.ils_version} · UMS ${DATA.ums.version || "-"} ${DATA.ums.phase || ""}`),
+    h("div", { class: "note" }, `Window ${DATA.window[0]} to ${DATA.window[1]} (${DATA.days} days) · read ${DATA.generated.replace("T", " ").replace("+00:00", " UTC")} as ${DATA.conn.who || "-"}`)), h("span", { class: "grow" }), h("div", { style: "text-align:right" }, h("div", { style: "font-size:40px;font-weight:700;line-height:1" }, nowTotal() + " RU"), h("div", { class: "note" }, "principal programs, daily peak " + last)))));
+  r.append(h("div", { class: "grid g3", style: "margin-bottom:10px" }, DATA.licensed.map(n => { const p = prod(n), ok = p && p.last_day === last && p.category === "licensed"; return h("div", { class: "panel", style: "margin:0" }, h("div", { class: "note" }, n), h("div", { style: "font-size:30px;font-weight:300" }, ok ? p.latest + " " + unit(p.metric) : "0 RU"), h("div", { class: "note" }, ok ? "reported " + p.last_day : "the meter lists no usage")); })));
+  r.append(h("div", { class: "panel" }, h("h2", {}, "How the figure is made"), h("div", { class: "note" }, "Each bar is a bundled part the License Service counted; VPC is converted to RU at the part's ratio, ceil(VPC x b / a)."),
+    h("div", { class: "bars mt8" }, DATA.bundled.rows.filter(x => x.role !== "platform" && x.unit === "RU" || DATA.licensed.includes(x.licence)).map(x => h("div", { class: "r" }, h("div", {}, x.part, h("div", { class: "note" }, x.licence.replace("IBM ", "") + (x.ratio === "1:1" ? "" : ` · ${x.measured} VPC at ${x.ratio}`))), h("div", { class: "bar" }, h("i", { style: `width:${Math.max(3, 100 * x.converted / Math.max(1, ...DATA.bundled.rows.map(y => y.converted)))}%;background:${colorOf(x.part_id)}` })), h("div", { class: "num" }, x.converted + " " + x.unit))))));
+  r.append(h("div", { class: "panel" }, h("h2", {}, "Daily peak over time (RU)"), staticChart("RESOURCE_UNIT", ["licensed", "addon"], 960, 240), h("h2", { class: "mt" }, "Daily peak over time (VPC)"), staticChart("VIRTUAL_PROCESSOR_CORE", ["licensed", "addon", "platform"], 960, 240)));
+  const rows = DATA.bundled.rows;
+  r.append(h("div", { class: "panel" }, h("h2", {}, "Bundled parts on " + DATA.bundled.day), h("div", { class: "tbl" }, h("table", {}, h("thead", {}, h("tr", {}, ["Licence bucket", "Part", "Measured", "Ratio", "Counted", "Pods", "Licence information"].map(x => h("th", {}, x)))),
+    h("tbody", {}, rows.map(x => h("tr", {}, h("td", {}, x.licence), h("td", {}, x.part), h("td", { class: "n" }, x.measured + " VPC"), h("td", { class: "mono" }, x.ratio), h("td", { class: "n" }, x.converted + " " + x.unit), h("td", { class: "n" }, x.pods), h("td", {}, x.li ? x.li.label + " " + x.li.text : "-"))))))));
+  r.append(h("div", { class: "pb" }), ...DATA.stack.map(S => h("div", { class: "panel" }, h("h2", {}, S.name + " " + S.version + " · what is bundled, what only supports"), stackDiagram(S))));
+  r.append(h("div", { class: "panel" }, h("h2", {}, "Integration, DataStage, Databand"), ...DATA.integration.steps.map(x => h("div", { class: "qa" }, h("h3", {}, stat(x.status) + " " + x.title), h("p", {}, x.detail)))));
+  r.append(h("div", { class: "panel pb" }, h("h2", {}, "Validation"), ...DATA.validation.map(v => h("div", { class: "qa " + (v.status === "ok" ? "" : "history") }, h("h3", {}, stat(v.status) + " " + v.title), h("p", {}, v.detail)))), h("div", { class: "panel" }, h("h2", {}, "Questions answered from the data"), ...DATA.explain.map(x => h("div", { class: "qa " + x.tag }, h("h3", {}, x.title), h("p", {}, x.body)))));
+  r.append(h("div", { class: "panel" }, h("h2", {}, "Reading aid, not a bill"), h("div", { class: "note" }, DATA.licence.scope + " Counting by the License Service is not the way entitlements are established: the licence information says so itself.")));
+  const A = bundle("api");
+  r.append(h("div", { class: "pb" }), h("div", { class: "panel" }, h("h2", {}, "Appendix A. Native License Service answers for the window"), h("div", { class: "note" }, "Unmodified JSON as the License Service returned it (products and bundled products, whole window)."), pre(A.license_service_window)),
+    h("div", { class: "panel" }, h("h2", {}, `Appendix B. License Service, ${last}`), pre(A.license_service_daily[last] || {})), h("div", { class: "panel" }, h("h2", {}, "Appendix C. Usage Metering Service events"), pre(A.usage_metering_events)),
+    h("div", { class: "panel" }, h("h2", {}, "Appendix D. License Service log: skipped pods and uploads"), pre(DATA.ils_log)),
+    h("div", { class: "note" }, "The per-day answers for every day and the pod annotations are in the JSON support bundle (Export, Support bundle)."));
+}
+function exportPdf() {
+  buildReport(); const dark = document.documentElement.dataset.theme; document.documentElement.dataset.theme = ""; document.body.classList.add("printing");
+  const done = () => { document.body.classList.remove("printing"); if (dark) document.documentElement.dataset.theme = dark; removeEventListener("afterprint", done); };
+  addEventListener("afterprint", done); setTimeout(() => print(), 250);
+}
+function openExport() {
+  const dlg = $("#dlg"), stamp = DATA.generated.slice(0, 10);
+  $("#dlgsub").textContent = "Share with colleagues or IBM support";
+  $("#dlgbody").replaceChildren(
+    h("div", { class: "callout" }, h("b", { class: "h" }, "PDF report"), "Headline, the bundled-vs-supporting diagrams, bars and charts, the checks, and the native API answers as an appendix. Your browser's print dialog opens: choose \"Save as PDF\" (background graphics on).", h("div", { class: "mt8" }, h("button", { class: "btn", onclick: () => { dlg.close(); exportPdf(); } }, "Create PDF report"))),
+    h("div", { class: "callout" }, h("b", { class: "h" }, "Native API output (JSON)"), "Only what the License Service and the Usage Metering Service returned, pretty-printed, unmodified.", h("div", { class: "mt8" }, h("button", { class: "btn sec", onclick: () => saveJson(`licence-service-api-${stamp}.json`, bundle("api")) }, "Download"), " ", h("button", { class: "btn sec", onclick: () => { navigator.clipboard && navigator.clipboard.writeText(JSON.stringify(bundle("api"), null, 2)); toast("copied"); } }, "Copy"))),
+    h("div", { class: "callout" }, h("b", { class: "h" }, "Support bundle (JSON)"), "Everything on this page: the API output plus pod annotations, installed custom resources, the License Service log, the checks and the conclusions. Contains pod names and the cluster API address, no passwords or tokens.", h("div", { class: "mt8" }, h("button", { class: "btn sec", onclick: () => saveJson(`licence-metering-bundle-${stamp}.json`, bundle("all")) }, "Download"))));
+  $("#dlgfoot").replaceChildren(h("button", { class: "btn sec", onclick: () => dlg.close() }, "Close")); dlg.showModal();
+}
+$("#export").onclick = openExport;
+
+/* ---------- bundled and conversion ---------- */
+const BD = { day: "" };
+function bundled() {
+  const el = $("#bundled"); el.replaceChildren();
+  const days = Object.keys(DATA.raw.ils_daily).sort().filter(d => DATA.raw.ils_daily[d].bundled.length);
+  if (!BD.day || !days.includes(BD.day)) BD.day = DATA.bundled.day || days[days.length - 1];
+  el.append(guide("How a part becomes RU",
+    h("p", {}, "The License Service measures each bundled part as virtual processor cores (VPC) from the pods' CPU. A ratio ", h("b", {}, "a:b"), " means a VPC per b RU. The part's RU is the measured VPC times b/a, rounded up. A product's figure is the sum of its parts."),
+    h("p", {}, "The licence information states its own ratios (\"Conversion Entitlement Ratio n VPC / m RU\"). The last column compares the two. A part counted 1:1 is already RU or VPC and is not converted by the meter.")));
+  // calculator
+  const vpc = h("input", { type: "number", value: 23, min: 0, step: 1, "aria-label": "VPC" }), A = h("input", { type: "number", value: 2, min: 1, "aria-label": "a" }), B = h("input", { type: "number", value: 1, min: 1, "aria-label": "b" }), res = h("span", { class: "res" });
+  const calc = () => { res.textContent = ceilDiv((+vpc.value || 0) * (+B.value || 1), (+A.value || 1)) + " RU"; };
+  [vpc, A, B].forEach(i => i.addEventListener("input", calc)); calc();
+  el.append(h("div", { class: "panel" }, h("div", { class: "row" }, h("h2", { style: "margin:0" }, "Try it"), h("div", { class: "calc" }, vpc, "VPC at", A, ":", B, "=", res, h("span", { class: "note" }, "ceil(VPC x b / a)")))));
+  // table
+  const sel = h("select", { onchange: e => { BD.day = e.target.value; bundled(); } }, days.map(d => h("option", { value: d, selected: d === BD.day ? "selected" : null }, d)));
+  const raw = DATA.raw.ils_daily[BD.day].bundled, byLic = {};
+  raw.forEach(b => (byLic[b.cloudpakId] ??= []).push(b));
+  const tb = h("tbody"), isLast = BD.day === DATA.bundled.day;
+  let bad = 0;
+  Object.entries(byLic).sort((x, y) => (prodById(x[0])?.name || "").localeCompare(prodById(y[0])?.name || "")).forEach(([cid, parts]) => {
+    const pr = prodById(cid), tot = sum(parts, b => b.metricConvertedQuantity), pv = pr?.series[BD.day];
+    tb.append(h("tr", { class: "grp" }, h("td", { colspan: 8 }, h("span", { class: "sw", style: `background:${colorOf(cid)}` }), pr ? pr.name : cid, " ", pr ? chip(pr.category === "history" ? "warn" : pr.category === "licensed" ? "ok" : "info", pr.category === "history" ? "earlier install" : pr.category) : null, pr && pr.li ? liChip(pr.li) : null)));
+    parts.sort((a, b) => b.metricConvertedQuantity - a.metricConvertedQuantity).forEach(b => {
+      const [a, c] = b.metricConversion.split(":").map(Number), exp = ceilDiv(b.metricMeasuredQuantity * c, a), okc = exp === b.metricConvertedQuantity; if (!okc) bad++;
+      const x = isLast ? DATA.bundled.rows.find(r => r.licence === (pr?.name) && r.part_id === b.productId) : null;
+      const u = b.cloudpakMetricName === "RESOURCE_UNIT" ? "RU" : "VPC";
+      tb.append(h("tr", {}, h("td", {}, h("span", { class: "sw", style: `background:${colorOf(b.productId)}` }), b.productName), h("td", { class: "n" }, b.metricMeasuredQuantity + " " + (b.metricName === "RESOURCE_UNIT" ? "RU" : "VPC")), h("td", { class: "mono" }, b.metricConversion),
+        h("td", { class: "mono", title: `ceil(${b.metricMeasuredQuantity} x ${c} / ${a})` }, a === c ? "-" : `ceil(${b.metricMeasuredQuantity}×${c}/${a})`), h("td", { class: "n" }, h("b", {}, b.metricConvertedQuantity + " " + u)),
+        h("td", {}, okc ? chip("ok", "✓ recomputed") : chip("bad", "expected " + exp)), h("td", {}, x ? `${x.pods} pods · ${x.pod_cpu_limit} cores` : "-"),
+        h("td", {}, x && x.li ? h("span", {}, chip(x.li_status === "match" ? "ok" : x.li_status === "differs" ? "warn" : "info", x.li_status === "match" ? "equals LI" : x.li_status === "differs" ? "differs from LI" : "LI converts, meter 1:1", x.li.id), " ", h("span", { class: "note" }, x.li.label + " " + x.li.text + (x.li_ru != null ? ` -> ${x.li_ru} RU` : ""))) : chip("", "no ratio in the LIs"))));
+    });
+    tb.append(h("tr", { class: "sub" }, h("td", { colspan: 4 }, "sum of parts"), h("td", { class: "n" }, tot), h("td", {}, pv == null ? chip("warn", "no product value") : pv === tot ? chip("ok", "✓ equals product value " + pv) : chip("bad", "product says " + pv)), h("td", { colspan: 2 })));
+  });
+  el.append(h("div", { class: "panel" }, h("div", { class: "row" }, h("h2", { style: "margin:0" }, "Every bundled part, per licence bucket"), h("span", { class: "grow" }), "Day", sel, bad ? chip("bad", bad + " not reproducible") : chip("ok", "all reproducible")),
+    h("div", { class: "note" }, "One row per part the License Service returned for that day (raw: /bundled_products). Several buckets for the same part mean the same product was licensed twice over the window: an earlier install and the current one."),
+    h("div", { class: "tbl mt8" }, h("table", {}, h("thead", {}, h("tr", {}, ["Part", "Measured", "Ratio", "Conversion", "Counted", "Check", "Running pods", "Licence information"].map((x, i) => h("th", { class: i === 1 || i === 4 ? "n" : "" }, x)))), tb))));
+  // LI conversion table
+  const rows = [];
+  Object.entries(DATA.licence.docs).forEach(([id, d]) => d.entitlement.forEach(e => rows.push([d.name, e.name, e.ratio, id, e.note])));
+  el.append(h("div", { class: "panel" }, h("h2", {}, "The ratios the licence information states"), h("div", { class: "note" }, "The reference the table above is compared with. Quoted from the three LIs (2.4 texts); this cluster runs 2.3.x operators."),
+    h("div", { class: "tbl mt8" }, h("table", {}, h("thead", {}, h("tr", {}, ["Program", "Capability / component", "Ratio", "LI", "Note"].map(x => h("th", {}, x)))), h("tbody", {}, rows.map(r => h("tr", {}, h("td", {}, r[0].replace("IBM ", "")), h("td", {}, r[1]), h("td", { class: "mono" }, r[2]), h("td", {}, liChip(r[3])), h("td", { class: "note" }, r[4]))))))));
+}
+
+/* ---------- integration ---------- */
+function integration() {
+  const el = $("#integration"); el.replaceChildren();
+  const I = DATA.integration, ds = I.datastage;
+  el.append(callout("warn", "The short answer", "watsonx.data integration is installed and its Databand pods run, but they report 0 RU to the License Service. The meter lists only what is above zero, so integration is absent. DataStage, which belongs to the same family, is a separate product with its own licence id and is reported, in VPC."));
+  el.append(h("div", { class: "panel" }, h("h2", {}, "Step by step"), h("div", { class: "steps mt8" }, I.steps.map(x => h("div", { class: "st" }, h("div", { class: "ic " + x.status }, stat(x.status)), h("div", {}, h("div", { class: "t" }, x.title), h("div", { class: "dd" }, x.detail),
+    x.evidence && x.evidence.length ? h("ul", { class: "mono" }, x.evidence.map(e => h("li", {}, e))) : null))))));
+  el.append(h("div", { class: "grid g2" },
+    h("div", { class: "panel" }, h("h2", {}, "DataStage"), h("div", { class: "note" }, "Part of the integration family, metered on its own."),
+      h("table", { class: "mt8" }, h("tbody", {},
+        h("tr", {}, h("td", {}, "Running pods"), h("td", { class: "n" }, ds.pods + " (" + ds.cpu + " cores CPU limit)")),
+        h("tr", {}, h("td", {}, "Reported by the License Service"), h("td", { class: "n" }, ds.ils ? `${ds.ils.latest} ${ds.ils.unit} on ${ds.ils.day}` : "-")),
+        h("tr", {}, h("td", {}, "Integration LI ratio"), h("td", { class: "n mono" }, ds.li ? ds.li.text : "-")),
+        h("tr", {}, h("td", {}, "Same usage in integration terms"), h("td", { class: "n" }, ds.li && ds.li.ru != null ? ds.li.ru + " RU" : "-")))),
+      h("div", { class: "note mt8" }, `Reading aid, not a bill: the integration LI (${ds.li ? ds.li.li : "L-PVZQ-VVXDTW"}) lets a licensee convert 30 RU of integration into 1 VPC of DataStage. The meter shows the measurement (VPC) under DataStage's own licence id; which entitlement covers it is a contract question.`)),
+    h("div", { class: "panel" }, h("h2", {}, "Databand (data observability)"), h("div", { class: "note" }, "The workload that sits under the integration licence id."),
+      h("table", { class: "mt8" }, h("tbody", {},
+        h("tr", {}, h("td", {}, "Running pods"), h("td", { class: "n" }, I.databand_pods)),
+        h("tr", {}, h("td", {}, "Annotated metric"), h("td", { class: "n mono" }, "RESOURCE_UNIT, ratio 1:1")),
+        h("tr", {}, h("td", {}, "Integration LI ratio"), h("td", { class: "n mono" }, "1 RU / 1 RU")),
+        h("tr", {}, h("td", {}, "Uploaded to the License Service"), h("td", { class: "n" }, (DATA.ils_log.uploads || []).filter(u => u.cloudpakId === I.cloudpak_id).map(u => `${u.uploads}× value ${Object.keys(u.values).join(",")}`).join("; ") || "-")))),
+      h("div", { class: "note mt8" }, "An RU is not a CPU figure, so the License Service cannot compute it from the pods: Databand has to upload it. It does, regularly, with 0. Whether nothing is consumed yet or the product does not count yet is not visible here [unverified]: ask the product team."))));
+  el.append(h("div", { class: "panel" }, h("h2", {}, "What the installed integration switches say"), h("div", { class: "chips mt8" }, Object.entries(I.flags).map(([k, v]) => chip(v ? "ok" : "", k + " = " + v))),
+    h("div", { class: "note mt8" }, "These come from the WatsonxDataIntegration custom resource: the features switched on decide which pods exist and so what could ever be metered.")));
+  const rs = [];
+  Object.entries(DATA.licence.docs).forEach(([id, d]) => d.restrictions.filter(r => /integration/i.test(r.who)).forEach(r => rs.push([id, d.name, r])));
+  el.append(h("div", { class: "panel" }, h("h2", {}, "What the licences allow integration to be used for"), h("div", { class: "note" }, "Because integration is a supporting program of the other two, its use is limited to the purposes named below."),
+    h("div", { class: "tbl mt8" }, h("table", {}, h("thead", {}, h("tr", {}, ["Under", "LI section", "Wording (condensed)"].map(x => h("th", {}, x)))), h("tbody", {}, rs.map(([id, n, r]) => h("tr", {}, h("td", {}, n.replace("IBM ", ""), " ", liChip(id)), h("td", {}, r.sec), h("td", {}, r.text))))))));
+}
+
+/* ---------- licence terms ---------- */
+function licence() {
+  const el = $("#licence"); el.replaceChildren();
+  const L = DATA.licence;
+  el.append(callout("info", "Read this as a reading aid", L.scope));
+  el.append(h("div", { class: "grid g3" }, Object.entries(L.definitions).map(([k, v]) => h("div", { class: "panel" }, h("h3", {}, k === "ratio" ? "Conversion ratio" : k), h("div", { class: "note" }, v)))));
+  // what runs vs what LIs name
+  const grp = {};
+  DATA.pod_licences.forEach(g => { const k = g.cloudpak || "-"; const e = (grp[k] ??= { name: k, pods: 0, cpu: 0, metrics: new Set() }); e.pods += g.pods; e.cpu += g.cpu_limit; e.metrics.add(g.metric); });
+  const rows = Object.values(grp).sort((a, b) => b.cpu - a.cpu);
+  el.append(h("div", { class: "panel" }, h("h2", {}, "What runs here, and how the licences name it"), h("div", { class: "note" }, "Each row is a cloudpak the running pods are annotated with. The right-hand columns say how the three LIs describe it. \"Not named\" means none of them mentions it by name: check with IBM before relying on it."),
+    h("div", { class: "tbl mt8" }, h("table", {}, h("thead", {}, h("tr", {}, ["Running as", "Pods", "CPU limit", "Metric", "Metered by ILS", "In the LIs"].map((x, i) => h("th", { class: i === 1 || i === 2 ? "n" : "" }, x)))),
+      h("tbody", {}, rows.map(r => { const pr = DATA.products.find(p => p.name === r.name), rel = L.relations.find(x => x.match.some(m => r.name.toLowerCase().includes(m))), pri = L.principals.find(x => x.name === r.name.replace(" Non-Production", ""));
+        return h("tr", {}, h("td", {}, r.name), h("td", { class: "n" }, r.pods), h("td", { class: "n" }, r.cpu.toFixed(1)), h("td", { class: "mono" }, [...r.metrics].join(", ")),
+          h("td", {}, pr ? (pr.last_day === DATA.latest_day ? chip("ok", `${pr.latest} ${unit(pr.metric)}`) : chip("warn", "last " + pr.last_day)) : chip("", "not reported", r.metrics.size === 1 && r.metrics.has("FREE") ? "FREE: not counted" : "")),
+          h("td", {}, pri ? h("span", {}, chip("ok", "principal program"), " ", liChip(pri.li)) : rel ? h("span", {}, chip(rel.role === "platform" ? "info" : "li", rel.role), " ", rel.of.map(i => liChip(i))) : chip("warn", "not named")));
+      }))))));
+  // each LI
+  Object.entries(L.docs).forEach(([id, d]) => {
+    el.append(h("div", { class: "panel" }, h("div", { class: "row" }, h("h2", { style: "margin:0" }, d.name + " " + d.version), liChip(id), d.published ? chip("", "published " + d.published) : null, h("span", { class: "grow" }), h("a", { href: d.url, target: "_blank", rel: "noopener" }, "IBM terms")),
+      h("div", { class: "grid g2 mt8" },
+        h("div", {}, h("h3", {}, "Units of measure"), h("div", { class: "chips" }, d.units.map(u => chip("", u))), h("h3", { class: "mt8" }, "Bundled programs"), d.bundled.length ? h("div", { class: "chips" }, d.bundled.map(b => chip("li", b))) : h("div", { class: "note" }, "none"),
+          h("h3", { class: "mt8" }, "Supporting programs (only to support the principal program)"), h("div", { class: "chips" }, d.supporting.map(b => chip("", b))),
+          h("h3", { class: "mt8" }, "Used but not counted for the entitlement"), h("div", { class: "note" }, d.not_counted.join(" · "))),
+        h("div", {}, h("h3", {}, "Entitlement ratios"), h("table", {}, h("tbody", {}, d.entitlement.map(e => h("tr", {}, h("td", {}, e.name, e.note ? h("div", { class: "note" }, e.note) : null), h("td", { class: "mono", style: "white-space:nowrap" }, e.ratio)))))) ),
+      d.restrictions.length ? h("div", { class: "mt8" }, h("h3", {}, "Restrictions on supporting programs"), h("div", { class: "tbl" }, h("table", {}, h("tbody", {}, d.restrictions.map(r => h("tr", {}, h("td", { style: "white-space:nowrap" }, h("b", {}, r.who), h("div", { class: "note" }, r.sec)), h("td", {}, r.text)))))) ) : null));
+  });
+  el.append(h("div", { class: "grid g2" },
+    h("div", { class: "panel" }, h("h2", {}, "Non-Production"), h("div", { class: "note" }, L.non_production), h("div", { class: "note mt8" }, "On this cluster the License Service shows a \"Non-Production\" product only as history of an earlier installation. See Every product.")),
+    h("div", { class: "panel" }, h("h2", {}, "Usage metering data"), h("div", { class: "note" }, L.ums), h("div", { class: "mt8" }, h("button", { class: "btn sm sec", onclick: () => show("ums") }, "Open the UMS page")))));
+}
+
+/* ---------- timeline ---------- */
+const TL = { metric: "RESOURCE_UNIT", cats: new Set(["licensed"]), off: new Set() };
+const TLC = { licensed: "Principal programs", addon: "Other products", platform: "Platform", history: "History (earlier install)" };
+function ensureVisible() { if (!visible().length) ["addon", "platform"].forEach(c => TL.cats.add(c)); }
+function timeline() {
+  const el = $("#timeline"); el.replaceChildren(); const again = () => { timeline(); drawChart(); };
+  el.append(h("div", { class: "panel" }, h("div", { class: "row" }, h("h2", { style: "margin:0" }, "Daily peak per product"), h("span", { class: "grow" }),
+    h("div", { class: "chips" }, ["RESOURCE_UNIT", "VIRTUAL_PROCESSOR_CORE"].map(m => h("button", { class: "tg" + (TL.metric === m ? " on" : ""), onclick: () => { TL.metric = m; ensureVisible(); again(); } }, unit(m)))),
+    h("div", { class: "chips" }, Object.entries(TLC).map(([k, t]) => h("button", { class: "tg" + (TL.cats.has(k) ? " on" : ""), onclick: () => { TL.cats.has(k) ? TL.cats.delete(k) : TL.cats.add(k); again(); } }, t)))),
+    h("div", { class: "note" }, "Hover for a day's values; click a legend entry to hide a line. Without History the axis starts when this installation did (" + (DATA.install_start || "?") + "); with it the shaded part is what an earlier installation reported."),
+    h("div", { id: "chart" }), h("div", { class: "chips mt", id: "legend" })));
+}
+function visible() { return DATA.products.filter(p => unit(p.metric) === unit(TL.metric) && TL.cats.has(p.category)); }
+function drawChart() {
+  const host = $("#chart"); if (!host || !host.offsetWidth) return; host.replaceChildren();
+  const W = host.offsetWidth, H = host.offsetHeight, m = { l: 46, r: 18, t: 14, b: 30 };
+  const from = TL.cats.has("history") || !DATA.install_start ? DATA.window[0] : DATA.install_start, days = [];
+  for (let d = new Date(from + "T00:00:00Z"), b = new Date(DATA.window[1] + "T00:00:00Z"); d <= b; d = new Date(d.getTime() + 864e5)) days.push(d.toISOString().slice(0, 10));
+  const ps = visible(), act = ps.filter(p => !TL.off.has(p.id)), mx = Math.max(1, ...act.flatMap(p => days.map(d => p.series[d] ?? 0))) * 1.12;
+  const X = i => m.l + i * (W - m.l - m.r) / Math.max(1, days.length - 1), Y = v => H - m.b - v / mx * (H - m.t - m.b), svg = s("svg", { viewBox: `0 0 ${W} ${H}` });
+  for (let i = 0; i <= 5; i++) { const v = mx * i / 5; svg.append(s("line", { x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v), stroke: "var(--line)" }), s("text", { x: m.l - 8, y: Y(v) + 4, "text-anchor": "end", fill: "var(--mute)", "font-size": 11 }, Math.round(v))); }
+  days.forEach((d, i) => { if (i % Math.ceil(days.length / 10) === 0 || i === days.length - 1) svg.append(s("text", { x: X(i), y: H - 8, "text-anchor": "middle", fill: "var(--mute)", "font-size": 11 }, fmtDay(d))); });
+  const si = days.indexOf(DATA.install_start);
+  if (DATA.install_start && si > 0) { const xi = X(si); svg.append(s("rect", { x: m.l, y: m.t, width: Math.max(0, xi - m.l), height: H - m.t - m.b, fill: "var(--warn)", opacity: .1 }), s("line", { x1: xi, x2: xi, y1: m.t, y2: H - m.b, stroke: "var(--warn)", "stroke-dasharray": "4 4" }), s("text", { x: xi - 6, y: m.t + 12, "text-anchor": "end", fill: "var(--warn)", "font-size": 11 }, "earlier install"), s("text", { x: xi + 6, y: m.t + 12, fill: "var(--warn)", "font-size": 11 }, "this install " + fmtDay(DATA.install_start))); }
+  if (!act.length) svg.append(s("text", { x: W / 2, y: H / 2, "text-anchor": "middle", fill: "var(--mute)" }, "nothing selected"));
+  act.forEach((p, k) => {
+    const pts = days.map((d, i) => p.series[d] == null ? null : [X(i), Y(p.series[d])]); let dp = "", pen = false;
+    pts.forEach(q => { if (!q) { pen = false; return; } dp += (pen ? "L" : "M") + q[0].toFixed(1) + " " + q[1].toFixed(1); pen = true; });
+    if (dp) svg.append(s("path", { d: dp, fill: "none", stroke: colorOf(p.id), "stroke-width": 2.2, "stroke-linejoin": "round", pathLength: 1, style: reduce ? "" : `stroke-dasharray:1;stroke-dashoffset:1;animation:dash 1.1s ${k * 90}ms forwards` }));
+    pts.forEach(q => { if (q) svg.append(s("circle", { cx: q[0], cy: q[1], r: 3, fill: colorOf(p.id) })); });
+  });
+  const cross = s("line", { y1: m.t, y2: H - m.b, stroke: "var(--mute)", opacity: 0 }); svg.append(cross);
+  const tip = h("div", { class: "tip" }); host.append(svg, tip);
+  svg.addEventListener("mousemove", ev => {
+    const r = svg.getBoundingClientRect(), x = (ev.clientX - r.left) * W / r.width, i = Math.max(0, Math.min(days.length - 1, Math.round((x - m.l) / ((W - m.l - m.r) / Math.max(1, days.length - 1)))));
+    const rows = act.filter(p => p.series[days[i]] != null).sort((a, b) => b.series[days[i]] - a.series[days[i]]);
+    cross.setAttribute("x1", X(i)); cross.setAttribute("x2", X(i)); cross.setAttribute("opacity", .6);
+    tip.replaceChildren(h("div", { class: "d" }, days[i] + (DATA.install_start && days[i] < DATA.install_start ? " · earlier install" : "")), ...(rows.length ? rows.map(p => h("div", { class: "t" }, h("span", {}, h("span", { class: "sw", style: `background:${colorOf(p.id)}` }), p.name.replace("IBM ", "")), h("b", {}, p.series[days[i]]))) : [h("div", { class: "note" }, "no reading")]));
+    tip.style.opacity = 1; tip.style.left = Math.min(host.offsetWidth - 240, Math.max(0, X(i) * r.width / W + 14)) + "px"; tip.style.top = "10px";
+  });
+  svg.addEventListener("mouseleave", () => { tip.style.opacity = 0; cross.setAttribute("opacity", 0); });
+  $("#legend").replaceChildren(...ps.map(p => h("button", { class: "tg" + (TL.off.has(p.id) ? "" : " on"), style: TL.off.has(p.id) ? "" : `background:${colorOf(p.id)};border-color:${colorOf(p.id)}`, onclick: () => { TL.off.has(p.id) ? TL.off.delete(p.id) : TL.off.add(p.id); drawChart(); } }, p.name.replace("IBM ", ""))));
+}
+new ResizeObserver(() => { if ($("#timeline.on")) drawChart(); }).observe(document.body);
+
+/* ---------- products ---------- */
+const CAT = { licensed: ["Principal programs", "The programs the licence information defines, reported on the latest day."], addon: ["Other products running here", "Reported on the latest day; not a principal program."],
+  platform: ["Platform underneath", "Shared services; the LIs list Cloud Pak for Data Enterprise Edition as a supporting program."], history: ["History", "Reported earlier and no longer: no running pod carries the id and no reading on the latest day. Typically an earlier installation."] };
+const PF = { cats: new Set(["licensed", "addon", "platform", "history"]) };
+function products() {
+  const el = $("#products"); el.replaceChildren();
+  el.append(h("div", { class: "panel" }, h("div", { class: "row" }, h("h2", { style: "margin:0" }, "Everything the License Service returned"), h("span", { class: "grow" }), h("div", { class: "chips" }, Object.keys(CAT).map(k => h("button", { class: "tg" + (PF.cats.has(k) ? " on" : ""), onclick: () => { PF.cats.has(k) ? PF.cats.delete(k) : PF.cats.add(k); products(); } }, CAT[k][0])))),
+    h("div", { class: "note" }, "A product is current when it is reported on the latest day or a running pod carries its licence id. Everything else is history. Click a row for its parts, ratios and running pods.")));
+  Object.keys(CAT).filter(k => PF.cats.has(k)).forEach(cat => {
+    const ps = DATA.products.filter(p => p.category === cat); if (!ps.length) return; const tb = h("tbody");
+    ps.forEach(p => {
+      const open = () => { r.classList.toggle("open"); d.classList.toggle("open"); };
+      const r = h("tr", { class: "p", onclick: open }, h("td", {}, h("span", { class: "car" }, "▶"), h("span", { class: "sw", style: `background:${colorOf(p.id)}` }), h("b", {}, p.name), p.nonprod ? " " : null, p.nonprod ? chip("warn", "Non-Production") : null),
+        h("td", {}, unit(p.metric)), h("td", { class: "n" }, p.latest ?? "-"), h("td", {}, p.last_day), h("td", { class: "n" }, p.peak), h("td", {}, p.peak_day), h("td", { class: "n" }, p.pods.count || "-"), h("td", {}, p.li ? liChip(p.li) : p.relation ? chip("", p.relation) : ""));
+      const d = h("tr", { class: "d" }, h("td", { colspan: 8 }, partsTable(p))); tb.append(r, d);
+    });
+    el.append(h("div", { class: "panel" }, h("h2", {}, CAT[cat][0]), h("div", { class: "note" }, CAT[cat][1]), h("div", { class: "tbl mt8" }, h("table", {}, h("thead", {}, h("tr", {}, ["Product", "Metric", "Latest", "Last day", "Peak", "Peak day", "Pods", "LI"].map((x, i) => h("th", { class: i === 2 || i === 4 || i === 6 ? "n" : "" }, x)))), tb))));
+  });
+}
+function partsTable(p) {
+  if (!p.parts.length) return h("div", { class: "note" }, "No bundled parts reported. Product id " + p.id);
+  return h("div", {}, h("div", { class: "note mono" }, "product id " + p.id), h("table", {}, h("thead", {}, h("tr", {}, ["Bundled part", "Measured", "Ratio", "Converted", "Last day", "Running pods", "CPU limit"].map(x => h("th", {}, x)))),
+    h("tbody", {}, p.parts.map(pt => { const ds = Object.keys(pt.converted).sort(), ld = ds[ds.length - 1];
+      return h("tr", {}, h("td", {}, pt.name), h("td", { class: "n" }, pt.measured[ld] + " VPC"), h("td", {}, pt.ratio), h("td", { class: "n" }, pt.converted[ld] + " " + unit(p.metric)), h("td", {}, ld), h("td", { title: pt.pods.names.join("\n") }, pt.pods.count ? pt.pods.count + " pods" : "none"), h("td", { class: "n" }, pt.pods.count ? pt.pods.cpu_limit : "-")); }))));
+}
+
+/* ---------- UMS ---------- */
+function ums() {
+  const el = $("#ums"); el.replaceChildren(); const U = DATA.ums, ev = DATA.raw.ums_events || {};
+  el.append(guide("UMS and ILS, in one table",
+    h("div", { class: "tbl" }, h("table", {}, h("thead", {}, h("tr", {}, ["", "License Service (ILS)", "Usage Metering Service (UMS)"].map(x => h("th", {}, x)))), h("tbody", {},
+      h("tr", {}, h("td", {}, h("b", {}, "Purpose")), h("td", {}, "Licence compliance: peak RU / VPC per product and day"), h("td", {}, "Adoption and activity: who uses what (for example monthly active users)")),
+      h("tr", {}, h("td", {}, h("b", {}, "Measures")), h("td", {}, "Reads the pods' licensing annotations; products can also upload"), h("td", {}, "Only what a product sends to it (events)")),
+      h("tr", {}, h("td", {}, h("b", {}, "MAU")), h("td", {}, "No"), h("td", {}, "Yes, if a product publishes it")),
+      h("tr", {}, h("td", {}, h("b", {}, "Where")), h("td", {}, "Namespace ibm-licensing, REST /products /bundled_products"), h("td", {}, "Namespace cpd-instance, ConfigMap ibm-usage-metering-events")))))));
+  el.append(h("div", { class: "grid g4" },
+    h("div", { class: "panel" }, h("div", { class: "note" }, "Service"), h("h2", {}, (U.version || "not installed") + " " + (U.phase || "")), chip(U.phase === "Ready" ? "ok" : "warn", U.phase || "absent")),
+    h("div", { class: "panel" }, h("div", { class: "note" }, "Metric series published"), h("h2", {}, (U.series || []).length), h("div", { class: "note" }, "product / metric / instance")),
+    h("div", { class: "panel" }, h("div", { class: "note" }, "Monthly active users (MAU)"), h("h2", {}, U.has_mau ? "published" : "none"), chip(U.has_mau ? "ok" : "warn", U.has_mau ? "available" : "not published here")),
+    h("div", { class: "panel" }, h("div", { class: "note" }, "Metric type here"), h("h2", {}, [...new Set((U.series || []).map(x => x.type))].join(", ") || "-"), h("div", { class: "note" }, "ADOPTION = how much a product is used, not a licence peak"))));
+  if (!U.has_mau) el.append(callout("warn", "Why no MAU?", "MAU is only available for products that integrate with the Usage Metering Service and send it. On this cluster the service is Ready, but only the products below send anything, and they send a resource-unit adoption value, not users. Whether a given watsonx.data product is meant to publish MAU is a question for the product team [unverified]."));
+  const tb = h("tbody"); const dset = new Set();
+  Object.values(ev).forEach(pr => Object.values(pr.instances || {}).forEach(inst => Object.values(inst).forEach(m => Object.keys(m.dailyAggregates || {}).forEach(d => dset.add(d)))));
+  const days = [...dset].sort();
+  Object.entries(ev).forEach(([pid, pr]) => Object.entries(pr.instances || {}).forEach(([inst, ms]) => Object.entries(ms).forEach(([met, m]) => {
+    const ilsPeers = DATA.raw.ils_daily; const norm = n => n.toLowerCase().replace(/ibm|[^a-z0-9]/g, "");
+    tb.append(h("tr", {}, h("td", {}, h("b", {}, pr.productName), h("div", { class: "note mono" }, pid)), h("td", {}, inst), h("td", { class: "mono" }, met), h("td", {}, chip("info", m.metricType), " ", h("span", { class: "note" }, "aggregation " + m.processing)),
+      days.map(d => { const q = (m.dailyAggregates || {})[d]; const peer = (ilsPeers[d]?.bundled || []).filter(b => norm(b.productName) === norm(pr.productName)); const ilsv = peer.length ? Math.max(...peer.map(b => b.metricConvertedQuantity)) : null;
+        return h("td", { class: "n", title: q ? `last update ${q.lastUpdate}` : "" }, q ? q.metricQuantity : "·", ilsv != null && q ? h("div", { class: "note" }, "ILS " + ilsv + (ilsv === q.metricQuantity ? " ✓" : " ≠")) : null); })));
+  })));
+  el.append(h("div", { class: "panel" }, h("h2", {}, "What UMS published, per day"), h("div", { class: "note" }, "From the ConfigMap, exactly as stored. Under each value, the License Service's number for the same product and day where one exists."),
+    h("div", { class: "tbl mt8" }, h("table", {}, h("thead", {}, h("tr", {}, ["Product", "Instance", "Metric", "Type", ...days.map(fmtDay)].map((x, i) => h("th", { class: i > 3 ? "n" : "" }, x)))), tb))));
+  el.append(h("div", { class: "panel" }, h("h2", {}, "Checks on this page"), DATA.validation.filter(v => v.id.startsWith("ums")).map(v => h("div", { class: "qa " + (v.status === "ok" ? "" : "history") }, h("h3", {}, stat(v.status) + " " + v.title), h("p", {}, v.detail), v.evidence.length ? h("ul", { class: "mono note" }, v.evidence.map(e => h("li", {}, e))) : null))));
+  el.append(h("div", { class: "grid g2" },
+    h("div", { class: "panel" }, h("h2", {}, "What the licence says"), h("div", { class: "note" }, DATA.licence.ums), h("div", { class: "note mt8" }, "Usage Metering Service is also one of the foundational components the LIs list as used but not counted towards the entitlement.")),
+    h("div", { class: "panel" }, h("h2", {}, "Where to look"), h("ul", { class: "urls" }, h("li", {}, "In the cluster: ", h("span", { class: "mono" }, DATA.urls.ums_data)), h("li", {}, "Service: ", h("span", { class: "mono" }, DATA.urls.ums_fetch)), h("li", {}, "Docs: ", h("a", { href: DATA.urls.docs_ums, target: "_blank", rel: "noopener" }, "Usage Metering Service"))))));
+}
+
+/* ---------- validation ---------- */
+function validation() {
+  const el = $("#validation"); el.replaceChildren();
+  el.append(h("div", { class: "panel" }, h("h2", {}, "Re-checked, not copied"), h("div", { class: "note" }, "Every line is recomputed from the raw License Service answers, the installed custom resources, the running pods' licence annotations, the License Service log and the licence information. Open a line for its evidence. i = informational, ! = look at it.")));
+  DATA.validation.forEach(v => {
+    const it = h("div", { class: "vi" }, h("button", { onclick: () => it.classList.toggle("open") }, h("span", { class: "ic " + v.status }, stat(v.status)), h("div", {}, h("div", {}, h("b", {}, v.title), " ", chip(v.status, v.status)), h("div", { class: "note" }, v.detail))),
+      v.evidence.length ? h("div", { class: "ev" }, h("ul", {}, v.evidence.map(e => h("li", { class: "mono" }, e)))) : null);
+    if (v.status === "warn" || v.status === "fail") it.classList.add("open"); el.append(it);
+  });
+}
+
+/* ---------- cluster ---------- */
+function cluster() {
+  const el = $("#cluster"); el.replaceChildren(); const C = DATA.cluster, nodes = C.nodes || [], w = nodes.filter(n => n.role === "worker");
+  el.append(h("div", { class: "grid g4" },
+    h("div", { class: "panel" }, h("div", { class: "note" }, "OpenShift"), h("h2", {}, C.ocp || "?"), h("div", { class: "note" }, C.channel)),
+    h("div", { class: "panel" }, h("div", { class: "note" }, "Workers"), h("h2", {}, w.length + " × " + (w[0] ? w[0].cpu : "?") + " vCPU"), h("div", { class: "note" }, sum(w, n => n.cpu) + " vCPU in total: the ceiling for any VPC figure")),
+    h("div", { class: "panel" }, h("div", { class: "note" }, "Software Hub / CPD"), h("h2", {}, (DATA.discovered.find(r => r.kind === "Ibmcpd") || {}).version || "?"), h("div", { class: "note" }, "namespace " + (DATA.ns.cpd || {}).name + ", created " + ((DATA.ns.cpd || {}).created || "?").slice(0, 10))),
+    h("div", { class: "panel" }, h("div", { class: "note" }, "License Service"), h("h2", {}, DATA.ils_version || "?"), h("div", { class: "note" }, "namespace " + (DATA.ns.ils || {}).name + ", created " + ((DATA.ns.ils || {}).created || "?").slice(0, 10)))));
+  el.append(h("div", { class: "panel" }, h("h2", {}, "Where it lives"), h("ul", { class: "urls" }, h("li", {}, "API: ", h("span", { class: "mono" }, C.api || "-")), h("li", {}, "Console: ", C.console ? h("a", { href: "https://" + C.console, target: "_blank", rel: "noopener" }, C.console) : "-"), h("li", {}, "Software Hub: ", C.cpd_host ? h("a", { href: "https://" + C.cpd_host, target: "_blank", rel: "noopener" }, C.cpd_host) : "-"),
+    h("li", {}, "Read as: ", h("span", { class: "mono" }, (DATA.conn.who || "?") + " via " + (DATA.conn.source === "page" ? "the login typed into this page" : "the project's private kubeconfig"))), h("li", {}, "Storage: ", (C.storage || []).map(x => x.name + (x.default ? " (default)" : "")).join(", ") || "-"))));
+  el.append(h("div", { class: "panel" }, h("h2", {}, "Nodes"), h("div", { class: "tbl mt8" }, h("table", {}, h("thead", {}, h("tr", {}, ["Node", "Role", "vCPU", "Allocatable", "Memory", "Kubelet", "Ready"].map((x, i) => h("th", { class: i >= 2 && i <= 4 ? "n" : "" }, x)))),
+    h("tbody", {}, nodes.map(n => h("tr", {}, h("td", {}, n.name), h("td", {}, n.role), h("td", { class: "n" }, n.cpu), h("td", { class: "n" }, h("div", { class: "node" }, h("div", { class: "cap" }, h("i", { style: `width:${(100 * n.alloc_cpu / n.cpu).toFixed(0)}%` })), n.alloc_cpu)), h("td", { class: "n" }, n.mem_gib + " GiB"), h("td", { class: "mono" }, n.kubelet), h("td", {}, chip(n.ready ? "ok" : "bad", n.ready ? "Ready" : "NotReady")))))))));
+  // CRs
+  const q = h("input", { type: "search", placeholder: "filter kind, name, version ...", style: "min-width:240px" }), tb = h("tbody");
+  const draw = () => { const t = q.value.toLowerCase(); tb.replaceChildren(...DATA.discovered.filter(r => !t || (r.kind + r.name + r.version + r.state + r.license).toLowerCase().includes(t)).map(r => h("tr", {}, h("td", {}, r.kind), h("td", { class: "mono" }, r.name), h("td", {}, r.version || "-"), h("td", {}, chip(r.state === "Completed" || /complete/i.test(r.state) ? "ok" : r.state === "DISABLED" ? "" : "warn", r.state || "-")), h("td", {}, r.license || "-"), h("td", {}, r.created), h("td", {}, Object.entries(r.flags || {}).filter(x => x[1]).map(x => x[0].replace(/^enable/, "")).join(", "))))); };
+  q.addEventListener("input", draw); draw();
+  el.append(h("div", { class: "panel" }, h("div", { class: "row" }, h("h2", { style: "margin:0" }, `Installed software: ${DATA.discovered.length} custom resources`), h("span", { class: "grow" }), q),
+    h("div", { class: "note" }, "Found from the cluster's custom resource definitions (groups *.cpd.ibm.com, wxd.ibm.com, watsonxdata.ibm.com), not from a list in this tool. Anything installed later appears here by itself."),
+    h("div", { class: "tbl mt8", style: "max-height:520px" }, h("table", {}, h("thead", {}, h("tr", {}, ["Kind", "Name", "Version", "State", "Licence", "Created", "Switched on"].map(x => h("th", {}, x)))), tb))));
+  // ILS log
+  const L = DATA.ils_log || {}, nameOf = id => (prodById(id) || {}).name || (DATA.pod_licences.find(g => g.cloudpakId === id) || {}).cloudpak || id.slice(0, 8);
+  el.append(h("div", { class: "grid g2" },
+    h("div", { class: "panel" }, h("h2", {}, "Pods the License Service skipped"), h("div", { class: "note" }, "From its own log (72 h). A pod without cloudpakId and cloudpakName cannot be attributed to a licence, so it is ignored. Operator pods normally appear here."),
+      h("div", { class: "tbl mt8" }, h("table", {}, h("thead", {}, h("tr", {}, ["Pod", "Missing", "Times"].map(x => h("th", {}, x)))), h("tbody", {}, (L.skipped || []).map(x => h("tr", {}, h("td", { class: "mono" }, x.pod), h("td", {}, x.missing), h("td", { class: "n" }, x.count))))))),
+    h("div", { class: "panel" }, h("h2", {}, "Usage that products upload themselves"), h("div", { class: "note" }, "For metrics the License Service cannot compute from CPU (an RU), the product sends the value. Last 72 h."),
+      h("div", { class: "tbl mt8" }, h("table", {}, h("thead", {}, h("tr", {}, ["Licence", "Uploads", "Values", "Last"].map(x => h("th", {}, x)))), h("tbody", {}, (L.uploads || []).map(x => h("tr", {}, h("td", {}, nameOf(x.cloudpakId)), h("td", { class: "n" }, x.uploads), h("td", { class: "mono" }, Object.entries(x.values).map(([k, v]) => `${k}×${v}`).join(" ")), h("td", { class: "mono" }, x.last.slice(5))))))))));
+}
+
+/* ---------- raw: json tree ---------- */
+const RAW = { which: "ils_window", q: "", all: false };
+function jsrc() {
+  return { ils_window: ["License Service, whole window", DATA.raw.ils_window], ils_daily: ["License Service, one query per day", DATA.raw.ils_daily], pod_licences: ["Pod licence annotations", DATA.raw.pod_licences],
+    ums_events: ["Usage Metering Service ConfigMap", DATA.raw.ums_events], ils_log: ["License Service log (skipped pods, uploads)", DATA.raw.ils_log], discovered: ["Installed custom resources", DATA.raw.discovered], cluster: ["Cluster", DATA.raw.cluster], installed: ["Principal program resources", DATA.installed] };
+}
+const isObj = v => v !== null && typeof v === "object";
+function matchesQ(key, val, q) { if (String(key).toLowerCase().includes(q)) return true; if (!isObj(val)) return String(val).toLowerCase().includes(q); return Object.entries(val).some(([k, v]) => matchesQ(k, v, q)); }
+function hl(text, q) { if (!q) return text; const t = String(text), i = t.toLowerCase().indexOf(q); return i < 0 ? t : [t.slice(0, i), h("mark", {}, t.slice(i, i + q.length)), t.slice(i + q.length)]; }
+function jnode(key, val, depth, q, budget) {
+  const entries = isObj(val) ? Object.entries(val) : null, arr = Array.isArray(val);
+  const kEl = key === null ? null : h("span", { class: "k", title: "click to copy this value", onclick: () => { navigator.clipboard && navigator.clipboard.writeText(isObj(val) ? JSON.stringify(val, null, 2) : String(val)); toast("copied"); } }, hl(arr ? key : JSON.stringify(String(key)).slice(1, -1), q));
+  if (!entries) {
+    const cls = typeof val === "string" ? "s" : typeof val === "number" ? "n" : typeof val === "boolean" ? "b" : "z";
+    return h("li", {}, h("div", { class: "row2" }, h("span", { class: "tw leaf" }, "▶"), kEl, kEl ? h("span", { class: "z" }, ":") : null, h("span", { class: cls }, hl(typeof val === "string" ? JSON.stringify(val) : String(val), q))));
+  }
+  let open = q ? true : RAW.all ? budget.n++ < 4000 : depth < 1; const li = h("li"), tw = h("span", { class: "tw" + (open ? " o" : "") }, "▶"); let kids = null;
+  const fill = () => { if (kids) return; const shown = q ? entries.filter(([k, v]) => matchesQ(k, v, q)) : entries; kids = h("ul", {}, shown.slice(0, 600).map(([k, v]) => jnode(k, v, depth + 1, q, budget)), shown.length > 600 ? h("li", {}, h("span", { class: "m" }, `… ${shown.length - 600} more`)) : null); li.append(kids); };
+  const toggle = () => { open = !open; tw.classList.toggle("o", open); if (open) { fill(); kids.classList.remove("hide"); } else if (kids) kids.classList.add("hide"); };
+  li.append(h("div", { class: "row2" }, h("span", { onclick: toggle, style: "display:contents" }, tw), kEl, kEl ? h("span", { class: "z" }, ":") : null, h("span", { class: "z", onclick: toggle, style: "cursor:pointer" }, arr ? "[" : "{"), h("span", { class: "m" }, entries.length + (arr ? " items" : " keys")), !entries.length ? h("span", { class: "z" }, arr ? "]" : "}") : null));
+  if (open) fill(); return li;
+}
+function raw() {
+  const el = $("#raw"); el.replaceChildren(); const src = jsrc(), cur = src[RAW.which]; const holder = h("div", { class: "jt" }), count = h("span", { class: "note" });
+  const draw = () => { const q = RAW.q.trim().toLowerCase(), budget = { n: 0 }; holder.replaceChildren(h("ul", {}, jnode(null, cur[1], 0, q, budget))); const total = (function c(v) { return isObj(v) ? 1 + Object.values(v).reduce((a, x) => a + c(x), 0) : 1; })(cur[1]); count.textContent = `${total} nodes` + (q ? `, filtered to branches containing "${RAW.q}"` : ""); };
+  let t; const q = h("input", { type: "search", placeholder: "find a product, id, day, pod ...", value: RAW.q, style: "min-width:260px", oninput: e => { RAW.q = e.target.value; clearTimeout(t); t = setTimeout(draw, 180); } });
+  el.append(guide("What is on this page", h("p", {}, "The exact JSON each number was computed from. Click a key to copy that value, an arrow to open or close it. Search keeps only branches that contain the text and opens them."),
+    h("ul", {}, h("li", {}, h("b", {}, "License Service"), ": /products and /bundled_products, once for the whole window and once per day (daily peaks)."), h("li", {}, h("b", {}, "Pod licence annotations"), ": what each running pod claims (the input the meter reads)."),
+      h("li", {}, h("b", {}, "UMS ConfigMap"), ": the Usage Metering Service's stored events."), h("li", {}, h("b", {}, "License Service log"), ": pods it skipped and the usage products uploaded."))));
+  el.append(h("div", { class: "panel" }, h("div", { class: "row" }, h("div", { class: "chips" }, Object.entries(src).map(([k, v]) => h("button", { class: "tg" + (RAW.which === k ? " on" : ""), onclick: () => { RAW.which = k; raw(); } }, v[0]))), h("span", { class: "grow" }), q,
+    h("button", { class: "btn sec sm", onclick: () => { RAW.all = true; draw(); } }, "Expand all"), h("button", { class: "btn sec sm", onclick: () => { RAW.all = false; RAW.q = ""; q.value = ""; draw(); } }, "Collapse"),
+    h("button", { class: "btn sec sm", onclick: () => { navigator.clipboard && navigator.clipboard.writeText(JSON.stringify(cur[1], null, 2)); toast("copied"); } }, "Copy"),
+    h("button", { class: "btn sec sm", onclick: () => { const a = h("a", { href: URL.createObjectURL(new Blob([JSON.stringify(cur[1], null, 2)], { type: "application/json" })), download: RAW.which + ".json" }); a.click(); } }, "Download")),
+    h("div", { class: "note mt8" }, cur[0], " · ", count), h("div", { class: "mt8" }, holder)));
+  draw();
+}
+
+/* ---------- sources + connection ---------- */
+function sources() {
+  const el = $("#sources"), u = DATA.urls; el.replaceChildren();
+  const link = (t, href) => href && href.startsWith("http") ? h("a", { href, target: "_blank", rel: "noopener" }, t || href) : h("span", { class: "mono" }, t || href);
+  el.append(h("div", { class: "grid g2" },
+    h("div", { class: "panel" }, h("h2", {}, "Where the data comes from"), h("ul", { class: "urls" },
+      h("li", {}, "License Service route (self-signed certificate, bearer token): ", link(u.ils_route + "/status", u.ils_route + "/status")), h("li", {}, "Endpoints: ", h("span", { class: "mono" }, (u.ils_endpoints || []).join("  "))),
+      h("li", {}, "Read by this page from inside the pod: ", h("span", { class: "mono" }, u.ils_in_cluster)), h("li", {}, "License Service Prometheus: ", h("span", { class: "mono" }, u.ils_prometheus)),
+      h("li", {}, "Usage Metering fetch / upload: ", h("span", { class: "mono" }, u.ums_fetch), " / ", h("span", { class: "mono" }, u.ums_upload)), h("li", {}, "UMS data: ", h("span", { class: "mono" }, u.ums_data)),
+      h("li", {}, "Docs: ", link("Usage Metering Service", u.docs_ums), ", ", link("Obtaining the audit snapshot", u.docs_snapshot)))),
+    h("div", { class: "panel" }, h("h2", {}, "Availability"), h("table", {}, h("tbody", {}, DATA.checks.map(c => h("tr", {}, h("td", {}, chip(c.ok ? "ok" : "bad", c.ok ? "✓" : "✕")), h("td", {}, c.name), h("td", { class: "mono" }, c.detail || c.hint)))))),
+    h("div", { class: "panel" }, h("h2", {}, "Connection"), h("div", { class: "note" }, `Reading as ${DATA.conn.who || "nobody"} through ${DATA.conn.source === "page" ? "the login typed into this page" : "the project's private kubeconfig (.env credentials)"}.`),
+      h("div", { class: "mt8" }, h("button", { class: "btn", onclick: openConn }, "Change connection"))),
+    h("div", { class: "panel" }, h("h2", {}, "Run it yourself"), h("div", { class: "note" }, "Same data, from a terminal:"), h("pre", { class: "mono", style: "white-space:pre-wrap;margin:8px 0 0" }, "bin/demo ru-metric              # text, per product and total\nbin/demo ru-metric monitor --serve --open\nprintf '%s' \"$PW\" | bin/demo ru-metric monitor --api https://api.<cluster>:6443 --user kubeadmin --password-stdin --open"))));
+}
+function statusTab() { const el = $("#status"); el.replaceChildren(h("div", { class: "panel" }, h("h2", {}, "IBM License Service status page"), h("div", { class: "note" }, STATUS_HTML ? "A snapshot of the License Service's own page (contributing pods per node), taken when this page was generated." : "Not available in this view.")));
+  if (STATUS_HTML && $("#status").classList.contains("on")) { const f = h("iframe", { sandbox: "", title: "IBM License Service status page" }); el.append(f); f.srcdoc = STATUS_HTML; } }
+
+/* ---------- connection dialog ---------- */
+function openConn() {
+  const dlg = $("#dlg"), body = $("#dlgbody"), foot = $("#dlgfoot"), msg = h("div", { class: "note", style: "margin-top:8px;min-height:18px" });
+  $("#dlgsub").textContent = `Now: ${DATA.conn.who || "-"} · ${DATA.cluster.api || DATA.conn_default.api || ""} · ${DATA.conn.source === "page" ? "typed into this page" : "project login"}`;
+  body.replaceChildren(); foot.replaceChildren();
+  if (!LIVE) {
+    body.append(callout("warn", "This is a saved file", "A file cannot log in to a cluster: the browser has no way to reach an OpenShift API, and a password stored in a file would be unsafe. The form works on the live page. To read another cluster into a file or page, run this in a terminal (the password is read from stdin, never from the command line):"),
+      h("pre", { class: "mono", style: "white-space:pre-wrap" }, "printf '%s' \"$PW\" | bin/demo ru-metric monitor \\\n  --api https://api.<cluster>:6443 --user kubeadmin \\\n  --password-stdin --open"), h("div", { class: "note" }, "Add --serve to get this page live, with the Connection form below."));
+    foot.append(h("button", { class: "btn sec", onclick: () => dlg.close() }, "Close"));
+  } else {
+    const api = h("input", { type: "text", value: DATA.cluster.api || DATA.conn_default.api || "", placeholder: "https://api.<cluster>:6443", autocomplete: "off", spellcheck: "false" });
+    const usr = h("input", { type: "text", value: DATA.conn_default.user || "kubeadmin", autocomplete: "off" }), pw = h("input", { type: "password", autocomplete: "new-password", placeholder: "password" }), tok = h("input", { type: "password", autocomplete: "off", placeholder: "or an API token (sha256~...)" });
+    body.append(h("label", { class: "f" }, "OpenShift API URL"), api, h("label", { class: "f" }, "User"), usr, h("label", { class: "f" }, "Password"), pw, h("label", { class: "f" }, "Token (optional, instead of the password)"), tok,
+      h("div", { class: "note mt8" }, "Sent to this page's own server on 127.0.0.1 only, used for one OAuth login over verified TLS, never stored. Only the resulting token is kept, in .state/ru-monitor.kubeconfig (mode 0600), and removed by Disconnect. The project's own login is not changed."), msg);
+    const go = async () => { msg.textContent = "Logging in ..."; try { const r = await fetch("/api/connect", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ api: api.value, user: usr.value, password: pw.value, token: tok.value }) }); const j = await r.json(); pw.value = ""; tok.value = ""; if (!j.ok) { msg.textContent = "✕ " + j.message; return; } msg.textContent = "✓ logged in as " + j.message + ", reading the cluster ..."; dlg.close(); await refresh(); } catch (e) { msg.textContent = "✕ " + e.message; } };
+    foot.append(h("button", { class: "btn sec", onclick: async () => { await fetch("/api/disconnect", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }); dlg.close(); await refresh(); } }, "Use project login"), h("button", { class: "btn sec", onclick: () => dlg.close() }, "Cancel"), h("button", { class: "btn", onclick: go }, "Connect"));
+  }
+  dlg.showModal();
+}
+
+/* ---------- boot ---------- */
+function paintFoot() {
+  $("#foot").replaceChildren(h("div", {}, h("b", {}, "License Service"), " ", DATA.ils_version || "?"), h("div", {}, h("b", {}, "UMS"), " ", (DATA.ums.version || "-") + " " + (DATA.ums.phase || "")), h("div", {}, h("b", {}, "Window"), ` ${fmtDay(DATA.window[0])} to ${fmtDay(DATA.window[1])} (${DATA.days} d)`),
+    h("div", {}, h("b", {}, "Read"), " " + DATA.generated.replace("T", " ").replace("+00:00", " UTC")), h("div", {}, h("b", {}, "As"), " " + (DATA.conn.who || "-")));
+  $("#livetxt").textContent = LIVE ? "live from the cluster" : "snapshot"; $("#livedot").className = "dot" + (LIVE ? "" : " snap");
+}
+function renderAll() { paintFoot(); buildNav(); ribbon(); overview(); stack(); bundled(); integration(); licence(); timeline(); products(); ums(); validation(); cluster(); cmds(); raw(); sources(); statusTab(); show(location.hash.slice(1) || "overview"); }
+$("#theme").onclick = () => { const r = document.documentElement; r.dataset.theme = r.dataset.theme === "dark" ? "" : "dark"; localStorage.setItem("ru-theme", r.dataset.theme || "light"); if ($("#timeline.on")) drawChart(); };
+if ((localStorage.getItem("ru-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === "dark") document.documentElement.dataset.theme = "dark";
+const gb = $("#guidebtn"); const setGuide = on => { document.body.classList.toggle("noguide", !on); gb.textContent = "Guide: " + (on ? "on" : "off"); localStorage.setItem("ru-guide", on ? "on" : "off"); };
+gb.onclick = () => setGuide(document.body.classList.contains("noguide")); setGuide(localStorage.getItem("ru-guide") !== "off");
+$("#conn").onclick = openConn;
+const rb = $("#refresh");
+async function refresh() {
+  rb.disabled = true; rb.textContent = "Reading the cluster ...";
+  try { const r = await fetch("/api/data", { cache: "no-store" }); if (!r.ok) throw new Error("HTTP " + r.status); const nd = await r.json(); nd.status_html = DATA.status_html; DATA = nd; renderAll(); rb.textContent = "Refreshed " + new Date().toLocaleTimeString(); }
+  catch (e) { rb.textContent = "Refresh failed: " + e.message; }
+  setTimeout(() => { rb.disabled = !LIVE; rb.textContent = LIVE ? "Refresh from cluster" : "Snapshot"; }, 2500);
+}
+if (!LIVE) { rb.textContent = "Snapshot"; rb.disabled = true; rb.title = "run with --serve for a live page"; }
+rb.onclick = refresh;
+addEventListener("hashchange", () => { if (location.hash !== "#print") show(location.hash.slice(1)); });
+renderAll();
+if (location.hash === "#print") { buildReport(); document.documentElement.dataset.theme = ""; document.body.classList.add("printing"); }
+</script>
+</body>
+</html>

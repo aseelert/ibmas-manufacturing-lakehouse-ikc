@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="title desc">
+  <title id="title">Enterprise lineage coverage with Manta and OpenLineage</title>
+  <desc id="desc">Diagram showing scanners and agents, OpenLineage events, transformation tools, BI reports, IBM Manta Data Lineage, and MCP enabled AI agents.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#2d5f83"/>
+    </marker>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="10" stdDeviation="11" flood-color="#0f172a" flood-opacity="0.14"/>
+    </filter>
+    <linearGradient id="manta" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#173826"/>
+      <stop offset="100%" stop-color="#0f2b37"/>
+    </linearGradient>
+  </defs>
+  <rect width="1600" height="900" fill="#f7fafc"/>
+  <text x="80" y="86" font-family="Inter, Arial, sans-serif" font-size="44" font-weight="700" fill="#182333">Enterprise Lineage Needs More Than One Signal</text>
+  <text x="82" y="124" font-family="Inter, Arial, sans-serif" font-size="22" fill="#536171">OpenLineage tracks runtime jobs; Manta also scans enterprise systems and connects the full graph.</text>
+
+  <g font-family="Inter, Arial, sans-serif" filter="url(#shadow)">
+    <rect x="86" y="220" width="310" height="140" rx="12" fill="#ffffff" stroke="#c8d4df"/>
+    <text x="122" y="269" font-size="25" font-weight="700" fill="#172033">Transformations</text>
+    <text x="122" y="306" font-size="18" fill="#536171">dbt on Presto</text>
+    <text x="122" y="336" font-size="18" fill="#536171">Spark jobs or DataStage flows</text>
+
+    <rect x="86" y="535" width="310" height="140" rx="12" fill="#ffffff" stroke="#c8d4df"/>
+    <text x="122" y="584" font-size="25" font-weight="700" fill="#172033">BI and consumption</text>
+    <text x="122" y="621" font-size="18" fill="#536171">Power BI, Cognos, Tableau</text>
+    <text x="122" y="651" font-size="18" fill="#536171">Reports, dashboards, extracts</text>
+
+    <rect x="520" y="178" width="310" height="140" rx="12" fill="#edf6fb" stroke="#bfd8ea"/>
+    <text x="556" y="227" font-size="25" font-weight="700" fill="#172033">OpenLineage</text>
+    <text x="556" y="264" font-size="18" fill="#536171">Event-driven job tracking</text>
+    <text x="556" y="294" font-size="18" fill="#536171">Runs, inputs, outputs</text>
+
+    <rect x="520" y="575" width="310" height="140" rx="12" fill="#eef7ef" stroke="#bcdcc6"/>
+    <text x="556" y="624" font-size="25" font-weight="700" fill="#172033">Connectors and agents</text>
+    <text x="556" y="661" font-size="18" fill="#536171">Metadata import and scans</text>
+    <text x="556" y="691" font-size="18" fill="#536171">Report, ETL, database context</text>
+
+    <rect x="910" y="330" width="470" height="190" rx="16" fill="url(#manta)" stroke="#2c5d55"/>
+    <text x="954" y="390" font-size="29" font-weight="700" fill="#ffffff">IBM Manta Data Lineage</text>
+    <text x="954" y="431" font-size="19" fill="#d7eadf">Combines job events, scanned assets,</text>
+    <text x="954" y="462" font-size="19" fill="#d7eadf">BI reports, ETL flows, SQL, and catalog</text>
+    <text x="954" y="493" font-size="19" fill="#d7eadf">metadata into one lineage graph.</text>
+
+    <rect x="956" y="650" width="360" height="120" rx="14" fill="#ffffff" stroke="#c8d4df"/>
+    <text x="1000" y="700" font-size="25" font-weight="700" fill="#172033">MCP and AI agents</text>
+    <text x="1000" y="737" font-size="18" fill="#536171">Ask lineage questions in natural language</text>
+  </g>
+
+  <g fill="none" stroke="#2d5f83" stroke-width="4" marker-end="url(#arrow)">
+    <path d="M 396 288 C 458 262 465 248 510 248"/>
+    <path d="M 396 605 C 460 633 466 645 510 645"/>
+    <path d="M 830 248 C 882 268 890 330 904 386"/>
+    <path d="M 830 645 C 890 620 892 545 908 486"/>
+    <path d="M 1136 520 L 1136 640"/>
+  </g>
+
+  <g font-family="Inter, Arial, sans-serif">
+    <rect x="118" y="770" width="1360" height="58" rx="10" fill="#ffffff" stroke="#c8d4df"/>
+    <text x="150" y="807" font-size="18" fill="#415267">Example question: "Why is this KPI wrong?" Trace the report value through Gold, Silver, transformations, and back to the original source column.</text>
+  </g>
+</svg>

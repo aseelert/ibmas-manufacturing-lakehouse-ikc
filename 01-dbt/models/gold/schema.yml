@@ -1,0 +1,187 @@
+version: 2
+
+models:
+
+  - name: gold_production_quality_kpi
+    description: >
+      Headline KPI table aggregated per plant, per month, and per order type.
+      Source: silver_sap_production_orders. Partitioned by month(reporting_month).
+      Tracks scrap rates, delivery performance, order volume, and lead times
+      for operational quality dashboards and executive reporting.
+    columns:
+      - name: plant_id
+        description: SAP plant code (integer). Dimension for plant-level filtering.
+        tests:
+          - not_null
+      - name: reporting_month
+        description: First day of the calendar month — partition key and time dimension.
+        tests:
+          - not_null
+      - name: order_type
+        description: SAP order type (PP01, BP01, BP02, BP03, RP02) used as a dimension.
+        tests:
+          - not_null
+      - name: total_orders
+        description: Total count of production orders registered in this plant/month/type.
+        tests:
+          - not_null
+      - name: orders_with_quantity
+        description: Orders with order_quantity > 0 (excludes planned-zero orders).
+      - name: total_order_qty
+        description: Sum of all planned order quantities in this period.
+      - name: total_goods_receipt_qty
+        description: Sum of actual goods received (delivered to warehouse).
+      - name: total_planned_scrap_qty
+        description: Sum of planned scrap quantities across all orders.
+      - name: total_unplanned_scrap_qty
+        description: Sum of unplanned scrap quantities (quality incidents).
+      - name: avg_planned_scrap_rate
+        description: Average planned scrap rate for orders with quantity > 0.
+      - name: avg_unplanned_scrap_rate
+        description: Average unplanned scrap rate for orders with quantity > 0.
+      - name: avg_order_completion_pct
+        description: Average goods receipt / planned quantity ratio.
+      - name: on_time_orders
+        description: Count of orders delivered on or before planned end date.
+      - name: late_orders
+        description: Count of orders where last feedback exceeded planned end date.
+      - name: orders_with_delay_data
+        description: Orders where both planned end and actual feedback dates are available.
+      - name: on_time_delivery_pct
+        description: on_time_orders / orders_with_delay_data. Null when no delay data.
+      - name: avg_planned_lead_time_days
+        description: Average planned duration in days (planned_end minus planned_start).
+      - name: avg_delivery_delay_days
+        description: Average delivery delay in days. Positive = late, negative = early.
+      - name: _computed_at
+        description: Timestamp when this gold row was computed.
+        tests:
+          - not_null
+
+  - name: gold_complaint_analysis
+    description: >
+      Denormalized analytical view joining silver_babtec_complaints with silver_sap_production_orders.
+      Provides complaint enrichment with order context for failure mode analysis,
+      complaint rate reporting, and resolution time monitoring. 2,329 rows.
+      Materialized as VIEW for always-fresh results.
+    columns:
+      - name: complaint_number
+        description: >
+          Complaint number (REK-YYYY-NNNNN). NOT unique — one complaint maps to
+          multiple line items in the source. Use for display/filtering only.
+        tests:
+          - not_null
+      - name: order_number
+        description: Foreign key to the linked production order.
+        tests:
+          - not_null
+      - name: complaint_created_date
+        description: Date the complaint was raised.
+        tests:
+          - not_null
+      - name: complaint_closed_date
+        description: Date the complaint was resolved. Null for open complaints.
+      - name: complaint_category
+        description: Category (Fertigung or Logistik).
+      - name: complaint_status
+        description: Status (Abgeschlossen or In Bearbeitung).
+      - name: is_open
+        description: True when the complaint is still unresolved.
+        tests:
+          - not_null
+      - name: resolution_days
+        description: Days from creation to closure. Null for open complaints.
+      - name: complaint_year
+        description: Year of complaint creation.
+      - name: complaint_month
+        description: YYYY-MM month string of complaint creation.
+      - name: failure_mode_code
+        description: Babtec failure mode code.
+      - name: failure_mode_description
+        description: Human-readable failure mode description.
+      - name: article_number
+        description: Article or part number affected by the complaint.
+      - name: creating_department
+        description: Department that raised the complaint.
+      - name: quality_manager_department
+        description: Quality manager department handling resolution.
+      - name: complaint_location
+        description: Physical plant location of the complaint.
+      - name: complaint_reason_text
+        description: Free-text root cause description.
+      - name: order_plant_id
+        description: Plant ID from the linked production order.
+      - name: order_type
+        description: Order type from the linked production order (PP01, etc.).
+      - name: order_planned_qty
+        description: Planned quantity of the linked production order.
+      - name: order_uom
+        description: Unit of measure of the linked production order.
+      - name: order_registered_date
+        description: Date the linked production order was registered in SAP.
+      - name: order_planned_start
+        description: Planned start date of the linked order.
+      - name: order_planned_end
+        description: Planned end date of the linked order.
+      - name: order_scrap_rate_planned
+        description: Planned scrap rate of the linked order.
+      - name: order_scrap_rate_unplanned
+        description: Unplanned scrap rate of the linked order.
+      - name: days_order_to_complaint
+        description: Calendar days between order registration and complaint creation.
+      - name: resolution_tier
+        description: >
+          Bucketed resolution category: OPEN, FAST (<=3 days), NORMAL (4-14 days),
+          SLOW (15-30 days), or ESCALATED (>30 days).
+        tests:
+          - not_null
+
+  - name: gold_machine_availability
+    description: >
+      OEE-style machine availability metrics aggregated per component per day.
+      Source: silver_opcua_component_states. Computes availability %, downtime %,
+      average interval durations, and most frequent state per component per day.
+      Materialized as VIEW for always-fresh results.
+    columns:
+      - name: component_name
+        description: Machine or component name. Dimension for component filtering.
+        tests:
+          - not_null
+      - name: state_date
+        description: Calendar date of this availability record. Partition / time dimension.
+        tests:
+          - not_null
+      - name: state_month
+        description: YYYY-MM month string for monthly rollup.
+      - name: total_intervals
+        description: Count of state intervals logged for this component on this day.
+        tests:
+          - not_null
+      - name: productive_intervals
+        description: Count of PRODUCTIVE state intervals.
+      - name: downtime_intervals
+        description: Count of DOWNTIME state intervals.
+      - name: total_duration_minutes
+        description: Total logged time in minutes across all intervals.
+      - name: productive_minutes
+        description: Total minutes spent in PRODUCTIVE states.
+      - name: downtime_minutes
+        description: Total minutes spent in DOWNTIME states (STOPPED, ABORTED, etc.).
+      - name: other_minutes
+        description: Total minutes in OTHER states (IDLE, WAITING, MANUAL, etc.).
+      - name: avg_productive_interval_min
+        description: Average duration of a single PRODUCTIVE state interval in minutes.
+      - name: avg_downtime_interval_min
+        description: Average duration of a single DOWNTIME state interval in minutes.
+      - name: distinct_states
+        description: Count of distinct operating state codes observed on this day.
+      - name: most_frequent_state
+        description: The single most common operating state code for this component on this day.
+      - name: availability_pct
+        description: productive_minutes / total_duration_minutes. Null when no duration data.
+      - name: downtime_pct
+        description: downtime_minutes / total_duration_minutes. Null when no duration data.
+      - name: _computed_at
+        description: Timestamp when this gold row was computed.
+        tests:
+          - not_null

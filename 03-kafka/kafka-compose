@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+# 03-kafka/kafka-compose - wrapper around docker compose for the Kafka add-on stack.
+#
+#   03-kafka/kafka-compose up -d            # prepares plugin, truststore, secrets dir, host IPs first
+#   03-kafka/kafka-compose down             # keeps the kafka volume
+#   03-kafka/kafka-compose down -v          # wipes it (topics, schemas, connector state)
+#   03-kafka/kafka-compose logs -f kafka-connect
+#   03-kafka/kafka-compose ps
+#   03-kafka/kafka-compose plugin           # only download/verify the Iceberg sink plugin
+#
+# Equivalent to: docker compose --env-file .env -f 03-kafka/kafka-compose.yml <args>
+# plus the variables 03-kafka/kafka-compose.yml requires (it refuses to start without them):
+#   KAFKA_MDS_HOST / KAFKA_MDS_HOST_IP, KAFKA_MINIO_HOST / KAFKA_MINIO_HOST_IP
+#       host names from WXD_MDS_REST_URI / WXD_OBJECT_STORE_ENDPOINT; the IPs are resolved
+#       HERE (on the host's resolver) so the containers reach the cluster routes even when
+#       Docker's DNS cannot resolve the *.apps wildcard. Nothing is hardcoded and /etc/hosts
+#       is never edited.
+#   KAFKA_TRUSTSTORE_PASSWORD (default changeit)
+# On up/create/start/run/restart it first makes sure that
+#   - 03-kafka/connect-plugins/iceberg-kafka-connect-1.9.2 exists (download from Confluent
+#     Hub, sha256 pinned below; offline afterwards),
+#   - certs/cacerts.jks exists (03-kafka/build_truststore.sh),
+#   - .state/kafka-secrets exists (mounted read-only into Connect).
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=03-kafka/kafka_env.sh
+source "${SCRIPT_DIR}/kafka_env.sh"
+kafka_load_env
+
+PLUGIN_VERSION="1.9.2"
+PLUGIN_URL="https://hub-downloads.confluent.io/api/plugins/iceberg/iceberg-kafka-connect/versions/${PLUGIN_VERSION}/iceberg-iceberg-kafka-connect-${PLUGIN_VERSION}.zip"
+PLUGIN_SHA256="85f87006000b201d3266166b82ef7bf569f2819d0b1387679db6531dc7394916"
+PLUGIN_DIR="${REPO}/03-kafka/connect-plugins/iceberg-kafka-connect-${PLUGIN_VERSION}"
+
+sha256_of() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | awk '{print $1}'; else shasum -a 256 "$1" | awk '{print $1}'; fi; }
+
+ensure_plugin() {
+  if [[ -f "${PLUGIN_DIR}/.sha256" && "$(cat "${PLUGIN_DIR}/.sha256")" == "${PLUGIN_SHA256}" ]] \
+     && ls "${PLUGIN_DIR}"/lib/iceberg-kafka-connect-${PLUGIN_VERSION}.jar >/dev/null 2>&1; then
+    return 0
+  fi
+  for t in curl unzip; do command -v "$t" >/dev/null || { error "$t is required to fetch the Iceberg sink plugin"; exit 1; }; done
+  info "Fetching Apache Iceberg Sink ${PLUGIN_VERSION} (one time, ~160 MB) ..."
+  local tmp; tmp="$(mktemp -d)"
+  trap 'rm -rf "${tmp}"' RETURN
+  curl -fSL --retry 3 -o "${tmp}/plugin.zip" "${PLUGIN_URL}"
+  local got; got="$(sha256_of "${tmp}/plugin.zip")"
+  if [[ "${got}" != "${PLUGIN_SHA256}" ]]; then
+    error "sha256 mismatch for the plugin zip (expected ${PLUGIN_SHA256}, got ${got}) - not installed"
+    exit 1
+  fi
+  unzip -q "${tmp}/plugin.zip" "iceberg-iceberg-kafka-connect-${PLUGIN_VERSION}/*" -d "${tmp}/x"
+  rm -rf "${PLUGIN_DIR}"
+  mkdir -p "$(dirname "${PLUGIN_DIR}")"
+  mv "${tmp}/x/iceberg-iceberg-kafka-connect-${PLUGIN_VERSION}" "${PLUGIN_DIR}"
+  find "${PLUGIN_DIR}" -name .DS_Store -delete
+  echo "${PLUGIN_SHA256}" > "${PLUGIN_DIR}/.sha256"
+  success "plugin installed: 03-kafka/connect-plugins/iceberg-kafka-connect-${PLUGIN_VERSION} (sha256 verified)"
+}
+
+resolve_ip() {   # host -> IPv4 on the host's resolver, or empty
+  "$(kafka_python)" -c 'import socket,sys; print(socket.gethostbyname(sys.argv[1]))' "$1" 2>/dev/null || true
+}
+
+CMD="${1:-}"
+STARTING=0
+case "${CMD}" in up|create|start|run|restart) STARTING=1 ;; esac
+
+if [[ "${CMD}" == "plugin" ]]; then ensure_plugin; exit 0; fi
+
+mkdir -p "${KAFKA_SECRETS_DIR}"; chmod 700 "${KAFKA_SECRETS_DIR}" 2>/dev/null || true
+
+if [[ "${STARTING}" == "1" ]]; then
+  ensure_plugin
+  if [[ ! -s "${REPO}/certs/cacerts.jks" ]]; then
+    info "certs/cacerts.jks missing - building the truststore"
+    bash "${SCRIPT_DIR}/build_truststore.sh"
+  fi
+fi
+
+# host names + IPs for extra_hosts
+for pair in MDS MINIO; do
+  hv="KAFKA_${pair}_HOST"; ipv="KAFKA_${pair}_HOST_IP"
+  host="${!hv:-}"
+  ip=""
+  [[ -n "${host}" ]] && ip="$(resolve_ip "${host}")"
+  if [[ -z "${host}" || -z "${ip}" ]]; then
+    if [[ "${STARTING}" == "1" ]]; then
+      error "cannot resolve ${pair} host '${host:-<empty>}' on this machine (WXD_MDS_REST_URI / WXD_OBJECT_STORE_ENDPOINT in .env, VPN?)"
+      exit 1
+    fi
+    host="${host:-unset.invalid}"; ip="127.0.0.1"     # harmless placeholder for down/ps/logs/config
+  fi
+  export "${hv}=${host}" "${ipv}=${ip}"
+done
+
+exec "${CTR_BIN:-docker}" compose \
+  --env-file "${REPO}/.env" \
+  -f "${REPO}/03-kafka/kafka-compose.yml" \
+  "$@"

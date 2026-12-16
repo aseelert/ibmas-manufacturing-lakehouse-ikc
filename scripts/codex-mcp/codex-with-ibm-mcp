@@ -1,0 +1,18 @@
+#!/usr/bin/env zsh
+set -euo pipefail
+
+root="${0:A:h:h:h}"
+env_file="${root}/.env"
+
+if [[ -f "${env_file}" ]]; then
+  set -a
+  source "${env_file}"
+  set +a
+fi
+
+if [[ -z "${IBM_AGENTIC_DATA_INTEGRATION_MCP_AUTHORIZATION:-}" && -n "${WXD_API_KEY:-}" ]]; then
+  export IBM_AGENTIC_DATA_INTEGRATION_MCP_AUTHORIZATION="ApiKey ${WXD_API_KEY}"
+fi
+
+cd "${root}"
+exec codex "$@"

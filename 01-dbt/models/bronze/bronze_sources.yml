@@ -1,0 +1,158 @@
+version: 2
+
+sources:
+  - name: raw
+    description: >
+      Raw landing zone for all source system data. cpdctl native ingestion loads
+      prepared CSV files into the dbt_lh_01_raw schema. These tables are the
+      authoritative source of record — no transformations are applied at this layer.
+    # The dbt track always reads its own cpdctl-ingested <WXD_SCHEMA>_01_raw schema. The Kafka
+    # track is separate (kafka_lh_02_bronze is written by the Kafka Connect sink; see docs/kafka.md).
+    schema: "{{ env_var('WXD_RAW_SCHEMA', env_var('WXD_SCHEMA', 'dbt_lh') ~ '_01_raw') }}"
+
+    tables:
+      - name: raw_sap_production_orders
+        description: >
+          SAP production orders from the Manufacturing manufacturing execution system. Each row
+          represents one production order across plants 1000–6020. Contains planned vs
+          actual quantities, scrap figures, and lifecycle dates. 5,552 rows, 23 columns.
+          Note: Abschlussdatum is always empty (kept in bronze). TagesDatum is ~63%
+          nulls. 1,107 orders have AuftragsMenge = 0 (valid planned-zero orders).
+        columns:
+          - name: autoIncID
+            description: Auto-incremented surrogate key, unique per row.
+          - name: Werk
+            description: "SAP plant code. Values: 1000, 2000, 3000, 4000, 5000, 6020."
+          - name: AuftragsNummer
+            description: "Production order number (primary key). Format: sdv-id-XXXXXXXX."
+          - name: ErfassungsDatum
+            description: Date the production order was created in SAP.
+          - name: geplanterStartTermin
+            description: Planned start date for the production order.
+          - name: geplanterEndTermin
+            description: Planned end date / scheduled completion date.
+          - name: ersteRueckMeldung
+            description: Date of the first production feedback confirmation.
+          - name: letzteRueckMeldung
+            description: Date of the last production feedback confirmation.
+          - name: AuftragsMenge
+            description: Total planned order quantity.
+          - name: WarenEingangsMenge
+            description: Goods receipt quantity — actual quantity delivered to warehouse.
+          - name: eingeplanterAusschuss
+            description: Planned scrap quantity budgeted at order creation.
+          - name: ungeplanterAusschuss
+            description: Unplanned scrap quantity recorded during production.
+          - name: BasisMengenEinheit
+            description: "Base unit of measure. Values: ST (pieces), KG, LE, SA."
+          - name: AuftragsArt
+            description: "Order type. Values: PP01 (standard), BP01, BP02, BP03, RP02."
+          - name: Disponent
+            description: Material planner / MRP controller responsible for the order.
+          - name: FertigungsSteuerer
+            description: Production controller / shop floor dispatcher.
+          - name: PruefLos
+            description: Quality inspection lot number linked to the production order.
+          - name: technischesAbschlussdatum
+            description: Technical completion date — when the order was technically closed.
+
+      - name: raw_sap_operations
+        description: >
+          SAP operation steps (routings) for each production order. Each order has on
+          average 12 operations, numbered as Vorgangsnummer. 66,496 rows, 18 columns.
+          100% join coverage to production orders. IstStartVorgang is 61% null (operation
+          not yet started). AusschussmengeZumVorgang is always 0 at step level but retained.
+        columns:
+          - name: autoIncID
+            description: Auto-incremented surrogate key, unique per row.
+          - name: WerksNummer
+            description: Plant number — matches Werk in production orders.
+          - name: AuftragsNummer
+            description: Foreign key to raw_sap_production_orders.AuftragsNummer.
+          - name: Vorgangsnummer
+            description: Operation step number within the order (1 to 9100).
+          - name: Arbeitsplatz
+            description: Work center / machine group where the operation is performed. 6.5% null.
+          - name: MengeZumVorgang
+            description: Planned quantity for this operation step.
+          - name: GutmengeGesamtRueckgemeldet
+            description: Total confirmed good quantity for this operation step.
+          - name: AusschussmengeZumVorgang
+            description: Scrap quantity for this operation step (always 0 at step level — retained for audit).
+          - name: AusschussGesamtRueckgemeldet
+            description: Total confirmed scrap quantity for this operation step.
+          - name: MengenEinheitZumVorgang
+            description: Unit of measure for this operation step.
+          - name: KurztextZumVorgang
+            description: Short description of the operation (e.g. Montage, Prüfung).
+          - name: SpaetesterTerminierterDurchfuehrStart
+            description: Latest scheduled start date for this operation step. 38.6% non-null.
+          - name: SpaetesteTerminierteDurchfuehrEnde
+            description: Latest scheduled end date for this operation step.
+          - name: IstStartVorgang
+            description: Actual start date/time of the operation. 61% null (not yet started).
+          - name: IstEndeVorgang
+            description: Actual end date/time of the operation.
+
+      - name: raw_babtec_complaints
+        description: >
+          Quality complaints from the Babtec quality management system. 2,329 rows,
+          16 columns. Covers Manufacturing plants across Querfurt (74%), Scheinfeld, Wismar,
+          and Angermünde. 98% Fertigung (manufacturing) type, 2% Logistik. 47% of
+          complaints are still open (REK_BEENDET_AM null). Average resolution time
+          for closed complaints is 8.3 days. 100% of complaints link to a production order.
+        columns:
+          - name: autoIncID
+            description: Auto-incremented surrogate key, unique per row.
+          - name: REK_VORGANG_NR
+            description: "Complaint identifier (primary key). Format: REK-YYYY-NNNNN."
+          - name: REK_ANGELEGT_AM
+            description: Date the complaint was created / opened.
+          - name: REK_BEENDET_AM
+            description: Date the complaint was closed. NULL means the complaint is still open (47% null).
+          - name: REKT_BEZ
+            description: "Complaint category. Values: Fertigung (manufacturing, 98%), Logistik (2%)."
+          - name: ART_NR
+            description: Article / part number affected by the complaint.
+          - name: FH_MC
+            description: Failure mode code from the Babtec failure catalogue.
+          - name: FH_BEZ
+            description: Failure mode description (e.g. Funktion, Prüfdurchführung, Montage).
+          - name: ABTEILUNG_ERSTELLER
+            description: Department that created / raised the complaint.
+          - name: FAUF
+            description: Foreign key to raw_sap_production_orders.AuftragsNummer. 100% join coverage.
+          - name: REK_STATUS
+            description: "Complaint status. Values: Abgeschlossen (closed), In Bearbeitung (in progress)."
+          - name: ABTEILUNG_QMANAGER
+            description: Quality manager department responsible for resolving the complaint.
+          - name: REKA_GRUND
+            description: Free-text complaint reason / root cause description. May contain multi-line text.
+          - name: REKLAMATION_BENUTZER_STANDORT
+            description: "Plant location of the complaint. Values: Querfurt (74%), Scheinfeld, Wismar, Angermünde."
+
+      - name: raw_opcua_component_states
+        description: >
+          OPC-UA machine and component state log from shop floor automation systems.
+          1,000 rows, 6 columns. Records time-bounded operating states for each
+          component. Duration is computable from start/end timestamps. Operating state
+          values have trailing spaces that must be trimmed in silver.
+        columns:
+          - name: row_id
+            description: >
+              Pandas row index from CSV export (renamed from the pandas artifact column
+              "Unnamed: 0") — no business meaning, dropped in bronze.
+          - name: component_type_name
+            description: Machine or component name from the OPC-UA node hierarchy.
+          - name: component_state_start
+            description: Timestamp when the component entered this operating state.
+          - name: component_state_end
+            description: Timestamp when the component left this operating state.
+          - name: operating_state_short
+            description: >
+              Short operating state code. Has trailing spaces — trim before use.
+              Productive: RUNNING, AUTOMATIC, HALBAUTOMATIC, PRODUCING, AUTO.
+              Downtime: STOPPED, ABORTED, STOPPEDMACH, STOERUNG, INTERRUPTED.
+              Other: RESET, IDLE, MANUAL, WAITING.
+          - name: operating_state_description
+            description: Full human-readable description of the operating state.

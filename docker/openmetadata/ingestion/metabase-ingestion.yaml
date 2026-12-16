@@ -1,0 +1,64 @@
+# -----------------------------------------------------------------------------
+#  metabase-ingestion.yaml — attach Metabase dashboards/charts + BI lineage.
+#
+#  Location  : docker/openmetadata/ingestion/metabase-ingestion.yaml
+#  Repository: https://github.com/aseelert/ibmas-manufacturing-lakehouse-ikc
+#  Project   : Medallion Lakehouse — dbt + IKC demo
+#  Author    : Alexander Seelert
+#
+#  WHAT / WHY
+#    Ingests the local Metabase instance (docker/docker-compose.yml, service
+#    "metabase", provisioned by docker/metabase/provision.py) as an OpenMetadata
+#    Dashboard service, and derives lineage from each chart's underlying query
+#    back to the Presto/Iceberg tables already registered as the
+#    "lakehouse-watsonxdata-presto" DatabaseService (Pass 1 of run-ingestion.sh).
+#
+#  HOW LINEAGE RESOLUTION WORKS
+#    For native/SQL Metabase questions OM parses the chart SQL to find source
+#    table names, then matches against dbServicePrefixes below.
+#    For GUI query-builder charts it resolves via the chart's single bound
+#    table_id only — multi-table GUI joins produce only ONE lineage edge.
+#    Prefer native SQL questions for full multi-table lineage.
+#
+#  ORDERING
+#    Must run AFTER Pass 1 (metadata-ingestion.yaml) — lineage can only attach
+#    to already-existing Table entities.
+#
+#  Metabase is on port 3003 in this project (3000 is used by ibmas-watsonxdata-dbt).
+#
+#  Placeholders substituted at run time by run-ingestion.sh:
+#    __JWT_TOKEN__      OpenMetadata ingestion-bot JWT (from get_om_token.py)
+#    __MB_HOST__        Metabase base URL on the compose network
+#                       (http://metabase:3000 — service name + internal port,
+#                        NOT the host-published localhost:3003)
+#    __MB_EMAIL__       Metabase admin login    (MB_SETUP_EMAIL, default admin@admin.com)
+#    __MB_PASSWORD__    Metabase admin password (MB_SETUP_PASSWORD, default admin12345)
+# -----------------------------------------------------------------------------
+source:
+  type: metabase
+  serviceName: lakehouse-metabase
+  serviceConnection:
+    config:
+      type: Metabase
+      hostPort: __MB_HOST__
+      username: __MB_EMAIL__
+      password: __MB_PASSWORD__
+  sourceConfig:
+    config:
+      type: DashboardMetadata
+      # Written for OM 1.3.4, which accepted only the filter patterns below
+      # (lineageInformation, queryParserConfig, includeDraftDashboard,
+      # includeUsage, markDeletedCharts were 1.13+ only). On OM 2.0.5 those
+      # extra keys are valid, but this minimal form still parses [unverified].
+      dashboardFilterPattern: {}
+      chartFilterPattern: {}
+      projectFilterPattern: {}
+sink:
+  type: metadata-rest
+  config: {}
+workflowConfig:
+  openMetadataServerConfig:
+    hostPort: http://openmetadata-server:8585/api
+    authProvider: openmetadata
+    securityConfig:
+      jwtToken: __JWT_TOKEN__

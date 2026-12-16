@@ -1,0 +1,64 @@
+# -----------------------------------------------------------------------------
+#  autoclassification-ingestion.yaml — real sample data + PII auto-tagging.
+#
+#  Location  : docker/openmetadata/ingestion/autoclassification-ingestion.yaml
+#  Repository: https://github.com/aseelert/ibmas-manufacturing-lakehouse-ikc
+#  Project   : Medallion Lakehouse — dbt + IKC demo
+#  Author    : Alexander Seelert
+#
+#  WHAT / WHY
+#    Populates each table's "Sample Data" tab with real rows AND auto-tags
+#    likely-PII columns with `PII.Sensitive`/`PII.NonSensitive` tags, against
+#    the existing "lakehouse-watsonxdata-presto" DatabaseService.
+#
+#  WHY THIS IS A SEPARATE RECIPE FROM profiler-ingestion.yaml
+#    The plain Profiler workflow (profiler-ingestion.yaml) only runs
+#    (ProfilerProcessor, Sink) — it computes column/table stats but NEVER runs
+#    a Sampler step, so it never writes sample data. Real sample-data storage
+#    only happens via this separate AutoClassification workflow's steps:
+#    (SamplerProcessor, [PiiProcessor], Sink). Run BOTH recipes if you want
+#    stats (profiler) AND sample data + PII tags (this file).
+#
+#  serviceConnection IS DELIBERATELY OMITTED — resolved server-side from the
+#  already-registered "lakehouse-watsonxdata-presto" service. Run
+#  metadata-ingestion.yaml at least once first.
+#
+#  CLI — distinct verb:
+#    metadata classify -c docker/openmetadata/ingestion/autoclassification-ingestion.yaml
+#
+#  Placeholder substituted at run time by run-ingestion.sh:
+#    __JWT_TOKEN__    OpenMetadata ingestion-bot JWT (from get_om_token.py)
+#    __RAW__          raw schema name   (e.g. dbt_lh_01_raw)
+#    __BRONZE__       bronze schema     (e.g. dbt_lh_02_bronze)
+#    __SILVER__       silver schema     (e.g. dbt_lh_03_silver)
+#    __GOLD__         gold schema       (e.g. dbt_lh_04_gold)
+# -----------------------------------------------------------------------------
+source:
+  type: presto
+  serviceName: lakehouse-watsonxdata-presto
+  sourceConfig:
+    config:
+      type: AutoClassification
+      schemaFilterPattern:
+        includes:
+          - "__SCHEMA_REGEX__"
+      includeViews: true
+      storeSampleData: true
+      sampleDataCount: 50
+      enableAutoClassification: true
+      confidence: 80
+processor:
+  # Required even though the schema doesn't document it — SamplerProcessor
+  # unconditionally calls self.config.processor.model_dump() and fails with
+  # "'NoneType' object has no attribute 'model_dump'" if absent.
+  type: "orm-profiler"
+  config: {}
+sink:
+  type: metadata-rest
+  config: {}
+workflowConfig:
+  openMetadataServerConfig:
+    hostPort: http://openmetadata-server:8585/api
+    authProvider: openmetadata
+    securityConfig:
+      jwtToken: __JWT_TOKEN__

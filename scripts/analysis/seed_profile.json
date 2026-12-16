@@ -1,0 +1,1194 @@
+{
+ "overview": {
+  "orders": 5552,
+  "operations": 66496,
+  "complaints": 2329,
+  "states": 1000,
+  "plants": 6,
+  "workcenters": 812,
+  "orders_with_complaints": 1403,
+  "complaint_rate_pct": 25.3,
+  "ops_per_order": 12.0,
+  "open_complaints": 1069,
+  "closed_complaints": 1260,
+  "median_res_days": 6.5,
+  "avg_yield": 55.3,
+  "ops_confirmed_pct": 39.1,
+  "late_ops_pct": 10.4
+ },
+ "master": {
+  "rows": 5552,
+  "cols": 35
+ },
+ "plant": [
+  {
+   "plant": "1000",
+   "orders": 495,
+   "operations": 5480,
+   "complaints": 270,
+   "complaint_rate": 32.3,
+   "median_yield": 50.4,
+   "median_scrap_rate": 20.8,
+   "late_op_pct": 9.8,
+   "median_lead": 875.0
+  },
+  {
+   "plant": "2000",
+   "orders": 1076,
+   "operations": 12593,
+   "complaints": 347,
+   "complaint_rate": 20.4,
+   "median_yield": 58.0,
+   "median_scrap_rate": 12.4,
+   "late_op_pct": 10.4,
+   "median_lead": 0.0
+  },
+  {
+   "plant": "3000",
+   "orders": 1414,
+   "operations": 17052,
+   "complaints": 532,
+   "complaint_rate": 22.3,
+   "median_yield": 62.1,
+   "median_scrap_rate": 12.7,
+   "late_op_pct": 10.6,
+   "median_lead": 0.0
+  },
+  {
+   "plant": "4000",
+   "orders": 2289,
+   "operations": 28208,
+   "complaints": 1098,
+   "complaint_rate": 28.4,
+   "median_yield": 51.0,
+   "median_scrap_rate": 14.0,
+   "late_op_pct": 10.2,
+   "median_lead": 70.0
+  },
+  {
+   "plant": "5000",
+   "orders": 215,
+   "operations": 2568,
+   "complaints": 66,
+   "complaint_rate": 20.0,
+   "median_yield": 97.2,
+   "median_scrap_rate": 7.1,
+   "late_op_pct": 12.6,
+   "median_lead": 0.0
+  },
+  {
+   "plant": "6020",
+   "orders": 63,
+   "operations": 595,
+   "complaints": 16,
+   "complaint_rate": 20.6,
+   "median_yield": 59.1,
+   "median_scrap_rate": 7.0,
+   "late_op_pct": 10.6,
+   "median_lead": 0.0
+  }
+ ],
+ "order_type": [
+  {
+   "type": "BP01",
+   "orders": 889,
+   "complaint_rate": 21.6,
+   "median_yield": 22.5,
+   "median_ops": 7.0,
+   "complaints": 292,
+   "median_lead": 0.0,
+   "closed_pct": 27.4
+  },
+  {
+   "type": "BP02",
+   "orders": 109,
+   "complaint_rate": 17.4,
+   "median_yield": 35.2,
+   "median_ops": 7.0,
+   "complaints": 32,
+   "median_lead": 0.0,
+   "closed_pct": 26.6
+  },
+  {
+   "type": "BP03",
+   "orders": 339,
+   "complaint_rate": 19.8,
+   "median_yield": 19.8,
+   "median_ops": 8.0,
+   "complaints": 103,
+   "median_lead": 0.0,
+   "closed_pct": 25.1
+  },
+  {
+   "type": "PP01",
+   "orders": 3960,
+   "complaint_rate": 27.1,
+   "median_yield": 81.5,
+   "median_ops": 10.0,
+   "complaints": 1822,
+   "median_lead": 4.0,
+   "closed_pct": 26.3
+  },
+  {
+   "type": "RP02",
+   "orders": 255,
+   "complaint_rate": 20.8,
+   "median_yield": 7.3,
+   "median_ops": 5.0,
+   "complaints": 80,
+   "median_lead": 0.0,
+   "closed_pct": 23.5
+  }
+ ],
+ "failure_pareto": [
+  {
+   "mode": "Funktion",
+   "n": 890,
+   "pct": 38.2
+  },
+  {
+   "mode": "Pr\u00fcfdurchf\u00fchrung",
+   "n": 529,
+   "pct": 22.7
+  },
+  {
+   "mode": "Montage",
+   "n": 97,
+   "pct": 4.2
+  },
+  {
+   "mode": "Zu wenig geliefert",
+   "n": 77,
+   "pct": 3.3
+  },
+  {
+   "mode": "Falsche Serialnummer / Charge",
+   "n": 52,
+   "pct": 2.2
+  },
+  {
+   "mode": "Funktionsfehler",
+   "n": 52,
+   "pct": 2.2
+  },
+  {
+   "mode": "Bitte Fehler definieren",
+   "n": 46,
+   "pct": 2.0
+  },
+  {
+   "mode": "ISP-Spikes",
+   "n": 43,
+   "pct": 1.8
+  },
+  {
+   "mode": "Faserverbundherstellung",
+   "n": 37,
+   "pct": 1.6
+  },
+  {
+   "mode": "Cryo Performance",
+   "n": 35,
+   "pct": 1.5
+  },
+  {
+   "mode": "Fehlende Position",
+   "n": 35,
+   "pct": 1.5
+  },
+  {
+   "mode": "Sonstige TE Fehler",
+   "n": 24,
+   "pct": 1.0
+  }
+ ],
+ "failure_tail": {
+  "modes_total": 70,
+  "top3_share": 65.1,
+  "top10_share": 79.8
+ },
+ "location": [
+  {
+   "loc": "Angerm\u00fcnde",
+   "n": 15,
+   "open_pct": 26.7,
+   "median_res": 11.0,
+   "top_mode": "Funktion"
+  },
+  {
+   "loc": "Querfurt",
+   "n": 1719,
+   "open_pct": 46.5,
+   "median_res": 6.0,
+   "top_mode": "Funktion"
+  },
+  {
+   "loc": "Scheinfeld",
+   "n": 311,
+   "open_pct": 42.4,
+   "median_res": 7.0,
+   "top_mode": "Funktion"
+  },
+  {
+   "loc": "Wismar",
+   "n": 284,
+   "open_pct": 46.8,
+   "median_res": 6.0,
+   "top_mode": "Funktion"
+  }
+ ],
+ "heatmap": {
+  "modes": [
+   "Funktion",
+   "Pr\u00fcfdurchf\u00fchrung",
+   "Montage",
+   "Zu wenig geliefert",
+   "Falsche Serialnummer / Charge",
+   "Funktionsfehler"
+  ],
+  "locs": [
+   "Angerm\u00fcnde",
+   "Querfurt",
+   "Scheinfeld",
+   "Wismar"
+  ],
+  "cells": [
+   [
+    9,
+    2,
+    1,
+    0,
+    1,
+    0
+   ],
+   [
+    650,
+    397,
+    73,
+    54,
+    38,
+    37
+   ],
+   [
+    122,
+    64,
+    10,
+    14,
+    7,
+    7
+   ],
+   [
+    109,
+    66,
+    13,
+    9,
+    6,
+    8
+   ]
+  ]
+ },
+ "complaint_trend": [
+  {
+   "week": "2026-02-22",
+   "opened": 8,
+   "closed": 7
+  },
+  {
+   "week": "2026-03-01",
+   "opened": 40,
+   "closed": 21
+  },
+  {
+   "week": "2026-03-08",
+   "opened": 104,
+   "closed": 69
+  },
+  {
+   "week": "2026-03-15",
+   "opened": 269,
+   "closed": 168
+  },
+  {
+   "week": "2026-03-22",
+   "opened": 471,
+   "closed": 292
+  },
+  {
+   "week": "2026-03-29",
+   "opened": 523,
+   "closed": 288
+  },
+  {
+   "week": "2026-04-05",
+   "opened": 488,
+   "closed": 245
+  },
+  {
+   "week": "2026-04-12",
+   "opened": 267,
+   "closed": 106
+  },
+  {
+   "week": "2026-04-19",
+   "opened": 118,
+   "closed": 52
+  },
+  {
+   "week": "2026-04-26",
+   "opened": 30,
+   "closed": 8
+  },
+  {
+   "week": "2026-05-03",
+   "opened": 9,
+   "closed": 4
+  },
+  {
+   "week": "2026-05-10",
+   "opened": 1,
+   "closed": 0
+  },
+  {
+   "week": "2026-05-17",
+   "opened": 0,
+   "closed": 0
+  },
+  {
+   "week": "2026-05-24",
+   "opened": 1,
+   "closed": 0
+  }
+ ],
+ "order_trend": [
+  {
+   "month": "2025-01",
+   "orders": 1
+  },
+  {
+   "month": "2025-03",
+   "orders": 3
+  },
+  {
+   "month": "2025-04",
+   "orders": 5
+  },
+  {
+   "month": "2025-05",
+   "orders": 8
+  },
+  {
+   "month": "2025-06",
+   "orders": 13
+  },
+  {
+   "month": "2025-07",
+   "orders": 22
+  },
+  {
+   "month": "2025-08",
+   "orders": 40
+  },
+  {
+   "month": "2025-09",
+   "orders": 106
+  },
+  {
+   "month": "2025-10",
+   "orders": 171
+  },
+  {
+   "month": "2025-11",
+   "orders": 351
+  },
+  {
+   "month": "2025-12",
+   "orders": 636
+  },
+  {
+   "month": "2026-01",
+   "orders": 954
+  },
+  {
+   "month": "2026-02",
+   "orders": 1100
+  },
+  {
+   "month": "2026-03",
+   "orders": 1183
+  },
+  {
+   "month": "2026-04",
+   "orders": 863
+  },
+  {
+   "month": "2026-05",
+   "orders": 96
+  }
+ ],
+ "ops_trend": [
+  {
+   "week": "2026-01-11",
+   "completed": 52,
+   "late": 24,
+   "late_pct": 46.2
+  },
+  {
+   "week": "2026-01-18",
+   "completed": 53,
+   "late": 20,
+   "late_pct": 37.7
+  },
+  {
+   "week": "2026-01-25",
+   "completed": 116,
+   "late": 40,
+   "late_pct": 34.5
+  },
+  {
+   "week": "2026-02-01",
+   "completed": 168,
+   "late": 58,
+   "late_pct": 34.5
+  },
+  {
+   "week": "2026-02-08",
+   "completed": 326,
+   "late": 132,
+   "late_pct": 40.5
+  },
+  {
+   "week": "2026-02-15",
+   "completed": 548,
+   "late": 203,
+   "late_pct": 37.0
+  },
+  {
+   "week": "2026-02-22",
+   "completed": 884,
+   "late": 267,
+   "late_pct": 30.2
+  },
+  {
+   "week": "2026-03-01",
+   "completed": 1340,
+   "late": 414,
+   "late_pct": 30.9
+  },
+  {
+   "week": "2026-03-08",
+   "completed": 1833,
+   "late": 545,
+   "late_pct": 29.7
+  },
+  {
+   "week": "2026-03-15",
+   "completed": 2460,
+   "late": 676,
+   "late_pct": 27.5
+  },
+  {
+   "week": "2026-03-22",
+   "completed": 3054,
+   "late": 813,
+   "late_pct": 26.6
+  },
+  {
+   "week": "2026-03-29",
+   "completed": 3345,
+   "late": 850,
+   "late_pct": 25.4
+  },
+  {
+   "week": "2026-04-05",
+   "completed": 3171,
+   "late": 764,
+   "late_pct": 24.1
+  },
+  {
+   "week": "2026-04-12",
+   "completed": 2787,
+   "late": 648,
+   "late_pct": 23.3
+  },
+  {
+   "week": "2026-04-19",
+   "completed": 2215,
+   "late": 504,
+   "late_pct": 22.8
+  },
+  {
+   "week": "2026-04-26",
+   "completed": 1629,
+   "late": 399,
+   "late_pct": 24.5
+  },
+  {
+   "week": "2026-05-03",
+   "completed": 964,
+   "late": 258,
+   "late_pct": 26.8
+  },
+  {
+   "week": "2026-05-10",
+   "completed": 546,
+   "late": 154,
+   "late_pct": 28.2
+  },
+  {
+   "week": "2026-05-17",
+   "completed": 477,
+   "late": 162,
+   "late_pct": 34.0
+  }
+ ],
+ "resolution": {
+  "n": 1236,
+  "min": -30.0,
+  "p25": -1.0,
+  "median": 6.5,
+  "p75": 13.0,
+  "p90": 20.0,
+  "max": 44.0,
+  "hist": [
+   {
+    "bin": "0-3",
+    "n": 164
+   },
+   {
+    "bin": "4-7",
+    "n": 176
+   },
+   {
+    "bin": "8-14",
+    "n": 295
+   },
+   {
+    "bin": "15-30",
+    "n": 254
+   },
+   {
+    "bin": ">30",
+    "n": 24
+   }
+  ]
+ },
+ "state_cat": [
+  {
+   "cat": "Downtime",
+   "intervals": 222,
+   "minutes": 5084.6,
+   "share_min": 23.9
+  },
+  {
+   "cat": "Other",
+   "intervals": 320,
+   "minutes": 9839.3,
+   "share_min": 46.2
+  },
+  {
+   "cat": "Productive",
+   "intervals": 458,
+   "minutes": 6365.1,
+   "share_min": 29.9
+  }
+ ],
+ "state_top": [
+  {
+   "state": "RUNNING",
+   "n": 264,
+   "median_min": 2.47,
+   "total_min": 3618.7,
+   "cat": "Productive"
+  },
+  {
+   "state": "AUTOMATIC",
+   "n": 160,
+   "median_min": 3.06,
+   "total_min": 2546.0,
+   "cat": "Productive"
+  },
+  {
+   "state": "STOPPED",
+   "n": 127,
+   "median_min": 2.78,
+   "total_min": 3599.7,
+   "cat": "Downtime"
+  },
+  {
+   "state": "RESET",
+   "n": 72,
+   "median_min": 1.94,
+   "total_min": 1415.0,
+   "cat": "Other"
+  },
+  {
+   "state": "ABORTED",
+   "n": 55,
+   "median_min": 2.18,
+   "total_min": 1102.9,
+   "cat": "Downtime"
+  },
+  {
+   "state": "IDLE",
+   "n": 52,
+   "median_min": 2.25,
+   "total_min": 862.0,
+   "cat": "Other"
+  },
+  {
+   "state": "MANUAL",
+   "n": 44,
+   "median_min": 3.04,
+   "total_min": 1393.7,
+   "cat": "Other"
+  },
+  {
+   "state": "WAITING",
+   "n": 39,
+   "median_min": 2.14,
+   "total_min": 1046.6,
+   "cat": "Other"
+  },
+  {
+   "state": "OTHER",
+   "n": 23,
+   "median_min": 1.64,
+   "total_min": 3996.4,
+   "cat": "Other"
+  },
+  {
+   "state": "READY",
+   "n": 18,
+   "median_min": 1.65,
+   "total_min": 111.6,
+   "cat": "Other"
+  },
+  {
+   "state": "HALBAUTOMATIC",
+   "n": 16,
+   "median_min": 2.44,
+   "total_min": 71.4,
+   "cat": "Productive"
+  },
+  {
+   "state": "AUS",
+   "n": 14,
+   "median_min": 3.19,
+   "total_min": 97.2,
+   "cat": "Downtime"
+  },
+  {
+   "state": "JOG",
+   "n": 14,
+   "median_min": 4.12,
+   "total_min": 145.8,
+   "cat": "Other"
+  },
+  {
+   "state": "INTERRUPTED",
+   "n": 10,
+   "median_min": 1.62,
+   "total_min": 95.0,
+   "cat": "Downtime"
+  },
+  {
+   "state": "MDI",
+   "n": 10,
+   "median_min": 0.93,
+   "total_min": 93.1,
+   "cat": "Other"
+  },
+  {
+   "state": "BASEPOSITION",
+   "n": 9,
+   "median_min": 2.33,
+   "total_min": 70.9,
+   "cat": "Other"
+  },
+  {
+   "state": "STOPPEDMACH",
+   "n": 9,
+   "median_min": 1.5,
+   "total_min": 166.9,
+   "cat": "Downtime"
+  },
+  {
+   "state": "AUTO",
+   "n": 8,
+   "median_min": 1.58,
+   "total_min": 37.7,
+   "cat": "Productive"
+  },
+  {
+   "state": "RESETPROG",
+   "n": 8,
+   "median_min": 2.52,
+   "total_min": 517.3,
+   "cat": "Other"
+  }
+ ],
+ "state_dur": {
+  "median": 2.45,
+  "p90": 34.76,
+  "max": 3463.9,
+  "total_h": 354.8,
+  "components": 975,
+  "records": 1000
+ },
+ "workcenter": [
+  {
+   "wc": "I-SMART",
+   "ops": 5419,
+   "orders": 1479,
+   "scrap": 334952.0,
+   "scrap_per_op": 61.81,
+   "late_pct": 36.7
+  },
+  {
+   "wc": "EI-002",
+   "ops": 2046,
+   "orders": 1196,
+   "scrap": 99351.0,
+   "scrap_per_op": 48.56,
+   "late_pct": 28.7
+  },
+  {
+   "wc": "T-BSCH02",
+   "ops": 2007,
+   "orders": 676,
+   "scrap": 104739.0,
+   "scrap_per_op": 52.19,
+   "late_pct": 13.5
+  },
+  {
+   "wc": "9300",
+   "ops": 1578,
+   "orders": 978,
+   "scrap": 74130.0,
+   "scrap_per_op": 46.98,
+   "late_pct": 28.2
+  },
+  {
+   "wc": "IR-001",
+   "ops": 1432,
+   "orders": 938,
+   "scrap": 70858.0,
+   "scrap_per_op": 49.48,
+   "late_pct": 32.3
+  },
+  {
+   "wc": "EQS-Q001",
+   "ops": 1194,
+   "orders": 819,
+   "scrap": 58728.0,
+   "scrap_per_op": 49.19,
+   "late_pct": 27.4
+  },
+  {
+   "wc": "1732",
+   "ops": 1191,
+   "orders": 767,
+   "scrap": 61064.0,
+   "scrap_per_op": 51.27,
+   "late_pct": 22.1
+  },
+  {
+   "wc": "1743",
+   "ops": 975,
+   "orders": 629,
+   "scrap": 45891.0,
+   "scrap_per_op": 47.07,
+   "late_pct": 23.4
+  },
+  {
+   "wc": "9600",
+   "ops": 959,
+   "orders": 702,
+   "scrap": 43480.0,
+   "scrap_per_op": 45.34,
+   "late_pct": 23.2
+  },
+  {
+   "wc": "2142",
+   "ops": 947,
+   "orders": 627,
+   "scrap": 43145.0,
+   "scrap_per_op": 45.56,
+   "late_pct": 20.0
+  },
+  {
+   "wc": "2174",
+   "ops": 916,
+   "orders": 623,
+   "scrap": 44234.0,
+   "scrap_per_op": 48.29,
+   "late_pct": 19.6
+  },
+  {
+   "wc": "9000",
+   "ops": 899,
+   "orders": 632,
+   "scrap": 40743.0,
+   "scrap_per_op": 45.32,
+   "late_pct": 18.3
+  },
+  {
+   "wc": "985",
+   "ops": 827,
+   "orders": 620,
+   "scrap": 38907.0,
+   "scrap_per_op": 47.05,
+   "late_pct": 28.1
+  },
+  {
+   "wc": "2170",
+   "ops": 716,
+   "orders": 568,
+   "scrap": 34769.0,
+   "scrap_per_op": 48.56,
+   "late_pct": 28.2
+  },
+  {
+   "wc": "1003",
+   "ops": 710,
+   "orders": 493,
+   "scrap": 33242.0,
+   "scrap_per_op": 46.82,
+   "late_pct": 20.7
+  },
+  {
+   "wc": "1041",
+   "ops": 708,
+   "orders": 507,
+   "scrap": 33111.0,
+   "scrap_per_op": 46.77,
+   "late_pct": 24.1
+  },
+  {
+   "wc": "M-MONT02",
+   "ops": 677,
+   "orders": 497,
+   "scrap": 32863.0,
+   "scrap_per_op": 48.54,
+   "late_pct": 36.2
+  },
+  {
+   "wc": "2251",
+   "ops": 676,
+   "orders": 533,
+   "scrap": 32285.0,
+   "scrap_per_op": 47.76,
+   "late_pct": 27.4
+  },
+  {
+   "wc": "2176",
+   "ops": 652,
+   "orders": 486,
+   "scrap": 30397.0,
+   "scrap_per_op": 46.62,
+   "late_pct": 24.8
+  },
+  {
+   "wc": "2157",
+   "ops": 633,
+   "orders": 486,
+   "scrap": 28574.0,
+   "scrap_per_op": 45.14,
+   "late_pct": 21.2
+  }
+ ],
+ "corr": [
+  {
+   "pair": "scrap_rate \u2192 complaint count",
+   "r": 0.014
+  },
+  {
+   "pair": "order qty \u2192 complaint count",
+   "r": 0.022
+  },
+  {
+   "pair": "# operations \u2192 complaint count",
+   "r": 0.15
+  },
+  {
+   "pair": "lead days \u2192 complaint count",
+   "r": 0.04
+  },
+  {
+   "pair": "late ops \u2192 complaint count",
+   "r": 0.097
+  },
+  {
+   "pair": "order qty \u2192 yield %",
+   "r": -0.073
+  },
+  {
+   "pair": "# operations \u2192 order qty",
+   "r": 0.055
+  },
+  {
+   "pair": "planned scrap \u2192 unplanned scrap",
+   "r": 0.233
+  }
+ ],
+ "cohort": [
+  {
+   "metric": "Order quantity",
+   "with": 82.0,
+   "without": 59.0
+  },
+  {
+   "metric": "Yield %",
+   "with": 136.7,
+   "without": 40.0
+  },
+  {
+   "metric": "Scrap rate %",
+   "with": 12.5,
+   "without": 13.1
+  },
+  {
+   "metric": "Operations per order",
+   "with": 12.0,
+   "without": 8.0
+  },
+  {
+   "metric": "Lead time (days)",
+   "with": 5.0,
+   "without": 0.0
+  }
+ ],
+ "dq": [
+  {
+   "table": "production_orders",
+   "col": "ersteRueckMeldung",
+   "null_pct": 33.6,
+   "distinct": 125,
+   "issue": "high nullability"
+  },
+  {
+   "table": "production_orders",
+   "col": "letzteRueckMeldung",
+   "null_pct": 68.3,
+   "distinct": 119,
+   "issue": "high nullability"
+  },
+  {
+   "table": "production_orders",
+   "col": "Lieferdatum",
+   "null_pct": 27.4,
+   "distinct": 915,
+   "issue": "high nullability"
+  },
+  {
+   "table": "production_orders",
+   "col": "technischesAbschlussdatum",
+   "null_pct": 73.7,
+   "distinct": 83,
+   "issue": "high nullability"
+  },
+  {
+   "table": "production_orders",
+   "col": "TagesDatum",
+   "null_pct": 63.0,
+   "distinct": 106,
+   "issue": "high nullability"
+  },
+  {
+   "table": "operations",
+   "col": "AusschussmengeZumVorgang",
+   "null_pct": 0.0,
+   "distinct": 1,
+   "issue": "constant/no signal"
+  },
+  {
+   "table": "operations",
+   "col": "IstStartVorgang",
+   "null_pct": 61.2,
+   "distinct": 126,
+   "issue": "high nullability"
+  },
+  {
+   "table": "operations",
+   "col": "IstEndeVorgang",
+   "null_pct": 60.9,
+   "distinct": 126,
+   "issue": "high nullability"
+  },
+  {
+   "table": "complaints",
+   "col": "REK_BEENDET_AM",
+   "null_pct": 46.9,
+   "distinct": 48,
+   "issue": "high nullability"
+  }
+ ],
+ "dq_summary": {
+  "total_cols": 49,
+  "flagged": 9
+ },
+ "scrap_dist": {
+  "orders_with_unplanned": 1111,
+  "pct": 20.0,
+  "orders_with_planned": 4812,
+  "planned_pct": 86.7,
+  "total_planned": 345320,
+  "total_unplanned": 4718
+ },
+ "articles": [
+  {
+   "art": "690521.0",
+   "n": 280,
+   "desc": "reiten neun traurig",
+   "open_pct": 53.9
+  },
+  {
+   "art": "683369.0",
+   "n": 231,
+   "desc": "sonst",
+   "open_pct": 43.7
+  },
+  {
+   "art": "702098.0",
+   "n": 176,
+   "desc": "lernen fahren",
+   "open_pct": 42.6
+  },
+  {
+   "art": "683361.0",
+   "n": 136,
+   "desc": "fahren",
+   "open_pct": 54.4
+  },
+  {
+   "art": "692361.0",
+   "n": 127,
+   "desc": "fest sechs",
+   "open_pct": 48.0
+  },
+  {
+   "art": "683362.0",
+   "n": 114,
+   "desc": "erz\u00e4hlen ihr Nase",
+   "open_pct": 41.2
+  },
+  {
+   "art": "690523.0",
+   "n": 113,
+   "desc": "zwei Meer",
+   "open_pct": 44.2
+  },
+  {
+   "art": "683115.0",
+   "n": 76,
+   "desc": "wir",
+   "open_pct": 43.4
+  },
+  {
+   "art": "683342.0",
+   "n": 73,
+   "desc": "oft",
+   "open_pct": 47.9
+  },
+  {
+   "art": "641818.0",
+   "n": 48,
+   "desc": "zeigen",
+   "open_pct": 47.9
+  },
+  {
+   "art": "679526.0",
+   "n": 44,
+   "desc": "Jahr",
+   "open_pct": 50.0
+  },
+  {
+   "art": "687353.0",
+   "n": 41,
+   "desc": "Blume",
+   "open_pct": 39.0
+  },
+  {
+   "art": "689815.0",
+   "n": 31,
+   "desc": "bleiben gelb",
+   "open_pct": 48.4
+  },
+  {
+   "art": "697367.0",
+   "n": 29,
+   "desc": "deshalb",
+   "open_pct": 51.7
+  },
+  {
+   "art": "685028.0",
+   "n": 27,
+   "desc": "kalt",
+   "open_pct": 40.7
+  }
+ ],
+ "depts": [
+  {
+   "dept": "AAAUT-H",
+   "n": 702,
+   "open_pct": 44.0,
+   "median_res": 6.0
+  },
+  {
+   "dept": "AAAUF-E",
+   "n": 579,
+   "open_pct": 47.0,
+   "median_res": 6.0
+  },
+  {
+   "dept": "AAAUF-G",
+   "n": 427,
+   "open_pct": 49.2,
+   "median_res": 6.0
+  },
+  {
+   "dept": "AAAUT-G",
+   "n": 183,
+   "open_pct": 39.9,
+   "median_res": 6.5
+  },
+  {
+   "dept": "AAAUB-G",
+   "n": 168,
+   "open_pct": 54.2,
+   "median_res": 6.5
+  },
+  {
+   "dept": "AAAUB-C",
+   "n": 81,
+   "open_pct": 49.4,
+   "median_res": 7.0
+  },
+  {
+   "dept": "AAAUT-D",
+   "n": 69,
+   "open_pct": 36.2,
+   "median_res": 12.0
+  },
+  {
+   "dept": "AAAUF-H",
+   "n": 52,
+   "open_pct": 38.5,
+   "median_res": 14.0
+  }
+ ],
+ "integrity": {
+  "yield_gt100_pct": 35.2,
+  "yield_zero_pct": 14.1,
+  "orders_qty_zero": 1107,
+  "neg_resolution_n": 323,
+  "neg_resolution_pct": 26.1,
+  "start_before_reg_pct": 8.3,
+  "complaint_vorgang_reuse": 670,
+  "complaint_rows": 2329,
+  "autoinc_dup_orders": 2055,
+  "lead_gt365_pct": 44.5,
+  "lead_p50": 0.0,
+  "lead_p95": 902.0
+ }
+}

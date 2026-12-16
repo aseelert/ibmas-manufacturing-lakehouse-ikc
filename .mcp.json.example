@@ -1,0 +1,83 @@
+{
+  "_comment": [
+    "Copy to <repo>/.mcp.json and replace /ABSOLUTE/PATH/TO/REPO with this",
+    "checkout's path. Claude Code reads <repo>/.mcp.json \u2014 NOT .claude/.mcp.json.",
+    "Only the -chemnitz pair belongs in the live file: Claude Code has no",
+    "'disabled' flag, so a placeholder entry here spawns a failing server on",
+    "every session. The toronto/dach placeholders below are commented out of",
+    "mcpServers on purpose \u2014 move one in only when you actually target that site,",
+    "and rename the -chemnitz suffix if you repoint .env.",
+    "Both go through scripts/mcp/launch-mcp so no client config has to know",
+    "which interpreter or venv is right: the launcher version-checks the Python",
+    "for the validator and verifies the .venv-intelligence patches before start.",
+    "Neither live entry carries credentials: launch-mcp sources .env and the",
+    "validator reads .env itself, so there is nothing here to go stale.",
+    "Verify with: bin/demo mcp-check"
+  ],
+  "mcpServers": {
+    "ibm-watsonx-data-intelligence-chemnitz": {
+      "type": "stdio",
+      "command": "/ABSOLUTE/PATH/TO/REPO/scripts/mcp/launch-mcp",
+      "args": [
+        "ibm-watsonx-data-intelligence"
+      ],
+      "env": {}
+    },
+    "ibm-watsonx-data-lakehouse-chemnitz": {
+      "type": "stdio",
+      "command": "/ABSOLUTE/PATH/TO/REPO/scripts/mcp/launch-mcp",
+      "args": [
+        "ibm-watsonx-data-lakehouse"
+      ],
+      "env": {}
+    }
+  },
+  "_placeholders_not_active": {
+    "ibm-watsonx-data-intelligence-toronto": {
+      "type": "stdio",
+      "command": "/ABSOLUTE/PATH/TO/REPO/scripts/mcp/launch-mcp",
+      "args": [
+        "ibm-watsonx-data-intelligence"
+      ],
+      "env": {
+        "DI_ENV_MODE": "SAAS",
+        "DI_SERVICE_URL": "https://api.ca-tor.dai.cloud.ibm.com",
+        "DI_APIKEY": "REPLACE-WITH-API-KEY",
+        "DI_USERNAME": "REPLACE-WITH-IBM-CLOUD-USER",
+        "DI_CONTEXT": "saas",
+        "LOG_FILE_PATH": "/tmp/ibm-watsonx-data-intelligence-mcp-server-toronto.log"
+      }
+    },
+    "ibm-watsonx-data-intelligence-dach": {
+      "type": "stdio",
+      "command": "/ABSOLUTE/PATH/TO/REPO/scripts/mcp/launch-mcp",
+      "args": [
+        "ibm-watsonx-data-intelligence"
+      ],
+      "env": {
+        "DI_ENV_MODE": "CPD",
+        "DI_CONTEXT": "cpd",
+        "DI_SERVICE_URL": "https://REPLACE-WITH-DACH-TECHZONE-CPD-HOST",
+        "DI_USERNAME": "REPLACE-WITH-DACH-CPD-USERNAME",
+        "DI_APIKEY": "REPLACE-WITH-DACH-CPD-API-KEY",
+        "SSL_CONFIG_MODE": "custom_ca_bundle",
+        "SSL_CONFIG_CA_BUNDLE_PATH": "REPLACE-WITH-DACH-CA-BUNDLE-PATH",
+        "LOG_FILE_PATH": "/tmp/ibm-watsonx-data-intelligence-mcp-server-dach.log"
+      }
+    },
+    "ibm-watsonx-data-lakehouse-toronto": {
+      "type": "stdio",
+      "command": "/ABSOLUTE/PATH/TO/REPO/.venv/bin/uvx",
+      "args": [
+        "ibm-watsonxdata-mcp-server",
+        "--transport",
+        "stdio"
+      ],
+      "env": {
+        "WATSONX_DATA_BASE_URL": "https://ca-tor.lakehouse.cloud.ibm.com/lakehouse/api",
+        "WATSONX_DATA_API_KEY": "REPLACE-WITH-IBM-CLOUD-IAM-API-KEY",
+        "WATSONX_DATA_INSTANCE_ID": "crn:v1:bluemix:public:lakehouse:REPLACE"
+      }
+    }
+  }
+}

@@ -1,0 +1,16 @@
+lakehouse_demo:
+  target: dev
+  outputs:
+    dev:
+      type: watsonx_presto
+      method: BasicAuth
+      user: "{{ env_var('WXD_USER', 'ibmlhapikey_cpadmin') }}"
+      password: "{{ env_var('WXD_API_KEY') }}"
+      catalog: "{{ env_var('WXD_CATALOG', 'iceberg_data') }}"
+      schema: "{{ env_var('WXD_SCHEMA', 'dbt_lh') }}"
+      host: "{{ env_var('WXD_HOST') }}"
+      port: "{{ env_var('WXD_PORT', '443') | int }}"
+      ssl_verify: "{{ env_var('WXD_SSL_VERIFY', 'certs/watsonxdata-ca.pem') }}"
+      http_headers:
+        LhInstanceId: "{{ env_var('WXD_INSTANCE_ID') }}"
+      threads: "{{ env_var('DBT_THREADS', '4') | int }}"

@@ -1,0 +1,153 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# OpenLineage → watsonx.data Spark (AnalyticsEngine) integration
+#
+# How it works:
+#   Spark jobs submit OpenLineage events via the openlineage-spark JAR.
+#   The JAR reads transport config from spark conf properties prefixed
+#   spark.openlineage.*  (or env vars OPENLINEAGE_URL etc.).
+#
+# Two supported backends — use ONE per job submission:
+#   A) Marquez (in-cluster)
+#   B) IBM Manta Data Lineage (CPD) — verified live HTTP 201 on this cluster
+#
+# There are two ways to inject config into watsonx.data Spark jobs:
+#   1) Per-job: pass spark conf in the job submission payload (recommended)
+#   2) Cluster-wide: patch the AnalyticsEngine CR defaultConfig (affects all jobs)
+# ─────────────────────────────────────────────────────────────────────────────
+
+
+# ══ BACKEND A: Marquez (in-cluster) ══════════════════════════════════════════
+#
+# Marquez receives OpenLineage events at /api/v1/lineage.
+# No authentication required (in-cluster service).
+# ─────────────────────────────────────────────────────────────────────────────
+
+# ── Option A1: Per-job spark conf → Marquez ───────────────────────────────────
+#
+#   "conf": {
+#     "spark.jars.packages": "io.openlineage:openlineage-spark_2.12:1.32.0",
+#     "spark.extraListeners": "io.openlineage.spark.agent.OpenLineageSparkListener",
+#     "spark.openlineage.transport.type": "http",
+#     "spark.openlineage.transport.url": "http://marquez.lakehouse-marquez.svc.cluster.local:5000",
+#     "spark.openlineage.transport.endpoint": "/api/v1/lineage",
+#     "spark.openlineage.namespace": "watsonxdata-spark",
+#     "spark.openlineage.parentJobName": "<your-job-name>"
+#   }
+#
+# The openlineage-spark JAR is downloaded from Maven Central by Spark at
+# job start. If the Spark engine has no internet access, mirror the JAR to
+# an internal Maven proxy or add it to the engine's home bucket and reference
+# it as: spark.jars = s3a://<bucket>/jars/openlineage-spark_2.12-1.32.0.jar
+#
+# Latest openlineage-spark version:
+#   https://search.maven.org/artifact/io.openlineage/openlineage-spark_2.12
+
+# ── Option A2: AnalyticsEngine CR patch → Marquez (cluster-wide) ─────────────
+#
+# CONFIRM WITH USER BEFORE APPLYING — this restarts all Spark jobs.
+#
+# oc patch analyticsengine analyticsengine-sample -n cpd-instance \
+#   --type merge \
+#   --patch '{
+#     "spec": {
+#       "customizationConfig": {
+#         "spark": {
+#           "configuration": {
+#             "spark.jars.packages": "io.openlineage:openlineage-spark_2.12:1.32.0",
+#             "spark.extraListeners": "io.openlineage.spark.agent.OpenLineageSparkListener",
+#             "spark.openlineage.transport.type": "http",
+#             "spark.openlineage.transport.url": "http://marquez.lakehouse-marquez.svc.cluster.local:5000",
+#             "spark.openlineage.transport.endpoint": "/api/v1/lineage",
+#             "spark.openlineage.namespace": "watsonxdata-spark"
+#           }
+#         }
+#       }
+#     }
+#   }'
+
+
+# ══ BACKEND B: IBM Manta Data Lineage (CPD) ═══════════════════════════════════
+#
+# Manta's scanner-service receives OpenLineage events at the CPD route.
+# Authentication: ZenApiKey = base64("cpadmin:<WXD_API_KEY>")
+#
+# Verified live on this cluster (cpd-cpd-instance.apps.cluster.example.com):
+#   POST /gov_lineage/v2/lineage_events/openlineage  → HTTP 201 ✓
+#   Batch: /gov_lineage/v2/lineage_events/openlineage/batch → HTTP 201 ✓
+#
+# Namespace mappings (from live namespace_mappings API response):
+#   Dataset namespace prefix: "watsonx.data-presto://" → Presto/Job template
+#   Job namespace prefix:     "watsonx.data-spark://"  → Spark/Job template
+#
+# NOTE: Manta stores events in its own lineage graph, visible in the CPD
+# "Data lineage" section under Platform Navigator. Events posted here are
+# NOT visible in Marquez.
+# ─────────────────────────────────────────────────────────────────────────────
+
+# ── Option B1: Per-job spark conf → Manta (recommended) ──────────────────────
+#
+# Replace <ZENAPI_TOKEN> with: echo "cpadmin:$WXD_API_KEY" | base64
+#
+#   "conf": {
+#     "spark.jars.packages": "io.openlineage:openlineage-spark_2.12:1.32.0",
+#     "spark.extraListeners": "io.openlineage.spark.agent.OpenLineageSparkListener",
+#     "spark.openlineage.transport.type": "http",
+#     "spark.openlineage.transport.url": "https://cpd-cpd-instance.apps.cluster.example.com",
+#     "spark.openlineage.transport.endpoint": "/gov_lineage/v2/lineage_events/openlineage",
+#     "spark.openlineage.transport.auth.type": "api_key",
+#     "spark.openlineage.transport.auth.apiKey": "ZenApiKey <ZENAPI_TOKEN>",
+#     "spark.openlineage.namespace": "watsonx.data-spark://spark588/lakehouse_demo",
+#     "spark.openlineage.parentJobName": "<your-job-name>"
+#   }
+#
+# The openlineage-spark 1.32+ JAR supports auth.type=api_key natively.
+# The apiKey value is sent verbatim as the Authorization header.
+
+# ── Option B2: AnalyticsEngine CR patch → Manta (cluster-wide) ───────────────
+#
+# CONFIRM WITH USER BEFORE APPLYING — this restarts all Spark jobs.
+# Replace <ZENAPI_TOKEN> with: echo "cpadmin:$WXD_API_KEY" | base64
+#
+# oc patch analyticsengine analyticsengine-sample -n cpd-instance \
+#   --type merge \
+#   --patch '{
+#     "spec": {
+#       "customizationConfig": {
+#         "spark": {
+#           "configuration": {
+#             "spark.jars.packages": "io.openlineage:openlineage-spark_2.12:1.32.0",
+#             "spark.extraListeners": "io.openlineage.spark.agent.OpenLineageSparkListener",
+#             "spark.openlineage.transport.type": "http",
+#             "spark.openlineage.transport.url": "https://cpd-cpd-instance.apps.cluster.example.com",
+#             "spark.openlineage.transport.endpoint": "/gov_lineage/v2/lineage_events/openlineage",
+#             "spark.openlineage.transport.auth.type": "api_key",
+#             "spark.openlineage.transport.auth.apiKey": "ZenApiKey <ZENAPI_TOKEN>",
+#             "spark.openlineage.namespace": "watsonx.data-spark://spark588/lakehouse_demo"
+#           }
+#         }
+#       }
+#     }
+#   }'
+
+
+# ── Marquez API endpoints ──────────────────────────────────────────────────────
+#
+# POST /api/v1/lineage          ← OpenLineage event receiver
+# GET  /api/v1/namespaces       ← list namespaces
+# GET  /api/v1/lineage?nodeId=  ← lineage graph for a node
+#
+# From inside the cluster (any pod; Marquez has its own namespace, MARQUEZ_NAMESPACE):
+#   curl http://marquez.lakehouse-marquez.svc.cluster.local:5000/api/v1/namespaces
+# From outside (via Route):
+#   curl https://marquez-api.apps.cluster.example.com/api/v1/namespaces
+
+# ── Manta scanner-service API endpoints ───────────────────────────────────────
+#
+# POST /gov_lineage/v2/lineage_events/openlineage         ← single event
+# POST /gov_lineage/v2/lineage_events/openlineage/batch   ← array of events
+# GET  /gov_lineage/v2/scanner_configuration/openlineage/namespace_mappings
+# GET  /gov_lineage/v2/scanner_configuration/openlineage/technology_templates
+# GET  /gov_lineage/v2/scan_executions
+# GET  /gov_lineage/v2/scanner-service/api/docs/static/index.html  ← Swagger UI
+#
+# All require: Authorization: ZenApiKey <base64("cpadmin:<WXD_API_KEY>")>

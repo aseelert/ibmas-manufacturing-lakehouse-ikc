@@ -1,0 +1,65 @@
+---
+# =============================================================================
+# IBM Software Hub 5.3.1 — install-options.yml
+# Cluster  : cluster.example.com
+# Storage  : managed-nfs-storage (NFS, single SC for RWO + RWX)
+# GPU      : NONE — all AI features set to cpu or disabled
+# Updated  : 2026-10-02 (upgrade to Premium stack)
+#
+# Backups  :
+#   ~/cpd-cli-workspace/work/install-options.yml.bak-20261002-134052  (original)
+#   ~/cpd-cli-workspace/work/install-options.yml.bak-20261002-135157  (after first edit)
+#
+# Components this file configures:
+#   • watsonx.data Premium     (non_olm.watsonxDataPremium)
+#   • IKC Premium              (non_olm.ikcPremium)
+#   • watsonx.ai               (non_olm.watsonxAi)
+#   • watsonx.data integration (custom_spec.watsonx_dataintegration)
+# =============================================================================
+
+# ── watsonx.data Premium — CPU-only ──────────────────────────────────────────
+# wxd_premium_enable_models_on: cpu  → AI model pods on CPU workers, no GPU.
+# tuning_disabled is set under watsonxAi below.
+# Source: IBM Software Hub 5.3 install-options reference (verbatim example).
+non_olm:
+  watsonxDataPremium:
+    wxd_premium_enable_models_on: cpu
+    licenseType: premium
+
+  # ── IKC Premium (watsonx.data intelligence) — no GPU, no generative AI ────
+  # All LLM/GPU-dependent features explicitly off.
+  # Data quality, knowledge graph enabled (CPU-only, no model inference).
+  ikcPremium:
+    enableDataQuality: true
+    enableKnowledgeGraph: true
+    useFDB: false
+    enableAISearch: false
+    enableSemanticAutomation: false
+    enableSemanticEnrichment: false
+    enableSemanticEmbedding: false
+    enableTextToSql: false
+    enableModelsOn: 'cpu'
+    customModelTextToSQL: granite-3-3-8b-instruct
+    enableDataProduct: false
+    enableGenerativeAICapabilities: false
+
+  # ── watsonx.ai — lite install, fine-tuning disabled (no GPU nodes) ─────────
+  watsonxAi:
+    liteInstall: true
+
+  # ── Original watsonxData base config (kept from previous install) ──────────
+  watsonxData:
+    enable_lite_milvus: false
+    scaleConfig: small_mincpureq
+
+# ── watsonx.data integration (DataStage Enterprise Plus) ─────────────────────
+# Batch/bulk ETL and data observability enabled.
+# Realtime streaming, unstructured data integration, replication off
+# (no Confluent/Kafka and no replication license).
+custom_spec:
+  watsonx_dataintegration:
+    enableBatchBulkETL: true
+    enableRealtimeStreaming: false
+    enableDataObservability: true
+    enableUnstructuredDataIntegration: false
+    enableReplication: false

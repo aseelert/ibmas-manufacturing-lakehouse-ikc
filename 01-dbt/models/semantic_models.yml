@@ -1,0 +1,247 @@
+##############################################################################
+# semantic_models.yml
+#
+# MetricFlow semantic model definitions for the Manufacturing Lakehouse.
+# NOTE: MetricFlow / dbt sl is NOT operational on this Presto deployment.
+#       This file serves as governance documentation — it passes dbt parse
+#       validation but metric queries cannot be executed in this environment.
+##############################################################################
+
+semantic_models:
+
+  # ─────────────────────────────────────────────────────────────────────────
+  # Production Orders
+  # ─────────────────────────────────────────────────────────────────────────
+  - name: production_orders
+    description: >
+      Semantic model for SAP production orders at the silver layer.
+      Supports order volume, scrap rate, and on-time delivery metrics
+      sliced by plant, order type, and registration month.
+    model: ref('silver_sap_production_orders')
+
+    defaults:
+      agg_time_dimension: order_registration_date
+
+    entities:
+      - name: production_order
+        type: primary
+        expr: order_number
+      - name: plant
+        type: foreign
+        expr: plant_id
+
+    dimensions:
+      - name: order_registration_date
+        type: time
+        type_params:
+          time_granularity: day
+      - name: plant_id
+        type: categorical
+      - name: order_type
+        type: categorical
+      - name: unit_of_measure
+        type: categorical
+
+    measures:
+      - name: production_order_count
+        description: Total number of production orders.
+        agg: count
+        expr: order_number
+      - name: total_order_quantity
+        description: Sum of planned order quantities.
+        agg: sum
+        expr: order_quantity
+      - name: total_goods_receipt_quantity
+        description: Sum of actual goods received.
+        agg: sum
+        expr: goods_receipt_quantity
+      - name: total_planned_scrap
+        description: Sum of planned scrap quantities.
+        agg: sum
+        expr: planned_scrap_qty
+      - name: total_unplanned_scrap
+        description: Sum of unplanned scrap quantities.
+        agg: sum
+        expr: unplanned_scrap_qty
+      - name: avg_scrap_rate_planned
+        description: Average planned scrap rate (planned scrap / order quantity).
+        agg: average
+        expr: scrap_rate_planned
+      - name: avg_scrap_rate_unplanned
+        description: Average unplanned scrap rate (unplanned scrap / order quantity).
+        agg: average
+        expr: scrap_rate_unplanned
+      - name: avg_order_completion_pct
+        description: Average order completion percentage (goods received / planned).
+        agg: average
+        expr: order_completion_pct
+      - name: avg_delivery_delay_days
+        description: Average delivery delay in days (positive = late).
+        agg: average
+        expr: delivery_delay_days
+
+  # ─────────────────────────────────────────────────────────────────────────
+  # Complaints
+  # ─────────────────────────────────────────────────────────────────────────
+  - name: complaints
+    description: >
+      Semantic model for Babtec quality complaints at the silver layer.
+      Supports complaint count, resolution time, and open/closed breakdown
+      sliced by category, location, and creation month.
+    model: ref('silver_babtec_complaints')
+
+    defaults:
+      agg_time_dimension: complaint_created_date
+
+    entities:
+      - name: complaint
+        type: primary
+        expr: complaint_number
+      - name: production_order
+        type: foreign
+        expr: order_number
+
+    dimensions:
+      - name: complaint_created_date
+        type: time
+        type_params:
+          time_granularity: day
+      - name: complaint_category
+        type: categorical
+      - name: complaint_status
+        type: categorical
+      - name: complaint_location
+        type: categorical
+      - name: failure_mode_code
+        type: categorical
+      - name: is_open
+        type: categorical
+
+    measures:
+      - name: complaint_count
+        description: Total number of quality complaints.
+        agg: count
+        expr: complaint_number
+      - name: open_complaint_count
+        description: Count of complaints that are still open.
+        agg: count_distinct
+        expr: case when is_open then complaint_number end
+      - name: complaint_resolution_days
+        description: Average number of days to resolve a complaint (closed only).
+        agg: average
+        expr: resolution_days
+
+  # ─────────────────────────────────────────────────────────────────────────
+  # Component States (Machine Availability)
+  # ─────────────────────────────────────────────────────────────────────────
+  - name: component_states
+    description: >
+      Semantic model for OPC-UA machine/component state telemetry at the silver
+      layer. Supports availability %, productive and downtime minutes, and state
+      category breakdowns sliced by component and day.
+    model: ref('silver_opcua_component_states')
+
+    defaults:
+      agg_time_dimension: state_start_ts
+
+    entities:
+      - name: component_state_interval
+        type: primary
+        expr: "concat(component_name, '|', cast(state_start_ts as varchar))"
+
+    dimensions:
+      - name: state_start_ts
+        type: time
+        type_params:
+          time_granularity: day
+      - name: component_name
+        type: categorical
+      - name: operating_state_short
+        type: categorical
+      - name: state_category
+        type: categorical
+      - name: is_productive
+        type: categorical
+      - name: is_downtime
+        type: categorical
+
+    measures:
+      - name: state_interval_count
+        description: Total number of state intervals recorded.
+        agg: count
+        expr: operating_state_short
+      - name: total_duration_minutes
+        description: Total minutes across all state intervals.
+        agg: sum
+        expr: state_duration_minutes
+      - name: productive_minutes
+        description: Total minutes in productive operating states.
+        agg: sum
+        expr: case when is_productive then state_duration_minutes end
+      - name: downtime_minutes
+        description: Total minutes in downtime states.
+        agg: sum
+        expr: case when is_downtime then state_duration_minutes end
+      - name: machine_availability_pct
+        description: >
+          Ratio of productive minutes to total logged minutes.
+          Computed as productive_minutes / total_duration_minutes.
+          Note: MetricFlow does not support ratio metrics directly — use
+          gold_machine_availability for the pre-computed value.
+        agg: average
+        expr: case when state_duration_minutes > 0 then cast(case when is_productive then state_duration_minutes else 0.0 end as double) / cast(state_duration_minutes as double) end
+
+
+##############################################################################
+# Metrics
+#
+# These reference the measures defined above.
+# dbt sl commands will not execute in this Presto deployment.
+##############################################################################
+
+metrics:
+
+  - name: production_order_count
+    description: Total number of SAP production orders.
+    label: Production Order Count
+    type: simple
+    type_params:
+      measure: production_order_count
+
+  - name: scrap_rate
+    description: Average unplanned scrap rate across production orders.
+    label: Unplanned Scrap Rate
+    type: simple
+    type_params:
+      measure: avg_scrap_rate_unplanned
+
+  - name: on_time_delivery_rate
+    description: >
+      Fraction of orders delivered on or before planned end date.
+      Computed from gold_production_quality_kpi; see that table for
+      the full on_time_delivery_pct column.
+    label: On-Time Delivery Rate
+    type: simple
+    type_params:
+      measure: avg_order_completion_pct
+
+  - name: complaint_count
+    description: Total number of quality complaints raised.
+    label: Complaint Count
+    type: simple
+    type_params:
+      measure: complaint_count
+
+  - name: complaint_resolution_days
+    description: Average days to resolve a closed quality complaint.
+    label: Avg Complaint Resolution (days)
+    type: simple
+    type_params:
+      measure: complaint_resolution_days
+
+  - name: machine_availability_pct
+    description: Average machine availability percentage from OPC-UA state telemetry.
+    label: Machine Availability %
+    type: simple
+    type_params:
+      measure: machine_availability_pct

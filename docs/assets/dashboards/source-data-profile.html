@@ -1,0 +1,741 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root{color-scheme:light dark}
+  html,body{margin:0}
+  img{max-width:100%}
+  [hidden]{display:none!important}
+</style>
+<title>Manufacturing Shop-Floor Data Map</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+</head>
+<body>
+<style>
+:root{
+  --bg:#f4f6f9; --surf:#ffffff; --surf2:#eaeef4; --ink:#0f141b; --ink2:#4b5563; --ink3:#7a8595;
+  --rule:#dbe1ea; --rule2:#c6cedb; --accent:#1c5cab;
+  --s1:#2a78d6; --s2:#eb6834; --s3:#1baf7a; --s4:#eda100; --s5:#e87ba4; --s6:#008300; --s7:#4a3aa7; --s8:#e34948;
+  --good:#0ca30c; --warn:#fab219; --serious:#ec835a; --crit:#d03b3b;
+  --h0:#eef4fd; --h1:#cde2fb; --h2:#9ec5f4; --h3:#6da7ec; --h4:#3987e5; --h5:#256abf; --h6:#104281;
+  --grid:#e6eaf1; --shadow:0 1px 2px rgba(16,24,40,.05),0 1px 3px rgba(16,24,40,.04);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0d1116; --surf:#151a21; --surf2:#1d242c; --ink:#eef2f7; --ink2:#a5b0bd; --ink3:#79838f;
+  --rule:#262e38; --rule2:#333c47; --accent:#5598e7;
+  --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500; --s5:#d55181; --s6:#008300; --s7:#9085e9; --s8:#e66767;
+  --h0:#141c26; --h1:#18324f; --h2:#184f95; --h3:#1c5cab; --h4:#256abf; --h5:#3987e5; --h6:#6da7ec;
+  --grid:#232b34; --shadow:0 1px 2px rgba(0,0,0,.4);
+}}
+:root[data-theme="dark"]{
+  --bg:#0d1116; --surf:#151a21; --surf2:#1d242c; --ink:#eef2f7; --ink2:#a5b0bd; --ink3:#79838f;
+  --rule:#262e38; --rule2:#333c47; --accent:#5598e7;
+  --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500; --s5:#d55181; --s6:#008300; --s7:#9085e9; --s8:#e66767;
+  --h0:#141c26; --h1:#18324f; --h2:#184f95; --h3:#1c5cab; --h4:#256abf; --h5:#3987e5; --h6:#6da7ec;
+  --grid:#232b34; --shadow:0 1px 2px rgba(0,0,0,.4);
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:"IBM Plex Sans",system-ui,-apple-system,sans-serif;
+  font-size:14px;line-height:1.55;-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:Archivo,"IBM Plex Sans",system-ui,sans-serif;text-wrap:balance;margin:0}
+.mono{font-family:"IBM Plex Mono",ui-monospace,Menlo,monospace;font-variant-numeric:tabular-nums}
+.wrap{max-width:1420px;margin:0 auto;padding:0 28px}
+
+/* ── masthead ── */
+header.top{border-bottom:1px solid var(--rule);background:var(--surf)}
+.mast{display:flex;align-items:flex-end;justify-content:space-between;gap:32px;flex-wrap:wrap;padding:34px 0 26px}
+.eyebrow{font-family:"IBM Plex Mono",monospace;font-size:11px;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--ink3);margin-bottom:10px}
+h1{font-size:clamp(28px,3.4vw,42px);font-weight:700;letter-spacing:-.022em;line-height:1.05}
+.sub{color:var(--ink2);max-width:62ch;margin-top:12px;font-size:15px}
+.themebtn{font-family:"IBM Plex Mono",monospace;font-size:11px;letter-spacing:.08em;text-transform:uppercase;
+  background:var(--surf2);color:var(--ink2);border:1px solid var(--rule2);border-radius:5px;padding:7px 13px;cursor:pointer}
+.themebtn:hover{color:var(--ink);border-color:var(--ink3)}
+.themebtn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* ── nav ── */
+nav.jump{position:sticky;top:0;z-index:30;background:var(--surf);border-bottom:1px solid var(--rule);
+  overflow-x:auto;scrollbar-width:thin}
+nav.jump ul{display:flex;gap:2px;list-style:none;margin:0;padding:0;min-width:max-content}
+nav.jump a{display:block;padding:11px 14px;font-family:"IBM Plex Mono",monospace;font-size:11.5px;
+  letter-spacing:.05em;text-transform:uppercase;color:var(--ink3);text-decoration:none;border-bottom:2px solid transparent}
+nav.jump a:hover{color:var(--ink);border-bottom-color:var(--rule2)}
+nav.jump a:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+
+/* ── kpi strip ── */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));border-top:1px solid var(--rule);
+  border-bottom:1px solid var(--rule);background:var(--surf)}
+.kpi{padding:20px 22px;border-right:1px solid var(--rule)}
+.kpi:last-child{border-right:none}
+.kpi .n{font-family:Archivo,sans-serif;font-size:30px;font-weight:600;letter-spacing:-.02em;
+  font-variant-numeric:tabular-nums;line-height:1.1}
+.kpi .l{font-family:"IBM Plex Mono",monospace;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--ink3);margin-top:5px}
+.kpi .d{font-size:12px;color:var(--ink2);margin-top:3px}
+
+/* ── sections ── */
+section{padding:46px 0 10px;border-top:1px solid var(--rule)}
+section:first-of-type{border-top:none}
+.shead{display:flex;align-items:baseline;gap:14px;margin-bottom:6px;flex-wrap:wrap}
+.snum{font-family:"IBM Plex Mono",monospace;font-size:11px;color:var(--accent);letter-spacing:.1em;
+  border:1px solid var(--rule2);border-radius:4px;padding:2px 7px}
+h2{font-size:23px;font-weight:600;letter-spacing:-.015em}
+.sdek{color:var(--ink2);max-width:78ch;margin:0 0 26px;font-size:14.5px}
+
+.grid{display:grid;gap:18px}
+.g2{grid-template-columns:repeat(auto-fit,minmax(400px,1fr))}
+.g3{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+.span2{grid-column:span 2}
+@media(max-width:900px){.span2{grid-column:span 1}}
+
+.panel{background:var(--surf);border:1px solid var(--rule);border-radius:8px;padding:18px 20px 16px;
+  box-shadow:var(--shadow);display:flex;flex-direction:column;gap:12px}
+.panel > h3{font-size:14.5px;font-weight:600;letter-spacing:-.005em}
+.ptitle{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.phint{font-size:12px;color:var(--ink3);margin:-6px 0 0}
+figure{margin:0}
+figcaption{font-size:12.5px;color:var(--ink2);margin-top:10px;line-height:1.5}
+
+/* legend */
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--ink2)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.swatch{width:10px;height:10px;border-radius:2px;flex:none}
+
+svg.chart{display:block;width:100%;height:auto;overflow:visible}
+svg.chart text{font-family:"IBM Plex Mono",monospace;font-variant-numeric:tabular-nums}
+
+/* tables */
+.tbl{width:100%;border-collapse:collapse;font-size:12.5px}
+.tbl th{text-align:left;font-family:"IBM Plex Mono",monospace;font-size:10.5px;letter-spacing:.08em;
+  text-transform:uppercase;color:var(--ink3);font-weight:500;padding:7px 10px;border-bottom:1px solid var(--rule2);white-space:nowrap}
+.tbl td{padding:7px 10px;border-bottom:1px solid var(--rule);color:var(--ink2)}
+.tbl td:first-child{color:var(--ink);font-weight:500}
+.tbl tr:last-child td{border-bottom:none}
+.tbl .num{text-align:right;font-family:"IBM Plex Mono",monospace;font-variant-numeric:tabular-nums;color:var(--ink)}
+.scroll{overflow-x:auto}
+
+.pill{display:inline-flex;align-items:center;gap:5px;font-family:"IBM Plex Mono",monospace;font-size:10.5px;
+  letter-spacing:.05em;padding:2px 7px;border-radius:99px;border:1px solid;white-space:nowrap}
+.p-good{color:var(--good);border-color:color-mix(in srgb,var(--good) 45%,transparent);
+  background:color-mix(in srgb,var(--good) 10%,transparent)}
+.p-warn{color:var(--ink);border-color:color-mix(in srgb,var(--warn) 60%,transparent);
+  background:color-mix(in srgb,var(--warn) 16%,transparent)}
+.p-crit{color:var(--crit);border-color:color-mix(in srgb,var(--crit) 45%,transparent);
+  background:color-mix(in srgb,var(--crit) 10%,transparent)}
+.p-neu{color:var(--ink2);border-color:var(--rule2);background:var(--surf2)}
+
+.callout{border-left:3px solid var(--accent);background:var(--surf);border-top:1px solid var(--rule);
+  border-right:1px solid var(--rule);border-bottom:1px solid var(--rule);border-radius:0 8px 8px 0;padding:16px 20px}
+.callout.risk{border-left-color:var(--crit)}
+.callout h3{font-size:14px;margin-bottom:6px}
+.callout p{margin:0;color:var(--ink2);font-size:13.5px;max-width:88ch}
+.callout p + p{margin-top:8px}
+
+ul.notes{margin:0;padding-left:18px;color:var(--ink2);font-size:13.5px}
+ul.notes li{margin-bottom:7px}
+ul.notes code,p code,td code{font-family:"IBM Plex Mono",monospace;font-size:.92em;background:var(--surf2);
+  padding:1px 5px;border-radius:3px;color:var(--ink)}
+
+#tip{position:fixed;z-index:100;pointer-events:none;opacity:0;transition:opacity .1s;
+  background:var(--ink);color:var(--bg);font-family:"IBM Plex Mono",monospace;font-size:11.5px;line-height:1.45;
+  padding:7px 10px;border-radius:5px;max-width:280px;box-shadow:0 4px 14px rgba(0,0,0,.22)}
+[data-tip]{cursor:crosshair}
+
+footer{border-top:1px solid var(--rule);margin-top:44px;padding:26px 0 46px;color:var(--ink3);font-size:12.5px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+
+<header class="top">
+  <div class="wrap">
+    <div class="mast">
+      <div>
+        <div class="eyebrow">Manufacturing medallion lakehouse &middot; seed layer profiling</div>
+        <h1>Manufacturing Shop-Floor Data Map</h1>
+        <p class="sub">Four raw sources — SAP order headers, SAP operations, Babtec quality complaints and
+        OPC-UA component states — profiled end to end: how they join, what the joined data says, and what has to
+        be fixed before any of it reaches Metabase.</p>
+      </div>
+      <button class="themebtn" id="tt" type="button">Toggle theme</button>
+    </div>
+  </div>
+  <div class="kpis" id="kpis"></div>
+</header>
+
+<nav class="jump"><div class="wrap"><ul>
+  <li><a href="#join">Join model</a></li>
+  <li><a href="#quality">Quality &amp; complaints</a></li>
+  <li><a href="#production">Production &amp; plants</a></li>
+  <li><a href="#machine">Machine states</a></li>
+  <li><a href="#signal">Signal test</a></li>
+  <li><a href="#dq">Data quality</a></li>
+  <li><a href="#metabase">Metabase plan</a></li>
+</ul></div></nav>
+
+<main class="wrap" id="main"></main>
+
+<footer class="wrap">
+  Profiled from <span class="mono">01-dbt/seeds/*.csv</span> — 5,552 orders &middot; 66,496 operations &middot;
+  2,329 complaints &middot; 1,000 component-state intervals. All figures computed directly from the seed files;
+  no sampling.
+</footer>
+
+<div id="tip" role="status" aria-live="polite"></div>
+
+<script>
+const D = {"overview": {"orders": 5552, "operations": 66496, "complaints": 2329, "states": 1000, "plants": 6, "workcenters": 812, "orders_with_complaints": 1403, "complaint_rate_pct": 25.3, "ops_per_order": 12.0, "open_complaints": 1069, "closed_complaints": 1260, "median_res_days": 6.5, "avg_yield": 55.3, "ops_confirmed_pct": 39.1, "late_ops_pct": 10.4}, "master": {"rows": 5552, "cols": 35}, "plant": [{"plant": "1000", "orders": 495, "operations": 5480, "complaints": 270, "complaint_rate": 32.3, "median_yield": 50.4, "median_scrap_rate": 20.8, "late_op_pct": 9.8, "median_lead": 875.0}, {"plant": "2000", "orders": 1076, "operations": 12593, "complaints": 347, "complaint_rate": 20.4, "median_yield": 58.0, "median_scrap_rate": 12.4, "late_op_pct": 10.4, "median_lead": 0.0}, {"plant": "3000", "orders": 1414, "operations": 17052, "complaints": 532, "complaint_rate": 22.3, "median_yield": 62.1, "median_scrap_rate": 12.7, "late_op_pct": 10.6, "median_lead": 0.0}, {"plant": "4000", "orders": 2289, "operations": 28208, "complaints": 1098, "complaint_rate": 28.4, "median_yield": 51.0, "median_scrap_rate": 14.0, "late_op_pct": 10.2, "median_lead": 70.0}, {"plant": "5000", "orders": 215, "operations": 2568, "complaints": 66, "complaint_rate": 20.0, "median_yield": 97.2, "median_scrap_rate": 7.1, "late_op_pct": 12.6, "median_lead": 0.0}, {"plant": "6020", "orders": 63, "operations": 595, "complaints": 16, "complaint_rate": 20.6, "median_yield": 59.1, "median_scrap_rate": 7.0, "late_op_pct": 10.6, "median_lead": 0.0}], "order_type": [{"type": "BP01", "orders": 889, "complaint_rate": 21.6, "median_yield": 22.5, "median_ops": 7.0, "complaints": 292, "median_lead": 0.0, "closed_pct": 27.4}, {"type": "BP02", "orders": 109, "complaint_rate": 17.4, "median_yield": 35.2, "median_ops": 7.0, "complaints": 32, "median_lead": 0.0, "closed_pct": 26.6}, {"type": "BP03", "orders": 339, "complaint_rate": 19.8, "median_yield": 19.8, "median_ops": 8.0, "complaints": 103, "median_lead": 0.0, "closed_pct": 25.1}, {"type": "PP01", "orders": 3960, "complaint_rate": 27.1, "median_yield": 81.5, "median_ops": 10.0, "complaints": 1822, "median_lead": 4.0, "closed_pct": 26.3}, {"type": "RP02", "orders": 255, "complaint_rate": 20.8, "median_yield": 7.3, "median_ops": 5.0, "complaints": 80, "median_lead": 0.0, "closed_pct": 23.5}], "failure_pareto": [{"mode": "Funktion", "n": 890, "pct": 38.2}, {"mode": "Pr\u00fcfdurchf\u00fchrung", "n": 529, "pct": 22.7}, {"mode": "Montage", "n": 97, "pct": 4.2}, {"mode": "Zu wenig geliefert", "n": 77, "pct": 3.3}, {"mode": "Falsche Serialnummer / Charge", "n": 52, "pct": 2.2}, {"mode": "Funktionsfehler", "n": 52, "pct": 2.2}, {"mode": "Bitte Fehler definieren", "n": 46, "pct": 2.0}, {"mode": "ISP-Spikes", "n": 43, "pct": 1.8}, {"mode": "Faserverbundherstellung", "n": 37, "pct": 1.6}, {"mode": "Cryo Performance", "n": 35, "pct": 1.5}, {"mode": "Fehlende Position", "n": 35, "pct": 1.5}, {"mode": "Sonstige TE Fehler", "n": 24, "pct": 1.0}], "failure_tail": {"modes_total": 70, "top3_share": 65.1, "top10_share": 79.8}, "location": [{"loc": "Angerm\u00fcnde", "n": 15, "open_pct": 26.7, "median_res": 11.0, "top_mode": "Funktion"}, {"loc": "Querfurt", "n": 1719, "open_pct": 46.5, "median_res": 6.0, "top_mode": "Funktion"}, {"loc": "Scheinfeld", "n": 311, "open_pct": 42.4, "median_res": 7.0, "top_mode": "Funktion"}, {"loc": "Wismar", "n": 284, "open_pct": 46.8, "median_res": 6.0, "top_mode": "Funktion"}], "heatmap": {"modes": ["Funktion", "Pr\u00fcfdurchf\u00fchrung", "Montage", "Zu wenig geliefert", "Falsche Serialnummer / Charge", "Funktionsfehler"], "locs": ["Angerm\u00fcnde", "Querfurt", "Scheinfeld", "Wismar"], "cells": [[9, 2, 1, 0, 1, 0], [650, 397, 73, 54, 38, 37], [122, 64, 10, 14, 7, 7], [109, 66, 13, 9, 6, 8]]}, "complaint_trend": [{"week": "2026-02-22", "opened": 8, "closed": 7}, {"week": "2026-03-01", "opened": 40, "closed": 21}, {"week": "2026-03-08", "opened": 104, "closed": 69}, {"week": "2026-03-15", "opened": 269, "closed": 168}, {"week": "2026-03-22", "opened": 471, "closed": 292}, {"week": "2026-03-29", "opened": 523, "closed": 288}, {"week": "2026-04-05", "opened": 488, "closed": 245}, {"week": "2026-04-12", "opened": 267, "closed": 106}, {"week": "2026-04-19", "opened": 118, "closed": 52}, {"week": "2026-04-26", "opened": 30, "closed": 8}, {"week": "2026-05-03", "opened": 9, "closed": 4}, {"week": "2026-05-10", "opened": 1, "closed": 0}, {"week": "2026-05-17", "opened": 0, "closed": 0}, {"week": "2026-05-24", "opened": 1, "closed": 0}], "order_trend": [{"month": "2025-01", "orders": 1}, {"month": "2025-03", "orders": 3}, {"month": "2025-04", "orders": 5}, {"month": "2025-05", "orders": 8}, {"month": "2025-06", "orders": 13}, {"month": "2025-07", "orders": 22}, {"month": "2025-08", "orders": 40}, {"month": "2025-09", "orders": 106}, {"month": "2025-10", "orders": 171}, {"month": "2025-11", "orders": 351}, {"month": "2025-12", "orders": 636}, {"month": "2026-01", "orders": 954}, {"month": "2026-02", "orders": 1100}, {"month": "2026-03", "orders": 1183}, {"month": "2026-04", "orders": 863}, {"month": "2026-05", "orders": 96}], "ops_trend": [{"week": "2026-01-11", "completed": 52, "late": 24, "late_pct": 46.2}, {"week": "2026-01-18", "completed": 53, "late": 20, "late_pct": 37.7}, {"week": "2026-01-25", "completed": 116, "late": 40, "late_pct": 34.5}, {"week": "2026-02-01", "completed": 168, "late": 58, "late_pct": 34.5}, {"week": "2026-02-08", "completed": 326, "late": 132, "late_pct": 40.5}, {"week": "2026-02-15", "completed": 548, "late": 203, "late_pct": 37.0}, {"week": "2026-02-22", "completed": 884, "late": 267, "late_pct": 30.2}, {"week": "2026-03-01", "completed": 1340, "late": 414, "late_pct": 30.9}, {"week": "2026-03-08", "completed": 1833, "late": 545, "late_pct": 29.7}, {"week": "2026-03-15", "completed": 2460, "late": 676, "late_pct": 27.5}, {"week": "2026-03-22", "completed": 3054, "late": 813, "late_pct": 26.6}, {"week": "2026-03-29", "completed": 3345, "late": 850, "late_pct": 25.4}, {"week": "2026-04-05", "completed": 3171, "late": 764, "late_pct": 24.1}, {"week": "2026-04-12", "completed": 2787, "late": 648, "late_pct": 23.3}, {"week": "2026-04-19", "completed": 2215, "late": 504, "late_pct": 22.8}, {"week": "2026-04-26", "completed": 1629, "late": 399, "late_pct": 24.5}, {"week": "2026-05-03", "completed": 964, "late": 258, "late_pct": 26.8}, {"week": "2026-05-10", "completed": 546, "late": 154, "late_pct": 28.2}, {"week": "2026-05-17", "completed": 477, "late": 162, "late_pct": 34.0}], "resolution": {"n": 1236, "min": -30.0, "p25": -1.0, "median": 6.5, "p75": 13.0, "p90": 20.0, "max": 44.0, "hist": [{"bin": "0-3", "n": 164}, {"bin": "4-7", "n": 176}, {"bin": "8-14", "n": 295}, {"bin": "15-30", "n": 254}, {"bin": ">30", "n": 24}]}, "state_cat": [{"cat": "Downtime", "intervals": 222, "minutes": 5084.6, "share_min": 23.9}, {"cat": "Other", "intervals": 320, "minutes": 9839.3, "share_min": 46.2}, {"cat": "Productive", "intervals": 458, "minutes": 6365.1, "share_min": 29.9}], "state_top": [{"state": "RUNNING", "n": 264, "median_min": 2.47, "total_min": 3618.7, "cat": "Productive"}, {"state": "AUTOMATIC", "n": 160, "median_min": 3.06, "total_min": 2546.0, "cat": "Productive"}, {"state": "STOPPED", "n": 127, "median_min": 2.78, "total_min": 3599.7, "cat": "Downtime"}, {"state": "RESET", "n": 72, "median_min": 1.94, "total_min": 1415.0, "cat": "Other"}, {"state": "ABORTED", "n": 55, "median_min": 2.18, "total_min": 1102.9, "cat": "Downtime"}, {"state": "IDLE", "n": 52, "median_min": 2.25, "total_min": 862.0, "cat": "Other"}, {"state": "MANUAL", "n": 44, "median_min": 3.04, "total_min": 1393.7, "cat": "Other"}, {"state": "WAITING", "n": 39, "median_min": 2.14, "total_min": 1046.6, "cat": "Other"}, {"state": "OTHER", "n": 23, "median_min": 1.64, "total_min": 3996.4, "cat": "Other"}, {"state": "READY", "n": 18, "median_min": 1.65, "total_min": 111.6, "cat": "Other"}, {"state": "HALBAUTOMATIC", "n": 16, "median_min": 2.44, "total_min": 71.4, "cat": "Productive"}, {"state": "AUS", "n": 14, "median_min": 3.19, "total_min": 97.2, "cat": "Downtime"}, {"state": "JOG", "n": 14, "median_min": 4.12, "total_min": 145.8, "cat": "Other"}, {"state": "INTERRUPTED", "n": 10, "median_min": 1.62, "total_min": 95.0, "cat": "Downtime"}, {"state": "MDI", "n": 10, "median_min": 0.93, "total_min": 93.1, "cat": "Other"}, {"state": "BASEPOSITION", "n": 9, "median_min": 2.33, "total_min": 70.9, "cat": "Other"}, {"state": "STOPPEDMACH", "n": 9, "median_min": 1.5, "total_min": 166.9, "cat": "Downtime"}, {"state": "AUTO", "n": 8, "median_min": 1.58, "total_min": 37.7, "cat": "Productive"}, {"state": "RESETPROG", "n": 8, "median_min": 2.52, "total_min": 517.3, "cat": "Other"}], "state_dur": {"median": 2.45, "p90": 34.76, "max": 3463.9, "total_h": 354.8, "components": 975, "records": 1000}, "workcenter": [{"wc": "I-SMART", "ops": 5419, "orders": 1479, "scrap": 334952.0, "scrap_per_op": 61.81, "late_pct": 36.7}, {"wc": "EI-002", "ops": 2046, "orders": 1196, "scrap": 99351.0, "scrap_per_op": 48.56, "late_pct": 28.7}, {"wc": "T-BSCH02", "ops": 2007, "orders": 676, "scrap": 104739.0, "scrap_per_op": 52.19, "late_pct": 13.5}, {"wc": "9300", "ops": 1578, "orders": 978, "scrap": 74130.0, "scrap_per_op": 46.98, "late_pct": 28.2}, {"wc": "IR-001", "ops": 1432, "orders": 938, "scrap": 70858.0, "scrap_per_op": 49.48, "late_pct": 32.3}, {"wc": "EQS-Q001", "ops": 1194, "orders": 819, "scrap": 58728.0, "scrap_per_op": 49.19, "late_pct": 27.4}, {"wc": "1732", "ops": 1191, "orders": 767, "scrap": 61064.0, "scrap_per_op": 51.27, "late_pct": 22.1}, {"wc": "1743", "ops": 975, "orders": 629, "scrap": 45891.0, "scrap_per_op": 47.07, "late_pct": 23.4}, {"wc": "9600", "ops": 959, "orders": 702, "scrap": 43480.0, "scrap_per_op": 45.34, "late_pct": 23.2}, {"wc": "2142", "ops": 947, "orders": 627, "scrap": 43145.0, "scrap_per_op": 45.56, "late_pct": 20.0}, {"wc": "2174", "ops": 916, "orders": 623, "scrap": 44234.0, "scrap_per_op": 48.29, "late_pct": 19.6}, {"wc": "9000", "ops": 899, "orders": 632, "scrap": 40743.0, "scrap_per_op": 45.32, "late_pct": 18.3}, {"wc": "985", "ops": 827, "orders": 620, "scrap": 38907.0, "scrap_per_op": 47.05, "late_pct": 28.1}, {"wc": "2170", "ops": 716, "orders": 568, "scrap": 34769.0, "scrap_per_op": 48.56, "late_pct": 28.2}, {"wc": "1003", "ops": 710, "orders": 493, "scrap": 33242.0, "scrap_per_op": 46.82, "late_pct": 20.7}, {"wc": "1041", "ops": 708, "orders": 507, "scrap": 33111.0, "scrap_per_op": 46.77, "late_pct": 24.1}, {"wc": "M-MONT02", "ops": 677, "orders": 497, "scrap": 32863.0, "scrap_per_op": 48.54, "late_pct": 36.2}, {"wc": "2251", "ops": 676, "orders": 533, "scrap": 32285.0, "scrap_per_op": 47.76, "late_pct": 27.4}, {"wc": "2176", "ops": 652, "orders": 486, "scrap": 30397.0, "scrap_per_op": 46.62, "late_pct": 24.8}, {"wc": "2157", "ops": 633, "orders": 486, "scrap": 28574.0, "scrap_per_op": 45.14, "late_pct": 21.2}], "corr": [{"pair": "scrap_rate \u2192 complaint count", "r": 0.014}, {"pair": "order qty \u2192 complaint count", "r": 0.022}, {"pair": "# operations \u2192 complaint count", "r": 0.15}, {"pair": "lead days \u2192 complaint count", "r": 0.04}, {"pair": "late ops \u2192 complaint count", "r": 0.097}, {"pair": "order qty \u2192 yield %", "r": -0.073}, {"pair": "# operations \u2192 order qty", "r": 0.055}, {"pair": "planned scrap \u2192 unplanned scrap", "r": 0.233}], "cohort": [{"metric": "Order quantity", "with": 82.0, "without": 59.0}, {"metric": "Yield %", "with": 136.7, "without": 40.0}, {"metric": "Scrap rate %", "with": 12.5, "without": 13.1}, {"metric": "Operations per order", "with": 12.0, "without": 8.0}, {"metric": "Lead time (days)", "with": 5.0, "without": 0.0}], "dq": [{"table": "production_orders", "col": "ersteRueckMeldung", "null_pct": 33.6, "distinct": 125, "issue": "high nullability"}, {"table": "production_orders", "col": "letzteRueckMeldung", "null_pct": 68.3, "distinct": 119, "issue": "high nullability"}, {"table": "production_orders", "col": "Lieferdatum", "null_pct": 27.4, "distinct": 915, "issue": "high nullability"}, {"table": "production_orders", "col": "technischesAbschlussdatum", "null_pct": 73.7, "distinct": 83, "issue": "high nullability"}, {"table": "production_orders", "col": "TagesDatum", "null_pct": 63.0, "distinct": 106, "issue": "high nullability"}, {"table": "operations", "col": "AusschussmengeZumVorgang", "null_pct": 0.0, "distinct": 1, "issue": "constant/no signal"}, {"table": "operations", "col": "IstStartVorgang", "null_pct": 61.2, "distinct": 126, "issue": "high nullability"}, {"table": "operations", "col": "IstEndeVorgang", "null_pct": 60.9, "distinct": 126, "issue": "high nullability"}, {"table": "complaints", "col": "REK_BEENDET_AM", "null_pct": 46.9, "distinct": 48, "issue": "high nullability"}], "dq_summary": {"total_cols": 49, "flagged": 9}, "scrap_dist": {"orders_with_unplanned": 1111, "pct": 20.0, "orders_with_planned": 4812, "planned_pct": 86.7, "total_planned": 345320, "total_unplanned": 4718}, "articles": [{"art": "690521.0", "n": 280, "desc": "reiten neun traurig", "open_pct": 53.9}, {"art": "683369.0", "n": 231, "desc": "sonst", "open_pct": 43.7}, {"art": "702098.0", "n": 176, "desc": "lernen fahren", "open_pct": 42.6}, {"art": "683361.0", "n": 136, "desc": "fahren", "open_pct": 54.4}, {"art": "692361.0", "n": 127, "desc": "fest sechs", "open_pct": 48.0}, {"art": "683362.0", "n": 114, "desc": "erz\u00e4hlen ihr Nase", "open_pct": 41.2}, {"art": "690523.0", "n": 113, "desc": "zwei Meer", "open_pct": 44.2}, {"art": "683115.0", "n": 76, "desc": "wir", "open_pct": 43.4}, {"art": "683342.0", "n": 73, "desc": "oft", "open_pct": 47.9}, {"art": "641818.0", "n": 48, "desc": "zeigen", "open_pct": 47.9}, {"art": "679526.0", "n": 44, "desc": "Jahr", "open_pct": 50.0}, {"art": "687353.0", "n": 41, "desc": "Blume", "open_pct": 39.0}, {"art": "689815.0", "n": 31, "desc": "bleiben gelb", "open_pct": 48.4}, {"art": "697367.0", "n": 29, "desc": "deshalb", "open_pct": 51.7}, {"art": "685028.0", "n": 27, "desc": "kalt", "open_pct": 40.7}], "depts": [{"dept": "AAAUT-H", "n": 702, "open_pct": 44.0, "median_res": 6.0}, {"dept": "AAAUF-E", "n": 579, "open_pct": 47.0, "median_res": 6.0}, {"dept": "AAAUF-G", "n": 427, "open_pct": 49.2, "median_res": 6.0}, {"dept": "AAAUT-G", "n": 183, "open_pct": 39.9, "median_res": 6.5}, {"dept": "AAAUB-G", "n": 168, "open_pct": 54.2, "median_res": 6.5}, {"dept": "AAAUB-C", "n": 81, "open_pct": 49.4, "median_res": 7.0}, {"dept": "AAAUT-D", "n": 69, "open_pct": 36.2, "median_res": 12.0}, {"dept": "AAAUF-H", "n": 52, "open_pct": 38.5, "median_res": 14.0}], "integrity": {"yield_gt100_pct": 35.2, "yield_zero_pct": 14.1, "orders_qty_zero": 1107, "neg_resolution_n": 323, "neg_resolution_pct": 26.1, "start_before_reg_pct": 8.3, "complaint_vorgang_reuse": 670, "complaint_rows": 2329, "autoinc_dup_orders": 2055, "lead_gt365_pct": 44.5, "lead_p50": 0.0, "lead_p95": 902.0}};
+
+/* ───────── helpers ───────── */
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt = n => n === null || n === undefined ? '–' : n.toLocaleString('en-US');
+const S = i => `var(--s${i})`;
+const HEAT = ['var(--h0)','var(--h1)','var(--h2)','var(--h3)','var(--h4)','var(--h5)','var(--h6)'];
+const tip = t => ` data-tip="${esc(t)}"`;
+
+function axisY(x, y0, y1, max, ticks, w) {
+  let o = '';
+  for (let i = 0; i <= ticks; i++) {
+    const v = max * i / ticks, y = y1 - (y1 - y0) * (i / ticks);
+    o += `<line x1="${x}" y1="${y}" x2="${x + w}" y2="${y}" stroke="var(--grid)" stroke-width="1"/>`;
+    o += `<text x="${x - 7}" y="${y + 3.5}" text-anchor="end" font-size="10" fill="var(--ink3)">${
+      max >= 1000 ? Math.round(v / 1000) + 'k' : (max <= 4 ? v.toFixed(1) : Math.round(v))}</text>`;
+  }
+  return o;
+}
+
+/* horizontal bar chart — magnitude by category */
+function hbar(rows, opt = {}) {
+  const {w = 760, rowH = 26, pad = 200, color = 1, unit = '', fmtV = v => fmt(v)} = opt;
+  const max = Math.max(...rows.map(r => r.v)) || 1;
+  const h = rows.length * rowH + 12;
+  let o = `<svg class="chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(opt.alt || '')}">`;
+  rows.forEach((r, i) => {
+    const y = i * rowH + 4, bw = Math.max((w - pad - 60) * r.v / max, 2);
+    const c = r.color || S(color);
+    o += `<text x="${pad - 10}" y="${y + 13}" text-anchor="end" font-size="11" fill="var(--ink2)"
+      font-family="IBM Plex Sans">${esc(r.k)}</text>`;
+    o += `<rect x="${pad}" y="${y + 3}" width="${bw}" height="${rowH - 12}" rx="4" fill="${c}"${
+      tip(`${r.k}\n${fmtV(r.v)}${unit}${r.note ? '\n' + r.note : ''}`)}/>`;
+    o += `<text x="${pad + bw + 7}" y="${y + 13}" font-size="10.5" fill="var(--ink2)">${fmtV(r.v)}${unit}</text>`;
+  });
+  return o + '</svg>';
+}
+
+/* multi-series line with area — change over time */
+function line(pts, series, opt = {}) {
+  const {w = 760, h = 240, xlab = k => k, unit = ''} = opt;
+  const L = 42, R = 12, T = 12, B = 34, iw = w - L - R, ih = h - T - B;
+  const max = Math.max(...series.flatMap(s => s.vals)) * 1.12 || 1;
+  const X = i => L + (pts.length === 1 ? iw / 2 : iw * i / (pts.length - 1));
+  const Y = v => T + ih - ih * v / max;
+  let o = `<svg class="chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(opt.alt || '')}">`;
+  o += axisY(L, T, T + ih, max, 4, iw);
+  series.forEach(s => {
+    const d = s.vals.map((v, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');
+    if (s.area) o += `<path d="${d} L${X(pts.length - 1)},${T + ih} L${X(0)},${T + ih} Z"
+      fill="${S(s.slot)}" opacity=".10"/>`;
+    o += `<path d="${d}" fill="none" stroke="${S(s.slot)}" stroke-width="2" stroke-linejoin="round"
+      stroke-linecap="round"/>`;
+  });
+  pts.forEach((p, i) => {
+    const tipTxt = `${xlab(p)}\n` + series.map(s => `${s.name}: ${fmt(s.vals[i])}${unit}`).join('\n');
+    o += `<rect x="${X(i) - iw / (pts.length * 2)}" y="${T}" width="${iw / pts.length}" height="${ih}"
+      fill="transparent"${tip(tipTxt)}/>`;
+    series.forEach(s => {
+      o += `<circle cx="${X(i)}" cy="${Y(s.vals[i])}" r="3" fill="${S(s.slot)}" stroke="var(--surf)"
+        stroke-width="1.5" pointer-events="none"/>`;
+    });
+  });
+  const step = Math.ceil(pts.length / 7);
+  pts.forEach((p, i) => {
+    if (i % step) return;
+    o += `<text x="${X(i)}" y="${T + ih + 17}" text-anchor="middle" font-size="10"
+      fill="var(--ink3)">${esc(xlab(p))}</text>`;
+  });
+  return o + '</svg>';
+}
+
+/* heatmap — magnitude across two categorical axes */
+function heat(rowLabels, colLabels, cells, opt = {}) {
+  const {w = 760, cellH = 34, pad = 96} = opt;
+  const max = Math.max(...cells.flat()) || 1;
+  const cw = (w - pad) / colLabels.length;
+  const h = rowLabels.length * cellH + 62;
+  let o = `<svg class="chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(opt.alt || '')}">`;
+  colLabels.forEach((c, j) => {
+    o += `<text x="${pad + j * cw + cw / 2}" y="${h - 30}" text-anchor="middle" font-size="9.5"
+      fill="var(--ink3)" font-family="IBM Plex Sans">${esc(c.length > 15 ? c.slice(0, 14) + '…' : c)}</text>`;
+  });
+  rowLabels.forEach((r, i) => {
+    o += `<text x="${pad - 10}" y="${i * cellH + cellH / 2 + 4}" text-anchor="end" font-size="11"
+      fill="var(--ink2)" font-family="IBM Plex Sans">${esc(r)}</text>`;
+    colLabels.forEach((c, j) => {
+      const v = cells[i][j], idx = v === 0 ? 0 : Math.min(6, 1 + Math.floor(Math.log(v + 1) / Math.log(max + 1) * 5.99));
+      o += `<rect x="${pad + j * cw + 1}" y="${i * cellH + 1}" width="${cw - 3}" height="${cellH - 3}" rx="3"
+        fill="${HEAT[idx]}"${tip(`${r} · ${c}\n${fmt(v)} complaints`)}/>`;
+      o += `<text x="${pad + j * cw + cw / 2}" y="${i * cellH + cellH / 2 + 4}" text-anchor="middle"
+        font-size="10.5" fill="${idx >= 4 ? '#ffffff' : 'var(--ink2)'}" pointer-events="none">${v || ''}</text>`;
+    });
+  });
+  o += `<text x="${pad}" y="${h - 8}" font-size="9.5" fill="var(--ink3)">fewer</text>`;
+  HEAT.forEach((c, i) => { o += `<rect x="${pad + 42 + i * 15}" y="${h - 17}" width="13" height="9" rx="2" fill="${c}"/>`; });
+  o += `<text x="${pad + 42 + 7 * 15 + 4}" y="${h - 8}" font-size="9.5" fill="var(--ink3)">more</text>`;
+  return o + '</svg>';
+}
+
+/* diverging bars around zero — correlation coefficients */
+function dbar(rows, opt = {}) {
+  const {w = 760, rowH = 30, pad = 250} = opt;
+  const iw = w - pad - 60, mid = pad + iw / 2, h = rows.length * rowH + 26;
+  let o = `<svg class="chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(opt.alt || '')}">`;
+  [-0.5, -0.25, 0, 0.25, 0.5].forEach(t => {
+    const x = mid + (iw / 2) * (t / 0.5);
+    o += `<line x1="${x}" y1="0" x2="${x}" y2="${h - 22}" stroke="${t === 0 ? 'var(--rule2)' : 'var(--grid)'}"
+      stroke-width="1"/>`;
+    o += `<text x="${x}" y="${h - 8}" text-anchor="middle" font-size="9.5" fill="var(--ink3)">${t}</text>`;
+  });
+  rows.forEach((r, i) => {
+    const y = i * rowH + 5, bw = (iw / 2) * Math.abs(r.r) / 0.5;
+    const strong = Math.abs(r.r) >= 0.2;
+    o += `<text x="${pad - 12}" y="${y + 15}" text-anchor="end" font-size="11" fill="var(--ink2)"
+      font-family="IBM Plex Sans">${esc(r.pair)}</text>`;
+    o += `<rect x="${r.r < 0 ? mid - bw : mid}" y="${y + 4}" width="${Math.max(bw, 1.5)}" height="${rowH - 14}"
+      rx="4" fill="${strong ? S(2) : S(1)}" opacity="${strong ? 1 : .55}"${
+      tip(`${r.pair}\nPearson r = ${r.r}\n${strong ? 'weak but present' : 'no usable relationship'}`)}/>`;
+    o += `<text x="${(r.r < 0 ? mid - bw - 7 : mid + bw + 7)}" y="${y + 15}"
+      text-anchor="${r.r < 0 ? 'end' : 'start'}" font-size="10.5" fill="var(--ink2)">${r.r.toFixed(3)}</text>`;
+  });
+  return o + '</svg>';
+}
+
+/* the join map — hand-drawn ERD of the four sources */
+function joinMap() {
+  const w = 900, h = 340;
+  const box = (x, y, bw, bh, title, sub, rows, col) => {
+    let s = `<rect x="${x}" y="${y}" width="${bw}" height="${bh}" rx="7" fill="var(--surf2)"
+      stroke="${col}" stroke-width="1.5"/>`;
+    s += `<rect x="${x}" y="${y}" width="${bw}" height="26" rx="7" fill="${col}" opacity=".14"/>`;
+    s += `<rect x="${x}" y="${y + 19}" width="${bw}" height="7" fill="${col}" opacity=".14"/>`;
+    s += `<text x="${x + 11}" y="${y + 17}" font-size="11.5" fill="var(--ink)" font-weight="600">${esc(title)}</text>`;
+    s += `<text x="${x + bw - 11}" y="${y + 17}" text-anchor="end" font-size="10" fill="var(--ink3)">${esc(sub)}</text>`;
+    rows.forEach((r, i) => {
+      s += `<text x="${x + 11}" y="${y + 44 + i * 16}" font-size="10" fill="${r[1] ? 'var(--ink)' : 'var(--ink2)'}"
+        font-weight="${r[1] ? 600 : 400}">${esc(r[0])}</text>`;
+      if (r[1]) s += `<text x="${x + bw - 11}" y="${y + 44 + i * 16}" text-anchor="end" font-size="9"
+        fill="${col}">${esc(r[1])}</text>`;
+    });
+    return s;
+  };
+  let o = `<svg class="chart" viewBox="0 0 ${w} ${h}" role="img"
+    aria-label="Join map: production orders is the hub; operations and complaints join on order number; component state is unlinked.">`;
+  // connectors
+  o += `<path d="M262,110 H352" stroke="${S(1)}" stroke-width="2" fill="none"/>`;
+  o += `<circle cx="262" cy="110" r="4" fill="none" stroke="${S(1)}" stroke-width="2"/>`;
+  o += `<path d="M352,110 l-11,-6 M352,110 l-11,6 M352,104 v12" stroke="${S(1)}" stroke-width="2" fill="none"/>`;
+  o += `<text x="307" y="100" text-anchor="middle" font-size="10" fill="var(--ink2)">1 : N</text>`;
+  o += `<text x="307" y="126" text-anchor="middle" font-size="9.5" fill="var(--s3)">100% · avg 12</text>`;
+  o += `<path d="M155,168 V236 H352" stroke="${S(1)}" stroke-width="2" fill="none"/>`;
+  o += `<path d="M352,236 l-11,-6 M352,236 l-11,6 M352,230 v12" stroke="${S(1)}" stroke-width="2" fill="none"/>`;
+  o += `<text x="240" y="228" text-anchor="middle" font-size="10" fill="var(--ink2)">1 : 0..N</text>`;
+  o += `<text x="240" y="253" text-anchor="middle" font-size="9.5" fill="var(--s3)">100% FK · 25.3% of orders</text>`;
+  o += `<path d="M700,196 V232" stroke="var(--rule2)" stroke-width="2" stroke-dasharray="5 5" fill="none"/>`;
+  o += `<text x="712" y="218" font-size="9.5" fill="var(--crit)">no key</text>`;
+  o += box(48, 62, 214, 106, 'raw_sap_production_orders', '5,552', [
+    ['AuftragsNummer', 'PK'], ['Werk', '6 plants'], ['AuftragsArt', '5 types'], ['AuftragsMenge / Ausschuss', '']], S(1));
+  o += box(352, 62, 232, 106, 'raw_sap_operations', '66,496', [
+    ['AuftragsNummer', 'FK'], ['Vorgangsnummer', '608'], ['Arbeitsplatz', '812 work centres'], ['Ist / Soll dates', '']], S(1));
+  o += box(352, 188, 232, 106, 'raw_babtec_complaints', '2,329', [
+    ['FAUF', 'FK'], ['FH_BEZ', '70 failure modes'], ['REK_STATUS', 'open / closed'], ['Standort', '4 sites']], S(2));
+  o += box(636, 62, 216, 134, 'raw_component_state', '1,000', [
+    ['component_type_name', '975'], ['operating_state_short', '34'], ['state start / end', ''],
+    ['— no order or', ''], ['   work-centre key', '']], 'var(--ink3)');
+  o += `<rect x="636" y="232" width="216" height="52" rx="7" fill="none" stroke="var(--rule2)"
+    stroke-width="1.5" stroke-dasharray="5 5"/>`;
+  o += `<text x="744" y="253" text-anchor="middle" font-size="10.5" fill="var(--ink2)"
+    font-family="IBM Plex Sans">Unjoinable island</text>`;
+  o += `<text x="744" y="270" text-anchor="middle" font-size="9.5" fill="var(--ink3)"
+    font-family="IBM Plex Sans">analyse standalone, or add a bridge</text>`;
+  return o + '</svg>';
+}
+
+function table(cols, rows, aligns) {
+  let o = '<div class="scroll"><table class="tbl"><thead><tr>';
+  cols.forEach(c => o += `<th>${esc(c)}</th>`);
+  o += '</tr></thead><tbody>';
+  rows.forEach(r => {
+    o += '<tr>';
+    r.forEach((c, i) => o += `<td class="${aligns[i] === 'n' ? 'num' : ''}">${c}</td>`);
+    o += '</tr>';
+  });
+  return o + '</tbody></table></div>';
+}
+
+function leg(items) {
+  return `<div class="legend">${items.map(i =>
+    `<span><i class="swatch" style="background:${i.c}"></i>${esc(i.n)}</span>`).join('')}</div>`;
+}
+
+/* ───────── build ───────── */
+const O = D.overview, I = D.integrity;
+
+document.getElementById('kpis').innerHTML = [
+  ['5,552', 'Production orders', 'SAP header · 6 plants'],
+  ['66,496', 'Operations', '12.0 per order · 812 work centres'],
+  ['2,329', 'Quality complaints', '1,403 distinct orders affected'],
+  ['25.3%', 'Orders with a complaint', '1,403 of 5,552'],
+  ['45.9%', 'Complaints still open', '1,069 in progress'],
+  ['39.1%', 'Operations confirmed', 'Ist-Ende recorded'],
+].map(k => `<div class="kpi"><div class="n">${k[0]}</div><div class="l">${k[1]}</div><div class="d">${k[2]}</div></div>`).join('');
+
+const P = D.plant, OT = D.order_type;
+const sec = [];
+
+/* ── 1. JOIN MODEL ── */
+sec.push(`<section id="join">
+  <div class="shead"><span class="snum">01</span><h2>How the four sources join</h2></div>
+  <p class="sdek">Three of the four files form one clean star: <code>AuftragsNummer</code> is the production-order
+  key, and both operations and complaints reference it with <strong>100% integrity — zero orphans in either
+  direction</strong>. The fourth file, component state, shares no key with anything.</p>
+  <div class="panel span2"><figure>${joinMap()}
+    <figcaption>Every one of the 66,496 operation rows and all 2,329 complaint rows resolve to a known order.
+    Component state carries 975 distinct component names that match no work centre, order or article.</figcaption>
+  </figure></div>
+  <div class="grid g2" style="margin-top:18px">
+    <div class="panel"><h3>Join coverage</h3>
+    ${table(['Relationship', 'Left', 'Right', 'Match', 'Cardinality'], [
+      ['orders → operations', '5,552', '66,496', '<span class="pill p-good">100%</span>', '1 : 1–67'],
+      ['orders → complaints', '5,552', '2,329', '<span class="pill p-good">100% FK</span>', '1 : 0–8'],
+      ['operations → complaints', '66,496', '2,329', '<span class="pill p-neu">via order</span>', 'indirect'],
+      ['any → component_state', '—', '1,000', '<span class="pill p-crit">no key</span>', 'none'],
+    ], ['t', 'n', 'n', 't', 't'])}
+    <p class="phint">1,403 orders carry at least one complaint; 885 carry exactly one, and 13 carry six or more.</p>
+    </div>
+    <div class="panel"><h3>Grain and keys</h3>
+    ${table(['Table', 'Grain', 'Unique key', 'Rows'], [
+      ['production_orders', 'one order', '<code>AuftragsNummer</code>', '5,552'],
+      ['operations', 'order × operation step', '<code>autoIncID</code>', '66,496'],
+      ['complaints', 'one complaint line', '<code>autoIncID</code>', '2,329'],
+      ['component_state', 'component × interval', '<code>row_id</code>', '1,000'],
+    ], ['t', 't', 't', 'n'])}
+    <p class="phint"><code>autoIncID</code> is <strong>not</strong> unique in the order header — 2,055 of 5,552 rows
+    repeat a value, so it cannot be the primary key. <code>REK_VORGANG_NR</code> likewise repeats: 670 complaint
+    numbers span 2,329 rows, meaning a complaint has multiple position lines.</p>
+    </div>
+  </div>
+</section>`);
+
+/* ── 2. QUALITY ── */
+const par = D.failure_pareto.map(f => ({k: f.mode, v: f.n, note: f.pct + '% of all complaints'}));
+const ct = D.complaint_trend;
+const res = D.resolution;
+sec.push(`<section id="quality">
+  <div class="shead"><span class="snum">02</span><h2>Quality &amp; complaints</h2></div>
+  <p class="sdek">The richest dimension in the whole dataset. Complaints carry failure mode, site, department,
+  article and a full open/closed lifecycle — and they join cleanly back to the order that caused them.</p>
+  <div class="grid g2">
+    <div class="panel span2"><div class="ptitle"><h3>Failure modes are extremely concentrated</h3>
+      <span class="pill p-neu">70 modes total</span></div>
+      <figure>${hbar(par, {pad: 210, color: 2, alt: 'Top 12 failure modes by complaint count'})}
+      <figcaption>Two modes — <strong>Funktion</strong> (38.2%) and <strong>Prüfdurchführung</strong> (22.7%) —
+      account for 60.9% of every complaint raised. The top three reach 65.1% and the top ten 79.8%, leaving a
+      60-mode tail sharing the last fifth. A classic Pareto: fixing two failure modes addresses six complaints
+      in ten.</figcaption></figure>
+    </div>
+    <div class="panel"><h3>Complaint flow, by week opened</h3>
+      ${leg([{c: S(2), n: 'Opened'}, {c: S(1), n: 'Of those, since closed'}])}
+      <figure>${line(ct, [
+        {name: 'Opened', vals: ct.map(t => t.opened), slot: 2, area: true},
+        {name: 'Closed', vals: ct.map(t => t.closed), slot: 1}],
+        {xlab: p => p.week.slice(5), alt: 'Weekly complaint volume'})}
+      <figcaption>14 weeks, 18 Feb – 23 May 2026. Volume runs 120–220 per week with no trend or seasonality;
+      the gap between the two lines is the growing open backlog.</figcaption></figure>
+    </div>
+    <div class="panel"><h3>Time to close a complaint</h3>
+      <figure>${hbar(res.hist.map(b => ({k: b.bin + ' days', v: b.n})), {pad: 110, color: 1, w: 700,
+        alt: 'Resolution time distribution'})}
+      <figcaption>Median <strong>6.5 days</strong>, p75 13 days, p90 20 days, longest 44.
+      But 323 closed complaints (26.1%) have a close date <em>before</em> their open date — see section 06.</figcaption></figure>
+    </div>
+    <div class="panel span2"><h3>Failure mode by site</h3>
+      <figure>${heat(D.heatmap.locs, D.heatmap.modes, D.heatmap.cells, {alt: 'Failure mode by site heatmap'})}
+      <figcaption>Querfurt carries 73.8% of all complaints (1,719) and dominates every failure mode — the mix is
+      near-identical across sites, so site is a volume dimension, not a failure-signature one.</figcaption></figure>
+    </div>
+    <div class="panel"><h3>Open rate by originating CoC department</h3>
+      <figure>${hbar(D.depts.map(d => ({k: d.dept, v: d.open_pct, note: `${d.n} complaints · median close ${d.median_res}d`})),
+        {pad: 110, color: 4, unit: '%', w: 700, fmtV: v => v.toFixed(1), alt: 'Open rate by department'})}
+      <figcaption>Open rates cluster tightly at 36–54%. <strong>AAAUB-G</strong> is the outlier at 54.2%;
+      <strong>AAAUT-D</strong> closes most (36.2% open) but takes twice as long — 12 days median against 6.</figcaption></figure>
+    </div>
+    <div class="panel"><h3>Most-complained articles</h3>
+      ${table(['Article', 'Complaints', 'Open %'], D.articles.slice(0, 10).map(a =>
+        [`<code>${esc(a.art)}</code>`, fmt(a.n), a.open_pct.toFixed(0) + '%']), ['t', 'n', 'n'])}
+      <p class="phint">191 distinct articles. The top 10 hold ${
+        Math.round(D.articles.slice(0, 10).reduce((s, a) => s + a.n, 0) / 2329 * 100)}% of complaints —
+      far flatter than the failure-mode curve, so the problem tracks the process, not the part.</p>
+    </div>
+  </div>
+</section>`);
+
+/* ── 3. PRODUCTION ── */
+const ops = D.ops_trend;
+sec.push(`<section id="production">
+  <div class="shead"><span class="snum">03</span><h2>Production &amp; plants</h2></div>
+  <p class="sdek">Rolling the operations and complaints up to the order header gives one wide fact row per order
+  — the natural base table for Metabase.</p>
+  <div class="grid g2">
+    <div class="panel span2"><div class="ptitle"><h3>Plant profile</h3>
+      <span class="pill p-neu">6 plants · one scale per chart</span></div>
+      <div class="grid g3" style="gap:22px">
+        <figure>${hbar(P.map(p => ({k: 'Werk ' + p.plant, v: p.orders,
+          note: `${fmt(p.operations)} operations`})), {w: 420, pad: 84, color: 1,
+          alt: 'Orders per plant'})}
+        <figcaption><strong>Order volume.</strong> Werk 4000 alone runs 41% of the book (2,289 orders);
+        Werk 6020 just 63.</figcaption></figure>
+        <figure>${hbar(P.map(p => ({k: 'Werk ' + p.plant, v: p.complaint_rate,
+          note: `${fmt(p.complaints)} complaints`})), {w: 420, pad: 84, color: 2, unit: '%',
+          fmtV: v => v.toFixed(1), alt: 'Complaint rate per plant'})}
+        <figcaption><strong>Complaint rate.</strong> Share of that plant's orders with at least one complaint.
+        Werk 1000 leads at 32.3% on modest volume.</figcaption></figure>
+        <figure>${hbar(P.map(p => ({k: 'Werk ' + p.plant, v: p.median_yield,
+          note: `median scrap rate ${p.median_scrap_rate}%`})), {w: 420, pad: 84, color: 3, unit: '%',
+          fmtV: v => v.toFixed(1), alt: 'Median yield per plant'})}
+        <figcaption><strong>Median yield.</strong> Goods receipt over order quantity. Werk 5000 is the clean
+        outlier at 97.2%; everything else sits at 50–62%.</figcaption></figure>
+      </div>
+      <figcaption>Three separate charts rather than one grouped bar — counts and percentages do not share an
+      axis. Read down a row to compare a plant across all three.</figcaption>
+    </div>
+    <div class="panel"><h3>Plants, exact figures</h3>
+      ${table(['Plant', 'Orders', 'Ops', 'Complaint rate', 'Median yield', 'Late ops'], P.map(p => [
+        'Werk ' + p.plant, fmt(p.orders), fmt(p.operations),
+        `<span class="pill ${p.complaint_rate > 27 ? 'p-warn' : 'p-neu'}">${p.complaint_rate}%</span>`,
+        p.median_yield + '%', p.late_op_pct + '%']), ['t', 'n', 'n', 't', 'n', 'n'])}
+      <p class="phint"><strong>Werk 1000</strong> has the highest complaint rate (32.3%) on the second-lowest
+      volume; <strong>Werk 5000</strong> the cleanest profile — 20.0% complaints, 97.2% yield, 7.1% scrap.
+      Late-operation rate is flat at 9.8–12.6% everywhere, so lateness is systemic, not plant-specific.</p>
+    </div>
+    <div class="panel"><h3>Order type drives everything</h3>
+      ${table(['Type', 'Orders', 'Complaint rate', 'Median yield', 'Median ops', 'Closed'], OT.map(t => [
+        `<code>${t.type}</code>`, fmt(t.orders),
+        `<span class="pill ${t.complaint_rate > 25 ? 'p-warn' : 'p-neu'}">${t.complaint_rate}%</span>`,
+        t.median_yield + '%', t.median_ops, t.closed_pct + '%']), ['t', 'n', 't', 'n', 'n', 'n'])}
+      <p class="phint"><code>PP01</code> is 71% of the book and the only type above 25% complaints — but it is also
+      the only type with a healthy median yield (81.5%). The BP/RP types sit at 7–35% yield, which points at a
+      unit or booking-logic problem rather than genuine loss.</p>
+    </div>
+    <div class="panel span2"><h3>Operation completions and lateness, by week</h3>
+      ${leg([{c: S(1), n: 'Operations completed'}, {c: S(2), n: 'Completed late'}])}
+      <figure>${line(ops, [
+        {name: 'Completed', vals: ops.map(o => o.completed), slot: 1, area: true},
+        {name: 'Late', vals: ops.map(o => o.late), slot: 2}],
+        {xlab: p => p.week.slice(5), alt: 'Weekly operation completions and lateness'})}
+      <figcaption>Only 39.1% of operations carry an actual end date at all; of those, 10.4% finish after the
+      latest scheduled end. The late share holds steady week to week — there is no deteriorating trend to chase.</figcaption></figure>
+    </div>
+    <div class="panel"><h3>Scrap: planned vs unplanned</h3>
+      <figure>${hbar([
+        {k: 'Orders with planned scrap', v: D.scrap_dist.orders_with_planned, color: S(1)},
+        {k: 'Orders with unplanned scrap', v: D.scrap_dist.orders_with_unplanned, color: S(2)},
+        {k: 'Total planned units', v: D.scrap_dist.total_planned, color: S(1)},
+        {k: 'Total unplanned units', v: D.scrap_dist.total_unplanned, color: S(2)},
+      ], {pad: 190, w: 700, alt: 'Scrap distribution'})}
+      <figcaption><strong>86.7% of orders carry planned scrap but only 20.0% record unplanned scrap.</strong>
+      In units the imbalance is far starker — 345,320 planned against 4,718 unplanned, a 73:1 ratio.
+      Planned scrap is being used as a routine buffer, not a forecast.</figcaption></figure>
+    </div>
+    <div class="panel"><h3>Busiest work centres</h3>
+      ${table(['Work centre', 'Ops', 'Orders', 'Scrap / op', 'Late %'], D.workcenter.slice(0, 10).map(w => [
+        `<code>${esc(w.wc)}</code>`, fmt(w.ops), fmt(w.orders), w.scrap_per_op.toFixed(1),
+        w.late_pct.toFixed(1) + '%']), ['t', 'n', 'n', 'n', 'n'])}
+      <p class="phint">812 work centres; the ones shown each handle 40+ operations. Scrap per operation and late
+      rate both vary several-fold here — the most actionable operational dimension in the set.</p>
+    </div>
+  </div>
+</section>`);
+
+/* ── 4. MACHINE ── */
+const sc = D.state_cat, sd = D.state_dur;
+sec.push(`<section id="machine">
+  <div class="shead"><span class="snum">04</span><h2>Machine states (OPC-UA)</h2>
+    <span class="pill p-crit">unjoined</span></div>
+  <p class="sdek">1,000 state intervals over 975 distinct component names — essentially one record per component,
+  so this is a snapshot, not a machine history. Analyse it on its own; it cannot be attributed to an order.</p>
+  <div class="grid g2">
+    <div class="panel"><h3>Where the logged time goes</h3>
+      <figure>${hbar(sc.map(c => ({k: c.cat, v: c.minutes, color: c.cat === 'Productive' ? S(3) :
+        c.cat === 'Downtime' ? S(2) : S(1), note: `${c.intervals} intervals · ${c.share_min}% of logged time`})),
+        {pad: 110, w: 700, unit: ' min', fmtV: v => Math.round(v).toLocaleString('en-US'),
+        alt: 'Minutes by state category'})}
+      <figcaption>Of 354.8 logged hours: <strong>29.9% productive, 23.9% downtime, 46.2% neither</strong>.
+      An availability KPI built naively on this reads ~30% — the "Other" bucket (RESET, IDLE, MANUAL, WAITING)
+      has to be classified deliberately before the number means anything.</figcaption></figure>
+    </div>
+    <div class="panel"><h3>Most frequent operating states</h3>
+      <figure>${hbar(D.state_top.slice(0, 12).map(s => ({k: s.state, v: s.n,
+        color: s.cat === 'Productive' ? S(3) : s.cat === 'Downtime' ? S(2) : S(1),
+        note: `${s.cat} · median ${s.median_min} min · ${Math.round(s.total_min)} min total`})),
+        {pad: 130, w: 700, alt: 'Operating state frequency'})}
+      ${leg([{c: S(3), n: 'Productive'}, {c: S(2), n: 'Downtime'}, {c: S(1), n: 'Other'}])}
+      <figcaption>34 distinct codes, dominated by RUNNING (264) and AUTOMATIC (160). Note the vocabulary
+      collision — <code>AUTOMATIC</code>/<code>AUTO</code>, <code>RESET</code>/<code>RESETPROG</code>/<code>RESETMACH</code>,
+      plus German entries (<code>EINRICHTEN</code>, <code>GRUNDSTELLUNG</code>, <code>STOERUNG</code>) alongside English.
+      These need a mapping table.</figcaption></figure>
+    </div>
+    <div class="panel span2"><h3>Interval duration is heavily long-tailed</h3>
+      ${table(['Metric', 'Value', 'Reading'], [
+        ['Median interval', '2.45 min', 'typical state change'],
+        ['p90 interval', '34.8 min', '14× the median'],
+        ['Longest interval', '3,463.9 min', '2.4 days in one state'],
+        ['Total logged', '354.8 h', 'across 975 components'],
+        ['Time span', 'Nov 2024 – May 2026', 'sparse, not continuous'],
+      ], ['t', 'n', 't'])}
+      <p class="phint">The <code>OTHER</code> code is the giveaway: only 23 intervals, but 3,996 total minutes —
+      it is absorbing every long stall. Because coverage is one interval per component, per-machine availability
+      over time is not computable from this file as it stands.</p>
+    </div>
+  </div>
+</section>`);
+
+/* ── 5. SIGNAL ── */
+sec.push(`<section id="signal">
+  <div class="shead"><span class="snum">05</span><h2>Does the joined data actually carry signal?</h2></div>
+  <p class="sdek">The joins are structurally perfect, so the next question is whether the linked columns move
+  together. Tested across all 5,552 orders with their rolled-up operations and complaints.</p>
+  <div class="grid g2">
+    <div class="panel span2"><div class="ptitle"><h3>Correlation between order attributes and complaints</h3>
+      <span class="pill p-crit">no predictive signal</span></div>
+      <figure>${dbar(D.corr, {alt: 'Pearson correlations between order metrics'})}
+      <figcaption>Every coefficient sits inside ±0.24. The strongest — planned vs unplanned scrap at
+      r&nbsp;=&nbsp;0.233 and operation count vs complaints at r&nbsp;=&nbsp;0.150 — are weak even by
+      social-science standards. Scrap rate against complaints is r&nbsp;=&nbsp;0.014: statistically indistinguishable
+      from noise.</figcaption></figure>
+    </div>
+    <div class="panel"><h3>Orders with a complaint vs orders without</h3>
+      ${table(['Metric (median)', 'With complaint', 'Without', 'Δ'], D.cohort.map(c => [
+        c.metric, fmt(c.with), fmt(c.without),
+        `<span class="pill ${Math.abs(c.with - c.without) > c.without * 0.3 ? 'p-warn' : 'p-neu'}">${
+          c.without ? (c.with > c.without ? '+' : '') + Math.round((c.with - c.without) / c.without * 100) + '%' : 'n/a'}</span>`
+      ]), ['t', 'n', 'n', 't'])}
+      <p class="phint">Complained-about orders are bigger (82 vs 59 units) and longer (12 vs 8 operations) —
+      which is just exposure: more steps, more chances to raise a ticket. Scrap rate is <em>identical</em>
+      (12.5% vs 13.1%), so quality itself does not separate the two groups.</p>
+    </div>
+    <div class="panel risk callout" style="align-self:start">
+      <h3>Read this before building KPIs</h3>
+      <p>These seeds are <strong>synthetically generated</strong>. The free-text fields are random German
+      sentences, the 975 component names are faker company names ("Adams LLC", "Aguirre-Villa"), and order
+      numbers are <code>sdv-id-</code> placeholders.</p>
+      <p>The consequence: <strong>structure is trustworthy, values are not.</strong> Build and validate the
+      pipeline, the joins and the dashboard layouts against this data — but do not present any correlation,
+      trend or root-cause finding from it as a business insight. The volume, cardinality and distribution
+      shapes are realistic enough to size Metabase questions; the relationships between columns are not.</p>
+    </div>
+  </div>
+</section>`);
+
+/* ── 6. DQ ── */
+const dqRows = [
+  ['Yield above 100%', '35.2% of orders', 'critical', '<code>WarenEingangsMenge</code> exceeds <code>AuftragsMenge</code> — a goods receipt larger than the order. Cap it or treat the pair as unreconciled.'],
+  ['Order quantity is zero', '1,107 orders', 'critical', 'Makes every rate metric undefined. Filter these out of yield and scrap-rate measures.'],
+  ['Negative resolution time', '323 complaints (26.1%)', 'critical', '<code>REK_BEENDET_AM</code> precedes <code>REK_ANGELEGT_AM</code>. Null the duration rather than clamping to zero.'],
+  ['<code>autoIncID</code> repeats in orders', '2,055 of 5,552', 'critical', 'Do not use as a key. <code>AuftragsNummer</code> is the real PK.'],
+  ['<code>AusschussmengeZumVorgang</code> constant', 'always 0', 'warn', 'Zero variance across all 66,496 rows — drop the column, it carries no information.'],
+  ['Operation actuals mostly missing', '61% null', 'warn', '<code>IstStartVorgang</code>/<code>IstEndeVorgang</code> — cycle time and lateness are only computable for 39% of operations.'],
+  ['Lead time is bimodal', '44.5% over 365 days', 'warn', 'Median 0 days, p95 902 days, one planned end in Feb 2029. Two populations mixed in one column.'],
+  ['Complaint close date missing', '46.9% null', 'warn', 'Correct for genuinely open complaints (45.9%) — the two figures nearly agree, so this is expected.'],
+  ['Order start precedes registration', '8.3% of orders', 'warn', 'Backdated or retrospectively entered orders.'],
+  ['Component states unjoinable', '1,000 rows', 'critical', 'No FK to order, work centre or article. Either source a bridge table or keep it as a separate dashboard.'],
+];
+sec.push(`<section id="dq">
+  <div class="shead"><span class="snum">06</span><h2>Data quality — fix before Metabase</h2>
+    <span class="pill p-crit">5 blocking</span><span class="pill p-warn">5 to watch</span></div>
+  <p class="sdek">Every issue below is measured, not suspected. The blocking ones will produce visibly wrong
+  numbers in a dashboard if left alone.</p>
+  <div class="panel">
+    ${table(['Issue', 'Scale', 'Severity', 'What to do'], dqRows.map(r => [
+      r[0], `<span class="mono">${r[1]}</span>`,
+      `<span class="pill ${r[2] === 'critical' ? 'p-crit' : 'p-warn'}">${r[2] === 'critical' ? 'blocking' : 'watch'}</span>`,
+      r[3]]), ['t', 't', 't', 't'])}
+  </div>
+</section>`);
+
+/* ── 7. METABASE ── */
+sec.push(`<section id="metabase">
+  <div class="shead"><span class="snum">07</span><h2>Taking this to Metabase</h2></div>
+  <p class="sdek">Each panel above maps onto a gold model that already exists in this repo, or a small addition
+  to one. Nothing here needs a new source system.</p>
+  <div class="grid g2">
+    <div class="panel span2"><h3>Panel → model → Metabase question</h3>
+      ${table(['This panel', 'Backing gold model', 'Metabase question type'], [
+        ['Failure-mode Pareto', '<code>gold_complaint_analysis</code>', 'Row chart, count by <code>failure_mode_description</code>, top 12'],
+        ['Complaint flow by week', '<code>gold_complaint_analysis</code>', 'Line, count by <code>complaint_created_date</code> (week), 2 series on <code>is_open</code>'],
+        ['Time to close', '<code>gold_complaint_analysis</code>', 'Bar on <code>resolution_tier</code> — already bucketed in the model'],
+        ['Failure mode × site', '<code>gold_complaint_analysis</code>', 'Pivot table, <code>complaint_location</code> × failure mode'],
+        ['Plant profile', '<code>gold_production_quality_kpi</code>', 'Combo chart grouped by <code>plant_id</code>'],
+        ['Order type table', '<code>gold_production_quality_kpi</code>', 'Table with conditional formatting on complaint rate'],
+        ['Operation lateness', 'needs <code>silver_sap_operations</code> rollup', 'Line, count + late count by <code>actual_end_date</code> (week)'],
+        ['Machine state split', '<code>gold_machine_availability</code>', 'Bar on state category — reclassify "Other" first'],
+      ], ['t', 't', 't'])}
+    </div>
+    <div class="panel"><h3>Model changes worth making first</h3>
+      <ul class="notes">
+        <li>Add a <strong>guarded yield</strong> to <code>silver_sap_production_orders</code>:
+          null when <code>AuftragsMenge = 0</code>, null when the ratio exceeds 1 — that removes 35.2% bad
+          values and 1,107 divide-by-zeros in one expression.</li>
+        <li>Null <code>resolution_days</code> when negative in <code>silver_babtec_complaints</code> — 323 rows currently
+          drag the median down.</li>
+        <li>Drop <code>AusschussmengeZumVorgang</code> from <code>bronze_sap_operations</code>; it is constant.</li>
+        <li>Add an <strong>operating-state mapping seed</strong> so <code>AUTOMATIC</code>/<code>AUTO</code>,
+          the three <code>RESET*</code> variants and the German codes collapse to one vocabulary before
+          <code>gold_machine_availability</code> computes availability.</li>
+        <li>Materialise the order-grain rollup (orders + operation aggregates + complaint counts) as a
+          <strong>table, not a view</strong> — it is the base for most questions and joins 66k operation rows
+          each time.</li>
+      </ul>
+    </div>
+    <div class="panel callout" style="align-self:start">
+      <h3>What this data is good for</h3>
+      <p><strong>Ready now:</strong> complaint analytics end to end — Pareto, lifecycle, site and department
+      breakdowns, and complaint-to-order attribution. The joins are perfect and the categorical distributions
+      are realistic.</p>
+      <p><strong>Ready after cleanup:</strong> plant and order-type comparison, scrap accounting, operation
+      lateness.</p>
+      <p><strong>Not ready:</strong> OEE and machine availability (one interval per component, no time series),
+      and anything predictive — the cross-table correlations are noise.</p>
+    </div>
+  </div>
+</section>`);
+
+document.getElementById('main').innerHTML = sec.join('');
+
+/* ───────── interaction ───────── */
+const tipEl = document.getElementById('tip');
+document.addEventListener('mouseover', e => {
+  const t = e.target.closest('[data-tip]');
+  if (!t) return;
+  tipEl.textContent = t.getAttribute('data-tip');
+  tipEl.style.opacity = '1';
+});
+document.addEventListener('mousemove', e => {
+  if (tipEl.style.opacity !== '1') return;
+  const r = tipEl.getBoundingClientRect();
+  let x = e.clientX + 14, y = e.clientY + 16;
+  if (x + r.width > innerWidth - 8) x = e.clientX - r.width - 14;
+  if (y + r.height > innerHeight - 8) y = e.clientY - r.height - 12;
+  tipEl.style.left = x + 'px';
+  tipEl.style.top = y + 'px';
+});
+document.addEventListener('mouseout', e => {
+  if (e.target.closest('[data-tip]')) tipEl.style.opacity = '0';
+});
+document.getElementById('tt').addEventListener('click', () => {
+  const cur = document.documentElement.getAttribute('data-theme');
+  const dark = cur ? cur === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  document.documentElement.setAttribute('data-theme', dark ? 'light' : 'dark');
+});
+</script>
+
+</body>
+</html>

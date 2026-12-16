@@ -1,0 +1,23 @@
+version: 2
+
+# Models that live at the root of models/ rather than in a medallion layer.
+# Kept in their own schema.yml so the bronze/silver/gold files stay one-layer-each.
+
+models:
+
+  - name: metricflow_time_spine
+    description: >
+      Date spine required by the MetricFlow semantic layer, one row per calendar
+      day from 2020-01-01 to 2027-12-31. It is scaffolding, not a business
+      entity: it exists only so `dbt parse` can validate the definitions in
+      semantic_models.yml, because MetricFlow itself cannot execute against this
+      Presto deployment. Not governed by the Manufacturing business glossary, and safe to
+      ignore in the catalogue.
+    columns:
+      - name: date_day
+        description: >
+          Calendar date at day grain — the spine's only column and its join key
+          for time-based metric aggregation.
+        tests:
+          - not_null
+          - unique

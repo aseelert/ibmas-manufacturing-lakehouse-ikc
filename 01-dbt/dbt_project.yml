@@ -1,0 +1,39 @@
+name: lakehouse_demo
+version: 1.0.0
+config-version: 2
+
+profile: lakehouse_demo
+
+model-paths: ["models"]
+# dbt seeds are explicitly disabled — raw data is loaded via cpdctl
+# (scripts/ingest/cpdctl_ingest.py). CSV files in seeds/ are staging
+# files for object-storage upload only.
+seed-paths: []
+macro-paths: ["macros"]
+test-paths: ["tests"]
+analysis-paths: ["analyses"]
+
+packages-install-path: ../dbt_packages
+clean-targets:
+  - ../target
+  - ../dbt_packages
+
+models:
+  lakehouse_demo:
+    +materialized: table
+    bronze:
+      +schema: "{{ env_var('WXD_BRONZE_SCHEMA', env_var('WXD_SCHEMA', 'dbt_lh') ~ '_02_bronze') }}"
+      +tags: ["bronze"]
+    silver:
+      +schema: "{{ env_var('WXD_SILVER_SCHEMA', env_var('WXD_SCHEMA', 'dbt_lh') ~ '_03_silver') }}"
+      +tags: ["silver"]
+    gold:
+      +schema: "{{ env_var('WXD_GOLD_SCHEMA', env_var('WXD_SCHEMA', 'dbt_lh') ~ '_04_gold') }}"
+      +materialized: "{{ env_var('WXD_GOLD_MATERIALIZED', 'view') }}"
+      +tags: ["gold"]
+    metricflow_time_spine:
+      +schema: "{{ env_var('WXD_SILVER_SCHEMA', env_var('WXD_SCHEMA', 'dbt_lh') ~ '_03_silver') }}"
+      +tags: ["time_spine"]
+
+# seeds block removed — raw data is loaded exclusively via cpdctl ingestion.
+# See scripts/ingest/cpdctl_ingest.py and `bin/demo ingest --wait`

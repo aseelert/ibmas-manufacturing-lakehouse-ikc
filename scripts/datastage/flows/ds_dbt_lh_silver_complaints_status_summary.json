@@ -1,0 +1,649 @@
+{
+  "doc_type": "pipeline",
+  "version": "3.0",
+  "json_schema": "https://api.dataplatform.ibm.com/schemas/common-pipeline/pipeline-flow/pipeline-flow-v3-schema.json",
+  "primary_pipeline": "74cb67f9-5b3c-4ce7-83eb-d26ba4e625d3",
+  "pipelines": [
+    {
+      "id": "74cb67f9-5b3c-4ce7-83eb-d26ba4e625d3",
+      "runtime_ref": "pxOsh",
+      "nodes": [
+        {
+          "outputs": [
+            {
+              "id": "a39ed4ea-2c97-4963-b621-20eaaf8c6f00",
+              "app_data": {
+                "datastage": {
+                  "is_source_of_link": "f919f64d-975c-4d26-8f1b-94c9a8121d05"
+                },
+                "ui_data": {
+                  "label": "outPort",
+                  "cardinality": {
+                    "min": 0,
+                    "max": 1
+                  }
+                },
+                "additionalProperties": {
+                  "enableAcp": true
+                }
+              },
+              "schema_ref": "f5ced1ce-d8ec-4cce-bb58-d209b0b09e66",
+              "parameters": {
+                "buf_mode": "default"
+              }
+            }
+          ],
+          "op": "lakehouse",
+          "connection": {
+            "ref": "05d4cd85-fd54-4649-9b18-e59b413db598",
+            "project_ref": "a2f93ffc-c0a7-4a12-8090-70530dfa9110",
+            "connData": {
+              "op": "existing-asset",
+              "stageName": "lakehouse",
+              "connectionName": "Medallion Lakehouse - watsonx.data"
+            },
+            "properties": {
+              "node_number": 0,
+              "read_mode": "select",
+              "outputAcpShouldHide": true,
+              "enableFlowAcpControl": true,
+              "select_statement": "SELECT rek_status, CAST(count(*) AS bigint) AS status_count, CAST(count(distinct fauf) AS bigint) AS distinct_fauf_count FROM iceberg_data.dbt_lh_02_bronze.bronze_babtec_complaints GROUP BY rek_status",
+              "node_count": 1
+            }
+          },
+          "id": "56d46387-aba8-4430-a3f3-ca48878ead6a",
+          "type": "binding",
+          "app_data": {
+            "ui_data": {
+              "image": "/data-intg/flows/graphics/palette/lakehouse.svg",
+              "x_pos": 60,
+              "y_pos": 120,
+              "label": "src_bronze_babtec_complaints"
+            }
+          },
+          "parameters": {
+            "combinability": "auto",
+            "output_count": 1,
+            "input_count": 0,
+            "execmode": "default_par",
+            "outputcolProperties": [
+              {
+                "Unicode": false,
+                "Description": " ",
+                "Signed": false,
+                "Metadata": "VARCHAR(255)",
+                "Scale": 0,
+                "TimeScale": 0,
+                "OldColumnName": "rek_status",
+                "TempOldColumnName": "rek_status",
+                "ColumnName": "rek_status",
+                "Length": 255,
+                "DataType": "VARCHAR",
+                "Key": false,
+                "Nullable": true
+              },
+              {
+                "Unicode": false,
+                "Description": " ",
+                "Signed": true,
+                "Metadata": "BIGINT(19)",
+                "Scale": 0,
+                "TimeScale": 0,
+                "OldColumnName": "status_count",
+                "TempOldColumnName": "status_count",
+                "ColumnName": "status_count",
+                "Length": 19,
+                "DataType": "BIGINT",
+                "Key": false,
+                "Nullable": true
+              },
+              {
+                "Unicode": false,
+                "Description": " ",
+                "Signed": true,
+                "Metadata": "BIGINT(19)",
+                "Scale": 0,
+                "TimeScale": 0,
+                "OldColumnName": "distinct_fauf_count",
+                "TempOldColumnName": "distinct_fauf_count",
+                "ColumnName": "distinct_fauf_count",
+                "Length": 19,
+                "DataType": "BIGINT",
+                "Key": false,
+                "Nullable": true
+              }
+            ],
+            "preserve": -3
+          }
+        },
+        {
+          "outputs": [
+            {
+              "id": "14bf5ce2-0955-44f9-ba10-7b7c21f2b22b",
+              "app_data": {
+                "datastage": {
+                  "is_source_of_link": "db22641c-454e-47bf-b8fd-89c2c90b4db8"
+                },
+                "ui_data": {
+                  "label": "outPort",
+                  "cardinality": {
+                    "min": 1,
+                    "max": 2147483647
+                  }
+                },
+                "additionalProperties": {
+                  "enableAcp": true
+                }
+              },
+              "schema_ref": "e617f038-57db-4bff-adc1-4bbd2fb2cbea",
+              "parameters": {
+                "outputName": "Lnk_silver_complaints_status_summary",
+                "valueDerivation": [
+                  {
+                    "parsedExpression": "DSJobStartTimestamp",
+                    "columnName": "_transformed_at"
+                  }
+                ],
+                "buf_mode": "default"
+              }
+            }
+          ],
+          "op": "CTransformerStage",
+          "inputs": [
+            {
+              "links": [
+                {
+                  "node_id_ref": "56d46387-aba8-4430-a3f3-ca48878ead6a",
+                  "type_attr": "PRIMARY",
+                  "id": "f919f64d-975c-4d26-8f1b-94c9a8121d05",
+                  "link_name": "Lnk_bronze_babtec_complaints_to_xfm",
+                  "app_data": {
+                    "datastage": {},
+                    "ui_data": {
+                      "decorations": [
+                        {
+                          "image": "/data-intg/flows/graphics/flows/link-output-handle--default-selected.svg",
+                          "temporary": false,
+                          "outline": false,
+                          "distance": 0,
+                          "x_pos": -10,
+                          "id": "dec-3",
+                          "position": "source",
+                          "y_pos": -10,
+                          "class_name": "linkStartImage"
+                        },
+                        {
+                          "image": "/data-intg/flows/graphics/flows/link-marking--auto-partitioning.svg",
+                          "temporary": false,
+                          "outline": false,
+                          "distance": 2,
+                          "width": 50,
+                          "tooltip": "Auto-partition",
+                          "x_pos": -15,
+                          "id": "dec-6R",
+                          "position": "middle",
+                          "y_pos": 4,
+                          "height": 50
+                        },
+                        {
+                          "temporary": false,
+                          "label_single_line": true,
+                          "label_align": "center",
+                          "tooltip": "Lnk_bronze_babtec_complaints_to_xfm",
+                          "x_pos": 0,
+                          "label": "Lnk_bronze_babtec_complaints_to_xfm",
+                          "label_allow_return_key": "save",
+                          "width": 224,
+                          "label_editable": true,
+                          "id": "dec-8",
+                          "position": "middle",
+                          "y_pos": -20,
+                          "height": 20
+                        }
+                      ]
+                    }
+                  },
+                  "port_id_ref": "a39ed4ea-2c97-4963-b621-20eaaf8c6f00"
+                }
+              ],
+              "id": "af2e1425-4cb1-4784-9df6-4e0c1ed22d91",
+              "app_data": {
+                "ui_data": {
+                  "label": "inPort",
+                  "cardinality": {
+                    "min": 1,
+                    "max": 1
+                  }
+                }
+              },
+              "parameters": {
+                "keyColsPart": [],
+                "perform_sort": false,
+                "runtime_column_propagation": 1
+              }
+            }
+          ],
+          "id": "1f544bf1-c851-47b4-980d-4a366a862b40",
+          "type": "execution_node",
+          "app_data": {
+            "datastage": {
+              "inputs_order": "af2e1425-4cb1-4784-9df6-4e0c1ed22d91",
+              "outputs_order": "14bf5ce2-0955-44f9-ba10-7b7c21f2b22b"
+            },
+            "ui_data": {
+              "image": "/data-intg/flows/graphics/palette/CTransformerStage.svg",
+              "x_pos": 340,
+              "y_pos": 120,
+              "label": "Xfm_silver_complaints_status_summary"
+            }
+          },
+          "parameters": {
+            "BlockSizeSelectedType": "systemSelected",
+            "StageVariables": [],
+            "Triggers": [],
+            "preserve": -3,
+            "LoopVariables": [],
+            "combinability": "auto",
+            "OutputlinkOrderingList": [
+              {
+                "link_label": "0",
+                "link_name": "Lnk_silver_complaints_status_summary"
+              }
+            ],
+            "InputlinkOrderingList": [
+              {
+                "link_label": "0",
+                "link_name": "Lnk_bronze_babtec_complaints_to_xfm"
+              }
+            ],
+            "output_count": 1,
+            "input_count": 1,
+            "execmode": "default_par",
+            "SKKeySourceType": "file",
+            "runtime_column_propagation": true
+          }
+        },
+        {
+          "op": "lakehouse",
+          "inputs": [
+            {
+              "links": [
+                {
+                  "node_id_ref": "1f544bf1-c851-47b4-980d-4a366a862b40",
+                  "type_attr": "PRIMARY",
+                  "id": "db22641c-454e-47bf-b8fd-89c2c90b4db8",
+                  "link_name": "Lnk_silver_complaints_status_summary",
+                  "app_data": {
+                    "datastage": {},
+                    "ui_data": {
+                      "decorations": [
+                        {
+                          "image": "/data-intg/flows/graphics/flows/link-output-handle--default-selected.svg",
+                          "temporary": false,
+                          "outline": false,
+                          "distance": 0,
+                          "x_pos": -10,
+                          "id": "dec-3",
+                          "position": "source",
+                          "y_pos": -10,
+                          "class_name": "linkStartImage"
+                        },
+                        {
+                          "image": "/data-intg/flows/graphics/flows/link-marking--auto-partitioning.svg",
+                          "temporary": false,
+                          "outline": false,
+                          "distance": 2,
+                          "width": 50,
+                          "tooltip": "Auto-partition",
+                          "x_pos": -15,
+                          "id": "dec-6R",
+                          "position": "middle",
+                          "y_pos": 4,
+                          "height": 50
+                        },
+                        {
+                          "temporary": false,
+                          "label_single_line": true,
+                          "label_align": "center",
+                          "tooltip": "Lnk_silver_complaints_status_summary",
+                          "x_pos": 0,
+                          "label": "Lnk_silver_complaints_status_summary",
+                          "label_allow_return_key": "save",
+                          "width": 288,
+                          "label_editable": true,
+                          "id": "dec-8",
+                          "position": "middle",
+                          "y_pos": -20,
+                          "height": 20
+                        }
+                      ]
+                    }
+                  },
+                  "port_id_ref": "14bf5ce2-0955-44f9-ba10-7b7c21f2b22b"
+                }
+              ],
+              "id": "f02ea25f-4562-4c35-bdfc-5989d45e4fa5",
+              "app_data": {
+                "ui_data": {
+                  "label": "inPort",
+                  "cardinality": {
+                    "min": 0,
+                    "max": 1
+                  }
+                }
+              },
+              "schema_ref": "e617f038-57db-4bff-adc1-4bbd2fb2cbea",
+              "parameters": {
+                "runtime_column_propagation": 1
+              }
+            }
+          ],
+          "connection": {
+            "ref": "05d4cd85-fd54-4649-9b18-e59b413db598",
+            "project_ref": "a2f93ffc-c0a7-4a12-8090-70530dfa9110",
+            "connData": {
+              "op": "existing-asset",
+              "stageName": "lakehouse",
+              "connectionName": "Medallion Lakehouse - watsonx.data"
+            },
+            "properties": {
+              "write_mode": "write",
+              "showPartType": true,
+              "node_number": 0,
+              "catalog_name": "iceberg_data",
+              "enableFlowAcpControl": true,
+              "part_type": "auto",
+              "schema_name": "dbt_lh_03_silver",
+              "node_count": 1,
+              "table_name": "silver_complaints_status_summary",
+              "table_action": "replace"
+            }
+          },
+          "id": "431d8823-aa20-4285-88a0-f510c705bd3a",
+          "type": "binding",
+          "app_data": {
+            "ui_data": {
+              "image": "/data-intg/flows/graphics/palette/lakehouse.svg",
+              "x_pos": 620,
+              "y_pos": 120,
+              "label": "tgt_silver_complaints_status_summary"
+            }
+          },
+          "parameters": {
+            "combinability": "auto",
+            "inputcolProperties": [
+              {
+                "Unicode": false,
+                "Description": " ",
+                "Signed": false,
+                "Metadata": "VARCHAR(255)",
+                "Scale": 0,
+                "TimeScale": 0,
+                "OldColumnName": "rek_status",
+                "TempOldColumnName": "rek_status",
+                "ColumnName": "rek_status",
+                "Length": 255,
+                "DataType": "VARCHAR",
+                "Key": false,
+                "Nullable": true
+              },
+              {
+                "Unicode": false,
+                "Description": " ",
+                "Signed": true,
+                "Metadata": "BIGINT(19)",
+                "Scale": 0,
+                "TimeScale": 0,
+                "OldColumnName": "status_count",
+                "TempOldColumnName": "status_count",
+                "ColumnName": "status_count",
+                "Length": 19,
+                "DataType": "BIGINT",
+                "Key": false,
+                "Nullable": true
+              },
+              {
+                "Unicode": false,
+                "Description": " ",
+                "Signed": true,
+                "Metadata": "BIGINT(19)",
+                "Scale": 0,
+                "TimeScale": 0,
+                "OldColumnName": "distinct_fauf_count",
+                "TempOldColumnName": "distinct_fauf_count",
+                "ColumnName": "distinct_fauf_count",
+                "Length": 19,
+                "DataType": "BIGINT",
+                "Key": false,
+                "Nullable": true
+              },
+              {
+                "Unicode": false,
+                "Description": " ",
+                "Signed": false,
+                "Metadata": "TIMESTAMP(19)",
+                "Scale": 0,
+                "TimeScale": 0,
+                "OldColumnName": "_transformed_at",
+                "TempOldColumnName": "_transformed_at",
+                "ColumnName": "_transformed_at",
+                "Length": 19,
+                "DataType": "TIMESTAMP",
+                "Key": false,
+                "Nullable": true
+              }
+            ],
+            "output_count": 0,
+            "input_count": 1,
+            "execmode": "default_par",
+            "preserve": -3,
+            "inputName": "Lnk_silver_complaints_status_summary"
+          }
+        }
+      ],
+      "app_data": {
+        "ui_data": {
+          "comments": []
+        }
+      }
+    }
+  ],
+  "schemas": [
+    {
+      "id": "f5ced1ce-d8ec-4cce-bb58-d209b0b09e66",
+      "fields": [
+        {
+          "metadata": {
+            "item_index": 0,
+            "is_key": false,
+            "min_length": 0,
+            "decimal_scale": 0,
+            "decimal_precision": 0,
+            "description": " ",
+            "TimeScale": 0,
+            "max_length": 255,
+            "is_signed": false
+          },
+          "nullable": true,
+          "MisFieldProperties": "",
+          "name": "rek_status",
+          "isSelected": false,
+          "type": "string",
+          "app_data": {
+            "time_scale": 0,
+            "odbc_type": "VARCHAR",
+            "is_unicode_string": false,
+            "type_code": "STRING"
+          },
+          "LastSchemaColumnName": "rek_status"
+        },
+        {
+          "metadata": {
+            "item_index": 0,
+            "is_key": false,
+            "min_length": 0,
+            "decimal_scale": 0,
+            "decimal_precision": 0,
+            "description": " ",
+            "TimeScale": 0,
+            "max_length": 19,
+            "is_signed": true
+          },
+          "nullable": true,
+          "MisFieldProperties": "",
+          "name": "status_count",
+          "isSelected": false,
+          "type": "bigint",
+          "app_data": {
+            "time_scale": 0,
+            "odbc_type": "BIGINT",
+            "is_unicode_string": false,
+            "type_code": "INT64"
+          },
+          "LastSchemaColumnName": "status_count"
+        },
+        {
+          "metadata": {
+            "item_index": 0,
+            "is_key": false,
+            "min_length": 0,
+            "decimal_scale": 0,
+            "decimal_precision": 0,
+            "description": " ",
+            "TimeScale": 0,
+            "max_length": 19,
+            "is_signed": true
+          },
+          "nullable": true,
+          "MisFieldProperties": "",
+          "name": "distinct_fauf_count",
+          "isSelected": false,
+          "type": "bigint",
+          "app_data": {
+            "time_scale": 0,
+            "odbc_type": "BIGINT",
+            "is_unicode_string": false,
+            "type_code": "INT64"
+          },
+          "LastSchemaColumnName": "distinct_fauf_count"
+        }
+      ]
+    },
+    {
+      "id": "e617f038-57db-4bff-adc1-4bbd2fb2cbea",
+      "fields": [
+        {
+          "metadata": {
+            "item_index": 0,
+            "is_key": false,
+            "min_length": 0,
+            "decimal_scale": 0,
+            "decimal_precision": 0,
+            "description": " ",
+            "TimeScale": 0,
+            "max_length": 255,
+            "is_signed": false
+          },
+          "nullable": true,
+          "MisFieldProperties": "",
+          "name": "rek_status",
+          "isSelected": false,
+          "type": "string",
+          "app_data": {
+            "time_scale": 0,
+            "odbc_type": "VARCHAR",
+            "is_unicode_string": false,
+            "type_code": "STRING"
+          },
+          "LastSchemaColumnName": "rek_status"
+        },
+        {
+          "metadata": {
+            "item_index": 0,
+            "is_key": false,
+            "min_length": 0,
+            "decimal_scale": 0,
+            "decimal_precision": 0,
+            "description": " ",
+            "TimeScale": 0,
+            "max_length": 19,
+            "is_signed": true
+          },
+          "nullable": true,
+          "MisFieldProperties": "",
+          "name": "status_count",
+          "isSelected": false,
+          "type": "bigint",
+          "app_data": {
+            "time_scale": 0,
+            "odbc_type": "BIGINT",
+            "is_unicode_string": false,
+            "type_code": "INT64"
+          },
+          "LastSchemaColumnName": "status_count"
+        },
+        {
+          "metadata": {
+            "item_index": 0,
+            "is_key": false,
+            "min_length": 0,
+            "decimal_scale": 0,
+            "decimal_precision": 0,
+            "description": " ",
+            "TimeScale": 0,
+            "max_length": 19,
+            "is_signed": true
+          },
+          "nullable": true,
+          "MisFieldProperties": "",
+          "name": "distinct_fauf_count",
+          "isSelected": false,
+          "type": "bigint",
+          "app_data": {
+            "time_scale": 0,
+            "odbc_type": "BIGINT",
+            "is_unicode_string": false,
+            "type_code": "INT64"
+          },
+          "LastSchemaColumnName": "distinct_fauf_count"
+        },
+        {
+          "metadata": {
+            "item_index": 0,
+            "is_key": false,
+            "min_length": 0,
+            "decimal_scale": 0,
+            "decimal_precision": 0,
+            "description": " ",
+            "TimeScale": 0,
+            "max_length": 19,
+            "is_signed": false
+          },
+          "nullable": true,
+          "MisFieldProperties": "",
+          "name": "_transformed_at",
+          "isSelected": false,
+          "type": "timestamp",
+          "app_data": {
+            "time_scale": 0,
+            "odbc_type": "TIMESTAMP",
+            "is_unicode_string": false,
+            "type_code": "DATETIME"
+          },
+          "LastSchemaColumnName": "_transformed_at"
+        }
+      ]
+    }
+  ],
+  "runtimes": [
+    {
+      "name": "pxOsh",
+      "id": "pxOsh"
+    }
+  ],
+  "app_data": {
+    "datastage": {
+      "version": "3.0.5"
+    }
+  }
+}

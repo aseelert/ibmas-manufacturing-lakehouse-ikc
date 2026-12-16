@@ -1,0 +1,86 @@
+# -----------------------------------------------------------------------------
+#  dbt-ingestion.yaml — attach dbt descriptions, tags, and Bronze→Silver→Gold
+#  lineage into OpenMetadata (Pass 2 of run-ingestion.sh).
+#
+#  Location  : docker/openmetadata/ingestion/dbt-ingestion.yaml
+#  Repository: https://github.com/aseelert/ibmas-manufacturing-lakehouse-ikc
+#
+#  What this workflow does (OM 2.0.5):
+#    - Reads manifest.json, catalog.json, run_results.json. The manifest is
+#      staged as-is (dbt schema v12 parses natively on 2.0.5 [unverified]);
+#      run-ingestion.sh only downgrades it to v11 if OM_MANIFEST_DOWNGRADE=1.
+#    - Attaches table + column descriptions from catalog.json
+#    - Creates Bronze→Silver→Gold lineage from depends_on.nodes
+#    - Attaches dbt tags (as OM tags under classification "dbtTags")
+#    - Glossary terms from meta.glossary_terms (if present in models)
+#
+#  Key facts from the OM DbtPipeline schema (introspected on 1.3.4; the same
+#  fields exist on 2.0.5):
+#    dbtConfigType       : must be 'local' (DbtLocalConfig.dbtConfigType enum)
+#    dbtManifestFilePath : REQUIRED
+#    dbtCatalogFilePath  : optional (enables catalog-based descriptions)
+#    dbtRunResultsFilePath: optional (enables test result ingestion)
+#    dbtUpdateDescriptions: false by default — set true to overwrite existing
+#    includeTags         : true by default
+#    dbtClassificationName: 'dbtTags' by default
+#    lineage from depends_on.nodes + compiled_code (both kept by the optional
+#    v11 downgrade as well)
+#
+#  Lineage requirement (from docs.open-metadata.org):
+#    compiled_code MUST be present in manifest.json nodes for query-based
+#    lineage. dbt run/docs generate writes it; the optional downgrade keeps it.
+#
+#  Placeholders replaced at runtime by run-ingestion.sh:
+#    __JWT_TOKEN__         OM ingestion-bot JWT (admin accessToken fallback)
+#    __WXD_HOST__ ..etc    watsonx.data Presto connection params
+#    __DBT_ARTIFACT_DIR__  container-local path where the staged artifacts are
+# -----------------------------------------------------------------------------
+source:
+  type: dbt
+  serviceName: lakehouse-watsonxdata-presto
+  serviceConnection:
+    config:
+      type: Presto
+      hostPort: __WXD_HOST__:__WXD_PORT__
+      catalog: __WXD_CATALOG__
+      username: __WXD_USER__
+      password: __WXD_API_KEY__
+      connectionArguments:
+        protocol: https
+        requests_kwargs:
+          verify: __WXD_CA_PEM__
+  sourceConfig:
+    config:
+      type: DBT
+      # ── artifact storage: local filesystem inside the ingestion container ──
+      dbtConfigSource:
+        dbtConfigType: local
+        dbtManifestFilePath:   __DBT_ARTIFACT_DIR__/manifest.json
+        dbtCatalogFilePath:    __DBT_ARTIFACT_DIR__/catalog.json
+        # run_results.json: OM 1.3.4's dbt_artifacts_parser only knew up to v5
+        # and raised ValueError on dbt's v6, so it was omitted. The reference
+        # repo ships it on OM 2.0.5; run-ingestion.sh stages it when present
+        # and drops this line from the rendered recipe when it is absent
+        # (or OM_INCLUDE_RUN_RESULTS=0). [unverified] on this stack.
+        dbtRunResultsFilePath: __DBT_ARTIFACT_DIR__/run_results.json
+      # ── description behaviour ─────────────────────────────────────────────
+      # true  → overwrite any existing table/column descriptions from dbt
+      # false → only fill in descriptions that are currently empty
+      dbtUpdateDescriptions: true
+      # ── tag behaviour ─────────────────────────────────────────────────────
+      # Attach dbt model tags as OM classification tags under "dbtTags"
+      includeTags: true
+      dbtClassificationName: dbtTags
+      # ── filter (process only medallion schemas) ───────────────────────────────
+      schemaFilterPattern:
+        includes:
+          - "^dbt_lh_.*"
+sink:
+  type: metadata-rest
+  config: {}
+workflowConfig:
+  openMetadataServerConfig:
+    hostPort: http://openmetadata-server:8585/api
+    authProvider: openmetadata
+    securityConfig:
+      jwtToken: __JWT_TOKEN__

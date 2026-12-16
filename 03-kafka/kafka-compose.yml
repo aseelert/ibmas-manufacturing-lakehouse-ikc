@@ -1,0 +1,276 @@
+# =============================================================================
+#  03-kafka/kafka-compose.yml - Manufacturing Lakehouse - Kafka Streaming Stack
+# -----------------------------------------------------------------------------
+#  Location  : 03-kafka/kafka-compose.yml
+#  Repository: https://github.com/aseelert/ibmas-manufacturing-lakehouse-ikc
+#  Project   : Medallion Lakehouse - dbt + IKC demo - Kafka streaming layer
+#  Author    : Alexander Seelert
+#
+#  MAC / LOCAL DOCKER ONLY - do NOT run on OpenShift / cpd-instance.
+#  Always start it through the wrapper (it derives the variables below):
+#      03-kafka/kafka-compose up -d
+#
+#  PURPOSE
+#  -------
+#  Optional streaming (shift-left) track, no raw layer. CSV rows -> Kafka topics (values: Avro,
+#  schemas in the Schema Registry; keys: plain string) -> Kafka Connect Apache
+#  Iceberg Sink -> Iceberg tables in watsonx.data, written DIRECTLY through the
+#  watsonx.data MDS Iceberg REST catalog (data files to iceberg-bucket on MinIO).
+#  Presto sees the tables immediately as the Kafka bronze layer
+#      iceberg_data.${WXD_KAFKA_SCHEMA}.bronze_<source>   (default kafka_lh_02_bronze)
+#  - no local Iceberg catalog, no Presto register_table step.
+#
+#  QUICK START (repo root)
+#      03-kafka/kafka-compose up -d          # truststore + plugin are prepared first
+#      bash 03-kafka/create_topics.sh        # 4 data topics + the Iceberg control topic
+#      .venv/bin/python 03-kafka/csv_to_kafka.py
+#      bash 03-kafka/deploy_connectors.sh    # 4 sink connectors, waits for RUNNING
+#
+#  SERVICES & HOST ENDPOINTS
+#      Kafka broker (KRaft) : localhost:39092          KAFKA_BOOTSTRAP_SERVERS
+#      Schema Registry      : http://localhost:38081   SCHEMA_REGISTRY_URL
+#      Kafbat UI            : http://localhost:38080
+#      Kafka Connect REST   : http://localhost:38083   KAFKA_CONNECT_URL
+#
+#  IMAGE VERSIONS - pinned (no :latest, no pull_policy: always)
+#      confluentinc/cp-kafka:8.4.0, cp-schema-registry:8.4.0, cp-kafka-connect:8.4.0
+#          Kafka 4.2 / Confluent Platform 8.4.0. This is the version the existing
+#          mfg-kafka-data volume was formatted with: a lower pin (e.g. 7.9) could
+#          not read that volume. All three are multi-arch (amd64 + arm64, checked
+#          on Docker Hub).
+#      ghcr.io/kafbat/kafka-ui:v1.5.0
+#      Iceberg sink plugin: Apache iceberg-kafka-connect 1.9.2 (see SECTION 4).
+#  PLATFORM: KAFKA_PLATFORM defaults to linux/amd64 (the images already pulled on
+#      this machine are amd64). On Apple silicon set KAFKA_PLATFORM=linux/arm64 in
+#      .env for native speed (needs a fresh pull).
+#
+#  PORTS - no conflicts with the other stacks of this repo
+#      docker-compose.yml (this repo):  5020/5022/3002/3003/8595/8097/9230
+#      ibmas-watsonxdata-dbt:           5010/5012/3001/3000/8082/8585/8080/9200/3306
+#      sibling confluent stack:         29092/28081/28080/28085/28083/28181
+#      THIS FILE uses:                  39092/38081/38080/38083
+#
+#  REQUIRED VARIABLES (set by 03-kafka/kafka-compose; never edit by hand)
+#      KAFKA_MDS_HOST / KAFKA_MDS_HOST_IP       MDS REST route and its address
+#      KAFKA_MINIO_HOST / KAFKA_MINIO_HOST_IP   MinIO route and its address
+#          -> extra_hosts, so the containers reach the cluster routes even when
+#             Docker's own DNS cannot resolve the *.apps wildcard. The IPs are
+#             resolved on the host at start time, not hardcoded.
+#      KAFKA_TRUSTSTORE_PASSWORD                truststore password (default changeit; public CAs only)
+#  Secrets are NOT variables of this file: the MinIO keys and the MDS Authorization
+#  header reach Connect through a read-only mounted file (.state/kafka-secrets,
+#  written by deploy_connectors.sh) and Connect's FileConfigProvider.
+#
+#  NETWORK
+#      Joins the "lakehouse" bridge created by docker-compose.yml (external). Start
+#      the main stack first:  bin/demo docker up
+#
+#  COMPOSE-NATIVE RULES (same as docker-compose.yml)
+#      1. no container_name pins   2. service name + internal port between containers
+#      3. no profiles              4. depends_on with condition: service_healthy
+#      5. least privilege for secrets   6. ports bound to 127.0.0.1 only
+# =============================================================================
+
+name: ibmas-lakehouse-demo-kafka-addon
+
+networks:
+  # Created by docker-compose.yml (project ibmas-lakehouse-demo, network "lakehouse").
+  lakehouse:
+    name: ibmas-lakehouse-demo_lakehouse
+    external: true
+
+volumes:
+  mfg-kafka-data:
+
+services:
+
+# =============================================================================
+#  SECTION 1 - KAFKA (KRaft mode, no ZooKeeper)
+#  Internal: kafka:9092  -  Host: 127.0.0.1:39092
+# =============================================================================
+
+  kafka:
+    image: confluentinc/cp-kafka:8.4.0
+    platform: ${KAFKA_PLATFORM:-linux/amd64}
+    volumes:
+      - mfg-kafka-data:/var/lib/kafka/data
+    environment:
+      CLUSTER_ID: MkU3OEVBNTcwNTJENDM4Qk
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093,EXTERNAL://0.0.0.0:29092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,EXTERNAL://localhost:39092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      # Topics must be created explicitly (03-kafka/create_topics.sh) - no silent creation.
+      # That includes the Iceberg sink's control topic: without it every sink task dies with
+      # "Topic ... not present in metadata" -> "Coordinator unexpectedly terminated".
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    ports:
+      - "127.0.0.1:39092:29092"
+    networks:
+      - lakehouse
+    healthcheck:
+      test: ["CMD", "kafka-topics", "--bootstrap-server", "localhost:9092", "--list"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 30s
+    restart: unless-stopped
+
+# =============================================================================
+#  SECTION 2 - SCHEMA REGISTRY
+#  Internal: schema-registry:8081  -  Host: 127.0.0.1:38081
+# =============================================================================
+
+  schema-registry:
+    image: confluentinc/cp-schema-registry:8.4.0
+    platform: ${KAFKA_PLATFORM:-linux/amd64}
+    depends_on:
+      kafka:
+        condition: service_healthy
+    environment:
+      SCHEMA_REGISTRY_HOST_NAME: schema-registry
+      SCHEMA_REGISTRY_KAFKASTORE_BOOTSTRAP_SERVERS: kafka:9092
+      SCHEMA_REGISTRY_LISTENERS: http://0.0.0.0:8081
+    ports:
+      - "127.0.0.1:38081:8081"
+    networks:
+      - lakehouse
+    healthcheck:
+      # These images ship no curl - probe with a raw TCP socket.
+      test: ["CMD", "bash", "-c",
+             "exec 3<>/dev/tcp/localhost/8081 && printf 'GET /subjects HTTP/1.0\\r\\n\\r\\n' >&3 && head -1 <&3 | grep -q ' 200 '"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    restart: unless-stopped
+
+# =============================================================================
+#  SECTION 3 - KAFBAT UI (OPTIONAL - a topic/connector browser; one small JVM.
+#  Delete this service if you do not want it; nothing depends on it.)
+#  Host: http://127.0.0.1:38080
+# =============================================================================
+
+  kafbat-ui:
+    image: ghcr.io/kafbat/kafka-ui:v1.5.0
+    depends_on:
+      schema-registry:
+        condition: service_healthy
+    environment:
+      KAFKA_CLUSTERS_0_NAME: mfg-lakehouse
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+      KAFKA_CLUSTERS_0_SCHEMAREGISTRY: http://schema-registry:8081
+      KAFKA_CLUSTERS_0_KAFKACONNECT_0_NAME: iceberg-connect
+      KAFKA_CLUSTERS_0_KAFKACONNECT_0_ADDRESS: http://kafka-connect:8083
+      DYNAMIC_CONFIG_ENABLED: "true"
+    ports:
+      - "127.0.0.1:38080:8080"
+    networks:
+      - lakehouse
+    restart: unless-stopped
+
+# =============================================================================
+#  SECTION 4 - KAFKA CONNECT + APACHE ICEBERG SINK
+#  Internal: kafka-connect:8083  -  Host: http://127.0.0.1:38083
+#
+#  PLUGIN: Apache Iceberg Sink Connector 1.9.2, MOUNTED (not installed at start).
+#    03-kafka/kafka-compose downloads the pinned zip from Confluent Hub once
+#    (sha256-checked), unpacks it to 03-kafka/connect-plugins/ (gitignored) and
+#    from then on starts offline and deterministically. Why 1.9.2 and not the
+#    Tabular 0.6.19 jars that used to be committed there:
+#      - 1.9.2 bundles Iceberg 1.9.2 (REST client, S3FileIO); 0.6.19 bundles
+#        Iceberg 1.5.2 and is the last Tabular release (project moved to Apache).
+#      - The old comment blamed 0.6.x for "Coordinator unexpectedly terminated".
+#        That is wrong: 1.9.2 still contains CoordinatorThread and the same
+#        message. It is a SYMPTOM - here it came from the missing control topic
+#        (control-iceberg was never created, broker auto-create is off) and from
+#        a PKIX failure to MinIO (no truststore on this container). Both are
+#        fixed below / in create_topics.sh.
+#      - Key names (iceberg.tables.*, iceberg.control.*, iceberg.catalog.*) were
+#        verified against both jars; the Apache one adds nothing we depend on
+#        except the maintained code path.
+#
+#  ROW METADATA: each connector adds KafkaMetadataTransform (in the plugin's
+#    transforms jar), so the landed tables carry a struct column
+#    _kafka_metadata {topic, partition, offset, timestamp}; the merge job dedupes
+#    on _kafka_metadata.offset. Configured per connector in deploy_connectors.sh.
+#
+#  CONVERTERS: values Avro via Schema Registry (io.confluent AvroConverter ships
+#    in the image), keys StringConverter. Each connector also states them itself.
+#
+#  TLS: the MDS route and the MinIO route are signed by the cluster ingress CA.
+#    JAVA_TOOL_OPTIONS points the JVM at certs/cacerts.jks (built by
+#    03-kafka/build_truststore.sh; contains the full chains of both routes
+#    plus certs/watsonxdata-ca.pem). Verification stays ON.
+#
+#  SECRETS: ../.state/kafka-secrets is mounted read-only; Connect's
+#    FileConfigProvider resolves ${file:/secrets/mds.properties:<key>} in the
+#    connector configs, so no key ever sits in a connector config or the config topic.
+# =============================================================================
+
+  kafka-connect:
+    image: confluentinc/cp-kafka-connect:8.4.0
+    platform: ${KAFKA_PLATFORM:-linux/amd64}
+    depends_on:
+      kafka:
+        condition: service_healthy
+      schema-registry:
+        condition: service_healthy
+    extra_hosts:
+      - "${KAFKA_MDS_HOST:?start via 03-kafka/kafka-compose}:${KAFKA_MDS_HOST_IP:?start via 03-kafka/kafka-compose}"
+      - "${KAFKA_MINIO_HOST:?start via 03-kafka/kafka-compose}:${KAFKA_MINIO_HOST_IP:?start via 03-kafka/kafka-compose}"
+    environment:
+      # Connect worker
+      CONNECT_BOOTSTRAP_SERVERS: kafka:9092
+      CONNECT_REST_PORT: 8083
+      CONNECT_REST_ADVERTISED_HOST_NAME: kafka-connect
+      CONNECT_GROUP_ID: mfg-iceberg-connect
+      CONNECT_CONFIG_STORAGE_TOPIC: _mfg-connect-configs
+      CONNECT_OFFSET_STORAGE_TOPIC: _mfg-connect-offsets
+      CONNECT_STATUS_STORAGE_TOPIC: _mfg-connect-status
+      CONNECT_CONFIG_STORAGE_REPLICATION_FACTOR: 1
+      CONNECT_OFFSET_STORAGE_REPLICATION_FACTOR: 1
+      CONNECT_STATUS_STORAGE_REPLICATION_FACTOR: 1
+      # Worker defaults; deploy_connectors.sh sets the same per connector.
+      CONNECT_KEY_CONVERTER: org.apache.kafka.connect.storage.StringConverter
+      CONNECT_VALUE_CONVERTER: io.confluent.connect.avro.AvroConverter
+      CONNECT_VALUE_CONVERTER_SCHEMA_REGISTRY_URL: http://schema-registry:8081
+      # /usr/share/java = the image's own libs (AvroConverter); /connect-plugins = the mounted sink
+      CONNECT_PLUGIN_PATH: /usr/share/java,/connect-plugins
+      # ${file:/secrets/mds.properties:key} in connector configs
+      CONNECT_CONFIG_PROVIDERS: file
+      CONNECT_CONFIG_PROVIDERS_FILE_CLASS: org.apache.kafka.common.config.provider.FileConfigProvider
+      CONNECT_LOG4J_ROOT_LOGLEVEL: INFO
+      CONNECT_LOG4J_LOGGERS: "org.apache.kafka.connect.runtime.rest=WARN,org.reflections=ERROR"
+      KAFKA_HEAP_OPTS: "-Xms512m -Xmx1g"
+      # Trust the cluster ingress CA for the MDS route and the MinIO route (S3 client).
+      JAVA_TOOL_OPTIONS: >-
+        -Djavax.net.ssl.trustStore=/certs/cacerts.jks
+        -Djavax.net.ssl.trustStorePassword=${KAFKA_TRUSTSTORE_PASSWORD:-changeit}
+        -Djavax.net.ssl.trustStoreType=JKS
+    volumes:
+      - ./connect-plugins/iceberg-kafka-connect-1.9.2:/connect-plugins/iceberg-kafka-connect-1.9.2:ro
+      - ../certs:/certs:ro
+      - ../.state/kafka-secrets:/secrets:ro
+    ports:
+      - "127.0.0.1:38083:8083"
+    networks:
+      - lakehouse
+    healthcheck:
+      # cp-kafka-connect 8.x ships no curl (the old `curl -sf` check failed forever and
+      # showed the container unhealthy although the REST API answered 200).
+      test: ["CMD", "bash", "-c",
+             "exec 3<>/dev/tcp/localhost/8083 && printf 'GET /connectors HTTP/1.0\\r\\n\\r\\n' >&3 && head -1 <&3 | grep -q ' 200 '"]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+      start_period: 90s
+    restart: unless-stopped

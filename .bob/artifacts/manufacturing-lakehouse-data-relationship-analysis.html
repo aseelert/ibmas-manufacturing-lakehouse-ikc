@@ -1,0 +1,350 @@
+
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Manufacturing Lakehouse — Data Relationship Dashboard</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, "Segoe UI", system-ui, sans-serif; font-size: 14px; line-height: 1.6; background: #ffffff; color: #1f2328; }
+  .page { max-width: 960px; margin: 0 auto; padding: 32px 24px 48px; }
+  h1 { font-size: 22px; font-weight: 700; color: #1f2328; margin-bottom: 4px; }
+  .subtitle { font-size: 13px; color: #57606a; margin-bottom: 32px; }
+
+  /* ── Section headers ── */
+  h2 { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #57606a; margin: 32px 0 12px; border-bottom: 1px solid #e5e7eb; padding-bottom: 6px; }
+
+  /* ── KPI row ── */
+  .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 8px; }
+  .kpi { background: #f7f8fa; border: 1px solid #e5e7eb; border-radius: 6px; padding: 14px 16px; }
+  .kpi .val { font-size: 26px; font-weight: 700; color: #1f2328; }
+  .kpi .lbl { font-size: 12px; color: #57606a; margin-top: 2px; }
+  .kpi .src { font-size: 11px; color: #3b82d4; margin-top: 4px; font-style: italic; }
+
+  /* ── Relationship diagram ── */
+  .diagram-box { background: #f7f8fa; border: 1px solid #e5e7eb; border-radius: 6px; padding: 24px; margin-bottom: 8px; }
+  svg text { font-family: -apple-system, "Segoe UI", system-ui, sans-serif; }
+
+  /* ── Result badges ── */
+  .badge { display: inline-block; border-radius: 4px; padding: 2px 8px; font-size: 11px; font-weight: 600; }
+  .badge-green { background: #dcfce7; color: #166534; }
+  .badge-yellow { background: #fef9c3; color: #854d0e; }
+  .badge-red { background: #fee2e2; color: #991b1b; }
+
+  /* ── Relationship table ── */
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  thead th { text-align: left; padding: 8px 10px; background: #f7f8fa; border-bottom: 2px solid #e5e7eb; font-weight: 600; color: #1f2328; font-size: 12px; }
+  tbody td { padding: 8px 10px; border-bottom: 1px solid #f0f1f3; vertical-align: top; }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr:hover td { background: #fafbfc; }
+  .col-key { font-family: "SFMono-Regular", Consolas, monospace; font-size: 12px; color: #1f2328; }
+  .col-match { font-weight: 600; color: #166534; }
+  .col-nomatch { font-weight: 600; color: #991b1b; }
+
+  /* ── Bar chart ── */
+  .bar-row { display: flex; align-items: center; margin-bottom: 6px; font-size: 12px; }
+  .bar-label { width: 120px; color: #57606a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex-shrink: 0; }
+  .bar-track { flex: 1; height: 14px; background: #e5e7eb; border-radius: 3px; overflow: hidden; margin: 0 8px; }
+  .bar-fill { height: 100%; border-radius: 3px; }
+  .bar-val { width: 50px; text-align: right; color: #1f2328; font-weight: 600; flex-shrink: 0; }
+
+  /* ── Two-col grid ── */
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .panel { background: #f7f8fa; border: 1px solid #e5e7eb; border-radius: 6px; padding: 16px 18px; }
+  .panel h3 { font-size: 12px; font-weight: 700; color: #57606a; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 12px; }
+
+  /* ── Source legend ── */
+  .legend { display: flex; gap: 20px; flex-wrap: wrap; margin-bottom: 4px; }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #57606a; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+
+  /* ── Footer ── */
+  .footer { margin-top: 48px; padding-top: 16px; border-top: 1px solid #e5e7eb; text-align: center; font-size: 12px; color: #57606a; }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <h1>Manufacturing Lakehouse — Data Relationship Analysis</h1>
+  <p class="subtitle">Silver layer · catalog: iceberg_data · engine: presto653 · 4 source tables from 2 systems (SAP ERP + BaBtec QM + Machine Telemetry)</p>
+
+  
+  <h2>Dataset Overview</h2>
+  <div class="kpi-row">
+    <div class="kpi">
+      <div class="val">5,552</div>
+      <div class="lbl">Production Orders</div>
+      <div class="src">SAP ERP → silver_production_orders</div>
+    </div>
+    <div class="kpi">
+      <div class="val">66,496</div>
+      <div class="lbl">Operations / Work Steps</div>
+      <div class="src">SAP ERP → silver_operations</div>
+    </div>
+    <div class="kpi">
+      <div class="val">2,329</div>
+      <div class="lbl">Quality Complaints</div>
+      <div class="src">BaBtec QM → silver_complaints</div>
+    </div>
+    <div class="kpi">
+      <div class="val">1,000</div>
+      <div class="lbl">Machine State Events</div>
+      <div class="src">Telemetry → silver_component_states</div>
+    </div>
+  </div>
+
+  
+  <h2>Join Relationship Map</h2>
+  <div class="diagram-box">
+    <svg width="100%" xmlns="http://www.w3.org/2000/svg">
+
+      
+      <rect x="310" y="100" width="220" height="80" rx="6" fill="#dbeafe" stroke="#3b82d4" stroke-width="1.5"></rect>
+      <text x="420" y="133" text-anchor="middle" font-size="12" font-weight="700" fill="#1e40af">silver_production_orders</text>
+      <text x="420" y="150" text-anchor="middle" font-size="11" fill="#1e40af">5,552 orders</text>
+      <text x="420" y="165" text-anchor="middle" font-size="10" fill="#3b82d4">PK: order_number (5,552 distinct)</text>
+
+      
+      <rect x="30" y="100" width="200" height="80" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"></rect>
+      <text x="130" y="133" text-anchor="middle" font-size="12" font-weight="700" fill="#166534">silver_operations</text>
+      <text x="130" y="150" text-anchor="middle" font-size="11" fill="#166534">66,496 rows</text>
+      <text x="130" y="165" text-anchor="middle" font-size="10" fill="#16a34a">FK: order_number → 5,552 distinct</text>
+
+      
+      <rect x="610" y="100" width="210" height="80" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"></rect>
+      <text x="715" y="133" text-anchor="middle" font-size="12" font-weight="700" fill="#166534">silver_complaints</text>
+      <text x="715" y="150" text-anchor="middle" font-size="11" fill="#166534">2,329 rows</text>
+      <text x="715" y="165" text-anchor="middle" font-size="10" fill="#16a34a">FK: order_number → 1,403 distinct</text>
+
+      
+      <rect x="310" y="220" width="220" height="50" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"></rect>
+      <text x="420" y="243" text-anchor="middle" font-size="12" font-weight="700" fill="#92400e">silver_component_states</text>
+      <text x="420" y="259" text-anchor="middle" font-size="11" fill="#92400e">975 machines · no shared key</text>
+
+      
+      <line x1="230" y1="140" x2="308" y2="140" stroke="#16a34a" stroke-width="2" marker-end="url(#arrowGreen)"></line>
+      <text x="268" y="132" text-anchor="middle" font-size="10" fill="#16a34a" font-weight="600">order_number</text>
+      <text x="268" y="145" text-anchor="middle" font-size="9" fill="#166534">12:1 avg ops/order</text>
+
+      
+      <line x1="530" y1="140" x2="608" y2="140" stroke="#16a34a" stroke-width="2" marker-end="url(#arrowGreen)"></line>
+      <text x="568" y="132" text-anchor="middle" font-size="10" fill="#16a34a" font-weight="600">order_number</text>
+      <text x="568" y="145" text-anchor="middle" font-size="9" fill="#166534">100% match</text>
+
+      
+      <line x1="420" y1="180" x2="420" y2="219" stroke="#d97706" stroke-width="1.5"></line>
+      <text x="450" y="208" font-size="9" fill="#92400e">no join key</text>
+
+      
+      <defs>
+        <marker id="arrowGreen">
+          <path d="M0,0 L0,6 L8,3 z" fill="#16a34a"></path>
+        </marker>
+      </defs>
+
+      
+      <text x="420" y="22" text-anchor="middle" font-size="13" font-weight="700" fill="#1f2328">Cross-System Join Graph</text>
+      <text x="420" y="40" text-anchor="middle" font-size="11" fill="#57606a">SAP ERP (blue/green) ↔ BaBtec QM (green) · Telemetry (yellow = isolated)</text>
+
+      
+      <circle cx="60" cy="60" r="5" fill="#16a34a"></circle>
+      <text x="70" y="64" font-size="10" fill="#57606a">✓ Join confirmed (shared order_number)</text>
+      <circle cx="400" cy="60" r="5" fill="#d97706"></circle>
+      <text x="410" y="64" font-size="10" fill="#57606a">○ No shared key (standalone telemetry)</text>
+    </svg>
+  </div>
+
+  
+  <h2>Join Analysis Results</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>From Table (Source System)</th>
+        <th>Join Key</th>
+        <th>To Table</th>
+        <th>Matched Rows</th>
+        <th>Match Rate</th>
+        <th>Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>silver_operations</strong><br /><span style="color:#57606a;font-size:11px">SAP ERP · 66,496 rows</span></td>
+        <td class="col-key">order_number</td>
+        <td><strong>silver_production_orders</strong></td>
+        <td class="col-match">66,496 / 66,496</td>
+        <td class="col-match">100%</td>
+        <td><span class="badge badge-green">✓ Perfect Join</span></td>
+      </tr>
+      <tr>
+        <td><strong>silver_complaints</strong><br /><span style="color:#57606a;font-size:11px">BaBtec QM · 2,329 rows</span></td>
+        <td class="col-key">order_number</td>
+        <td><strong>silver_production_orders</strong></td>
+        <td class="col-match">2,329 / 2,329</td>
+        <td class="col-match">100%</td>
+        <td><span class="badge badge-green">✓ Perfect Join</span></td>
+      </tr>
+      <tr>
+        <td><strong>silver_complaints</strong><br /><span style="color:#57606a;font-size:11px">BaBtec QM · 2,329 rows</span></td>
+        <td class="col-key">order_number</td>
+        <td><strong>silver_operations</strong></td>
+        <td>via production_orders</td>
+        <td>—</td>
+        <td><span class="badge badge-green">✓ Transitive Join</span></td>
+      </tr>
+      <tr>
+        <td><strong>silver_component_states</strong><br /><span style="color:#57606a;font-size:11px">Telemetry · 1,000 rows</span></td>
+        <td class="col-key">component_name<br />state_date</td>
+        <td><strong>Any other table</strong></td>
+        <td class="col-nomatch">0</td>
+        <td class="col-nomatch">0%</td>
+        <td><span class="badge badge-yellow">⚠ Isolated — no shared key</span></td>
+      </tr>
+    </tbody>
+  </table>
+
+  
+  <h2>Key Cardinalities &amp; Domain Details</h2>
+  <div class="two-col">
+
+    <div class="panel">
+      <h3>Production Orders by Plant (SAP)</h3>
+      <div class="bar-row">
+        <div class="bar-label">Plant 4000</div>
+        <div class="bar-track"><div class="bar-fill" style="width:82%;background:#3b82d4"></div></div>
+        <div class="bar-val">2,289</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">Plant 3000</div>
+        <div class="bar-track"><div class="bar-fill" style="width:51%;background:#3b82d4"></div></div>
+        <div class="bar-val">1,414</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">Plant 2000</div>
+        <div class="bar-track"><div class="bar-fill" style="width:39%;background:#3b82d4"></div></div>
+        <div class="bar-val">1,076</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">Plant 1000</div>
+        <div class="bar-track"><div class="bar-fill" style="width:18%;background:#3b82d4"></div></div>
+        <div class="bar-val">495</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">Plant 5000</div>
+        <div class="bar-track"><div class="bar-fill" style="width:8%;background:#3b82d4"></div></div>
+        <div class="bar-val">215</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">Plant 6020</div>
+        <div class="bar-track"><div class="bar-fill" style="width:2%;background:#3b82d4"></div></div>
+        <div class="bar-val">63</div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3>Top Work Centers — Operations (SAP)</h3>
+      <div class="bar-row">
+        <div class="bar-label">I-SMART</div>
+        <div class="bar-track"><div class="bar-fill" style="width:100%;background:#7c5cd8"></div></div>
+        <div class="bar-val">5,419</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">(not set)</div>
+        <div class="bar-track"><div class="bar-fill" style="width:73%;background:#7c5cd8"></div></div>
+        <div class="bar-val">3,976</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">EI-002</div>
+        <div class="bar-track"><div class="bar-fill" style="width:38%;background:#7c5cd8"></div></div>
+        <div class="bar-val">2,046</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">T-BSCH02</div>
+        <div class="bar-track"><div class="bar-fill" style="width:37%;background:#7c5cd8"></div></div>
+        <div class="bar-val">2,007</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">9300</div>
+        <div class="bar-track"><div class="bar-fill" style="width:29%;background:#7c5cd8"></div></div>
+        <div class="bar-val">1,578</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">IR-001</div>
+        <div class="bar-track"><div class="bar-fill" style="width:26%;background:#7c5cd8"></div></div>
+        <div class="bar-val">1,432</div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3>Complaint Categories (BaBtec QM)</h3>
+      <div class="bar-row">
+        <div class="bar-label">Fertigung</div>
+        <div class="bar-track"><div class="bar-fill" style="width:98%;background:#ef4444"></div></div>
+        <div class="bar-val">2,291</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">Logistik</div>
+        <div class="bar-track"><div class="bar-fill" style="width:2%;background:#ef4444"></div></div>
+        <div class="bar-val">38</div>
+      </div>
+      <div style="margin-top:12px;font-size:12px;color:#57606a">
+        <strong>670</strong> unique complaint numbers  | 
+        <strong>191</strong> distinct article numbers (SKO/Artikel)<br />
+        <strong>1,403</strong> distinct order_numbers referenced<br />
+        Complaints link directly back to SAP production orders via <code style="font-size:11px;background:#e5e7eb;padding:1px 4px;border-radius:3px">order_number</code>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3>Machine State Telemetry</h3>
+      <div style="margin-bottom:10px">
+        <span style="font-size:24px;font-weight:700">975</span>
+        <span style="font-size:13px;color:#57606a;margin-left:6px">unique machines (component_name)</span>
+      </div>
+      <div style="margin-bottom:6px;font-size:12px;color:#57606a">1 state category observed: <strong style="color:#1f2328">OTHER</strong> (344 records in sample)</div>
+      <div style="margin-bottom:6px;font-size:12px;color:#57606a">State fields: <code style="font-size:11px;background:#e5e7eb;padding:1px 4px;border-radius:3px">state_start_ts</code>, <code style="font-size:11px;background:#e5e7eb;padding:1px 4px;border-radius:3px">state_end_ts</code>, <code style="font-size:11px;background:#e5e7eb;padding:1px 4px;border-radius:3px">is_productive</code>, <code style="font-size:11px;background:#e5e7eb;padding:1px 4px;border-radius:3px">is_downtime</code></div>
+      <div style="padding:8px 10px;background:#fef9c3;border:1px solid #fde68a;border-radius:4px;font-size:12px;color:#854d0e;margin-top:8px">
+        <strong>⚠ No foreign key to SAP.</strong> Machine names (e.g. "Montgomery Ltd") are company/asset identifiers — not order numbers or article numbers. Cross-system join requires a bridge table mapping machines → production orders.
+      </div>
+    </div>
+  </div>
+
+  
+  <h2>End-to-End Flow: Fertigung Request → SKO / Article</h2>
+  <div style="background:#f7f8fa;border:1px solid #e5e7eb;border-radius:6px;padding:20px 24px">
+    <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:0;text-align:center;align-items:center">
+      <div style="padding:12px 8px;background:#dbeafe;border:1px solid #3b82d4;border-radius:6px">
+        <div style="font-size:11px;font-weight:700;color:#1e40af;text-transform:uppercase">Production Order</div>
+        <div style="font-size:10px;color:#3b82d4;margin-top:4px">silver_production_orders</div>
+        <div style="font-size:10px;color:#57606a;margin-top:4px">5,552 orders · 6 plants</div>
+        <div style="font-size:10px;font-weight:600;color:#1f2328;margin-top:4px">KEY: order_number</div>
+      </div>
+      <div style="font-size:18px;color:#16a34a;font-weight:700;text-align:center">→</div>
+      <div style="padding:12px 8px;background:#dcfce7;border:1px solid #16a34a;border-radius:6px">
+        <div style="font-size:11px;font-weight:700;color:#166534;text-transform:uppercase">Operations</div>
+        <div style="font-size:10px;color:#16a34a;margin-top:4px">silver_operations</div>
+        <div style="font-size:10px;color:#57606a;margin-top:4px">66,496 steps · 12 avg/order</div>
+        <div style="font-size:10px;font-weight:600;color:#1f2328;margin-top:4px">FK: order_number</div>
+      </div>
+      <div style="font-size:18px;color:#16a34a;font-weight:700;text-align:center">←</div>
+      <div style="padding:12px 8px;background:#dcfce7;border:1px solid #16a34a;border-radius:6px">
+        <div style="font-size:11px;font-weight:700;color:#166534;text-transform:uppercase">Complaints (BaBtec)</div>
+        <div style="font-size:10px;color:#16a34a;margin-top:4px">silver_complaints</div>
+        <div style="font-size:10px;color:#57606a;margin-top:4px">2,329 complaints · 191 articles</div>
+        <div style="font-size:10px;font-weight:600;color:#1f2328;margin-top:4px">FK: order_number · article_number</div>
+      </div>
+    </div>
+    <div style="margin-top:16px;font-size:12px;color:#57606a;line-height:1.8">
+      <strong style="color:#1f2328">Key insight:</strong>
+      The <code style="font-size:11px;background:#e5e7eb;padding:1px 4px;border-radius:3px">order_number</code> (format: <code style="font-size:11px;background:#e5e7eb;padding:1px 4px;border-radius:3px">sdv-id-XXXXXX</code>) is the master join key across all 3 SAP/BaBtec tables.
+      Every single complaint row (2,329/2,329, <strong>100%</strong>) maps to a production order. Every operation row (66,496/66,496, <strong>100%</strong>) maps to a production order.
+      The <code style="font-size:11px;background:#e5e7eb;padding:1px 4px;border-radius:3px">article_number</code> in complaints (191 distinct SKOs) is the product/article identifier from BaBtec — this is the <em>Artikel</em> or <em>SKO</em> dimension.
+      The <strong>Fertigung</strong> category (98.4% of complaints) confirms most quality issues originate from the manufacturing floor, not logistics.
+      <br /><br />
+      <strong style="color:#d97706">⚠ component_states is isolated:</strong> Machine telemetry uses a company name as identifier, not an order number. A bridge/dimension table (machine → plant/work_center) is needed to connect telemetry to SAP operations.
+    </div>
+  </div>
+
+  <div class="footer">Made with IBM Bob</div>
+</div>
+</body>
+</html>

@@ -1,0 +1,366 @@
+{
+ "rationale": "DESIGN BASIS. Every regex below was run against the actual seed CSVs (5,552 orders / 66,496 operations / 2,329 complaints / 1,000 state intervals) and matches 100% of non-null values; every XML Definition was parsed with an XML parser; every ColumnNameRegularExpression was run against the real raw CSV headers plus all 217 medallion columns to confirm it reaches every layer where the column survives and nothing else. Nothing here is proposed on inference alone.\n\nTHE RANGE REQUIREMENT \u2014 WHAT I DID INSTEAD, AND WHY. The brief asks for \"a RANGE where the column is numeric and bounded.\" The dataclass research is authoritative and unambiguous that CPD 5.3 has no numeric range classifier of any kind: the only range-like element is DataLengthFilter, which bounds the LENGTH of the value string, not its magnitude. Inventing a <RangeClassifier> would produce XML that imports and publishes cleanly while classifying nothing \u2014 the exact silent-failure mode that already broke the current file. So the three bounded numeric columns encode their range as a value regex, which the research names as the only supported route, and each says so in its own description: MFG Werksnummer as a six-value enumeration (1000|2000|3000|4000|5000|6020); MFG Prueflos as ^(?:0|6[7-9][0-9]{4}|7[01][0-9]{4})$, lexically bounding 600000\u2013719999 around the observed 679854\u2013710469 plus the sentinel 0; MFG Artikelnummer as ^(?:[2-9][0-9]{5}|99999999)$, bounding 200000\u2013999999 around the observed 206932\u2013900843 plus the 99999999 sentinel. Genuine magnitude constraints (scrap ratio 0..1, completion ratio 0..1) are NOT data classes here at all \u2014 see excluded.\n\nFOUR LIVE DEFECTS FIXED. (1) Element name: every row of the current file uses <RegularExpressionClassifier>, which appears in no IBM schema or export example; all 18 rows here use the documented <RegexClassifier><RegularExpression>. (2) MFG Order Number's ^sdv-id-[0-9]+$ matches zero of 5,552 rows \u2014 the suffix is six mixed-case letters; replaced with ^sdv-id-[A-Za-z]{6}$, verified 74,377/74,377 across all three columns that carry it. (3) MFG Operating State listed 14 of 34 real states and omitted the trailing-space variant present in 127 of 1,000 raw rows; replaced with the full 34-value alternation plus a trailing \" ?\". (4) Every alternation in the current file uses capturing groups, which IBM says break masking and masked-data preview; all groups here are (?:...).\n\nMATCHING-METHOD DISCIPLINE. ColumnNameFilter is an AND pre-filter, not an OR \u2014 a column whose name misses the alternation is never value-tested. So every column-name regex carries the inline (?i) flag (IBM's own shipped classes do; there is no implicit case-insensitivity) and enumerates all four naming layers: camelCase German raw (AuftragsNummer, WerksNummer, VerantwortlicherZumArbeitsplatz), lowercase German bronze, snake_case English silver, and the re-prefixed gold forms (order_plant_id, order_uom, order_type). Value regexes carry no (?i) \u2014 IBM specifies JavaScript format for those, where inline flags are invalid \u2014 and are all explicitly anchored, since implicit anchoring is not documented.\n\nTWO CONFIRMED COLLISIONS, STATED IN THE ARTIFACTS THEMSELVES. I measured them rather than assuming: 2,604 of 2,605 Prueflos values match the Artikelnummer regex, and 143 of 191 Artikelnummer values match the Prueflos regex; the Werksnummer regex also matches Vorgangsnummer values 1000/2000/3000/4000/5000. For all three, the ColumnNameFilter is the sole discriminator, and each description says exactly that so nobody later widens the filter believing the values are self-identifying.\n\nTWO COLUMN-NAME-ONLY CLASSES, NOT WEAK REGEXES. The brief forbids non-distinctive regexes. Rather than ship a useless ^[0-9]{1,3}$ for the person keys, MFG Personalschluessel and MFG Reklamationsgrund use IBM's documented \"Other matching criteria\" method \u2014 ColumnNameFilter and DataTypeFilter with NO value classifier, which classifies on column name alone. This is a different matching method, not a weak regex. It matters because it is the only reliable enforcement hook: a data protection rule keyed on the Data class predicate needs only profiling, whereas the Classification predicate additionally needs an enrichment setting nobody has verified on this cluster.\n\nDELIBERATE ENGINEERING HEDGES. Numeric-to-string coercion is documented as unknown \u2014 whether an Iceberg BIGINT 1000 reaches the classifier as \"1000\" or \"1000.0\" is untested \u2014 so the three numeric classes accept an optional (?:\\.0+)? tail (Artikelnummer genuinely needs it: silver casts double to varchar, producing \"690521.0\") and declare BOTH numeric and string DataTypeFilter elements, so a raw-layer varchar column is not excluded by the pre-filter. Umlauts in value regexes are encoded as wildcards (Angerm.{1,2}nde, PR.{1,2}F) so the classes survive a bad encoding round-trip; both forms verify at 100%. DataLengthFilter is applied only to string columns with stable observed lengths and deliberately omitted from the three numeric classes, where a \".0\" rendering would push the value past a tight maxLength and silently kill the class.\n\nVALUELISTCLASSIFIER CONSIDERED AND REJECTED. It is the documented idiomatic form for small code lists, but its \"Whole words\" and \"Exact spacing\" toggles have no published XML representation, so substring matches cannot be ruled out \u2014 fatal for two-letter codes like ST and SA, and for OTHER as a substring of OTHERPROG. Anchored regex is deterministic; I used it uniformly.\n\nPRIORITY AND THRESHOLD. priority=\"100\" on all 18 \u2014 higher wins, IBM built-ins sit in the low tens (its own export example is 12), so 100 outranks everything without being arbitrary. No confidenceThreshold override is set anywhere, because every value regex measures 100% against the 75% project default; adding a lowered threshold would be unearned.\n\nDEPENDENCIES THE IMPORT MUST SATISFY. (a) Related Terms and Classifications reference artifacts that must EXIST AND BE PUBLISHED first, or the import succeeds and silently drops the links with GIM00015E. The term paths use the domain analyst's business-domain category model (Fertigung / Qualit\u00e4t / Anlagen & Maschinenzustand / Organisation & Stammdaten / Kennzahlen & Analytik), not the current source-system categories \u2014 if that model is not adopted, every Related Terms path here must be rewritten. The classification names are the PII analyst's set (Intern, Vertraulich, Personenbezogen, Beschaeftigtendaten, Freitext Pruefung erforderlich). (b) Definition values below are RAW XML: a CSV writer must apply RFC 4180 quoting, doubling each internal double quote. Do not pre-double them. (c) MFG Personalschluessel has two continuation rows (blank Name/Artifact Type/Category) carrying its second classification and second related term \u2014 comma-separating them in one cell yields GIM00015E. (d) One thing to verify empirically before trusting the whole set, per the research: create one throwaway data class in the IKC UI, export it, and confirm this cluster's export really uses RegexClassifier and accepts (?i) in the column-name regex.\n\nNAMING. Data class names are ASCII (Abteilungsschluessel, Prueflos, Fehlerartschluessel) \u2014 the ue/ss transliteration is standard in SAP and German industrial IT, and it removes an encoding round-trip risk from a string that is repeated inside the XML Definition. Business term names in the Related Terms paths keep their umlauts, since those are the reader-facing artifacts.",
+ "rows": [
+  {
+   "Name": "MFG Fertigungsauftragsnummer",
+   "Artifact Type": "data_class",
+   "Category": "Manufacturing Lakehouse >> Organisation & Stammdaten",
+   "Description": "SAP-Fertigungsauftragsnummer im Format sdv-id- plus sechs Buchstaben (13 Zeichen). Einziger Schluessel, der SAP-Auftragskopf, Arbeitsvorgang und Babtec-Reklamation verbindet. Verifiziert: 74.377 von 74.377 Werten in AuftragsNummer, FAUF und order_number.",
+   "Tags": "schluesselfeld",
+   "Classifications": "Intern",
+   "Related Terms": "Manufacturing Lakehouse >> Organisation & Stammdaten >> Fertigungsauftragsnummer",
+   "Enabled": "TRUE",
+   "Definition": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><DataClasses xmlns=\"http://www.ibm.com/infosphere/ia/classification/DataclassesDefinition\"><DataClass id=\"MFG_Fertigungsauftragsnummer\" name=\"MFG Fertigungsauftragsnummer\" description=\"SAP Fertigungsauftragsnummer \u2014 13 Zeichen, Praefix sdv-id- plus 6 Buchstaben. Einziger Schluessel, der SAP-Auftragskopf, Arbeitsvorgang und Babtec-Reklamation verbindet.\" example=\"sdv-id-UKGzHC\" priority=\"100\" active=\"true\" provider=\"CUSTOM\"><RegexClassifier><RegularExpression><![CDATA[^sdv-id-[A-Za-z]{6}$]]></RegularExpression></RegexClassifier><DataTypeFilter><LogicalDataType>string</LogicalDataType></DataTypeFilter><DataLengthFilter minLength=\"13\" maxLength=\"13\"/><ColumnNameFilter><ColumnNameRegularExpression><![CDATA[^(?i)(?:auftragsnummer|fauf|order_number)$]]></ColumnNameRegularExpression></ColumnNameFilter></DataClass></DataClasses>"
+  },
+  {
+   "Name": "MFG Werksnummer",
+   "Artifact Type": "data_class",
+   "Category": "Manufacturing Lakehouse >> Organisation & Stammdaten",
+   "Description": "SAP-Werksschluessel des manufacturing site. Geschlossene Codeliste mit sechs Werten: 1000, 2000, 3000, 4000, 5000, 6020. Der Wertebereich ist als Aufzaehlung kodiert, weil CPD 5.3 keinen numerischen Bereichsklassifikator besitzt. ACHTUNG: die Werte 1000 bis 5000 kommen auch als Vorgangsnummern vor \u2014 der Spaltennamenfilter ist zwingend erforderlich.",
+   "Tags": "stammdaten",
+   "Classifications": "Intern",
+   "Related Terms": "Manufacturing Lakehouse >> Organisation & Stammdaten >> Werk",
+   "Enabled": "TRUE",
+   "Definition": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><DataClasses xmlns=\"http://www.ibm.com/infosphere/ia/classification/DataclassesDefinition\"><DataClass id=\"MFG_Werksnummer\" name=\"MFG Werksnummer\" description=\"SAP-Werksschluessel des manufacturing site. Geschlossene Codeliste mit sechs Werten (1000, 2000, 3000, 4000, 5000, 6020) \u2014 keine Messgroesse, sondern ein Schluessel. Der Wertebereich ist als Aufzaehlung kodiert, weil CPD 5.3 keinen numerischen Bereichsklassifikator kennt.\" example=\"4000\" priority=\"100\" active=\"true\" provider=\"CUSTOM\"><RegexClassifier><RegularExpression><![CDATA[^(?:1000|2000|3000|4000|5000|6020)(?:\\.0+)?$]]></RegularExpression></RegexClassifier><DataTypeFilter><LogicalDataType>numeric</LogicalDataType></DataTypeFilter><DataTypeFilter><LogicalDataType>string</LogicalDataType></DataTypeFilter><ColumnNameFilter><ColumnNameRegularExpression><![CDATA[^(?i)(?:werk|werksnummer|plant_id|order_plant_id)$]]></ColumnNameRegularExpression></ColumnNameFilter></DataClass></DataClasses>"
+  },
+  {
+   "Name": "MFG Auftragsart",
+   "Artifact Type": "data_class",
+   "Category": "Manufacturing Lakehouse >> Fertigung",
+   "Description": "SAP-Auftragsart: PP01 Serienfertigung (71 % der Auftraege), BP01/BP02/BP03 Musterbau, RP02 Nacharbeit. Geschlossene Codeliste mit fuenf Werten. Staerkster Unterscheidungsfaktor im Auftragsbestand \u2014 Kennzahlen nur innerhalb einer Auftragsart vergleichen.",
+   "Tags": "fertigung",
+   "Classifications": "Intern",
+   "Related Terms": "Manufacturing Lakehouse >> Fertigung >> Auftragsart",
+   "Enabled": "TRUE",
+   "Definition": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><DataClasses xmlns=\"http://www.ibm.com/infosphere/ia/classification/DataclassesDefinition\"><DataClass id=\"MFG_Auftragsart\" name=\"MFG Auftragsart\" description=\"SAP-Auftragsart: PP01 Serienfertigung, BP01/BP02/BP03 Musterbau, RP02 Nacharbeit. Geschlossene Codeliste mit fuenf Werten.\" example=\"PP01\" priority=\"100\" active=\"true\" provider=\"CUSTOM\"><RegexClassifier><RegularExpression><![CDATA[^(?:BP01|BP02|BP03|PP01|RP02)$]]></RegularExpression></RegexClassifier><DataTypeFilter><LogicalDataType>string</LogicalDataType></DataTypeFilter><DataLengthFilter minLength=\"4\" maxLength=\"4\"/><ColumnNameFilter><ColumnNameRegularExpression><![CDATA[^(?i)(?:auftragsart|order_type)$]]></ColumnNameRegularExpression></ColumnNameFilter></DataClass></DataClasses>"
+  },
+  {
+   "Name": "MFG Basismengeneinheit",
+   "Artifact Type": "data_class",
+   "Category": "Manufacturing Lakehouse >> Organisation & Stammdaten",
+   "Description": "SAP-Mengeneinheit (MEINS): ST Stueck, KG Kilogramm, LE Ladeeinheit, SA Satz. Gilt gleichermassen fuer Auftrags- und Vorgangsmengen. Mengen duerfen nur innerhalb einer Einheit summiert werden. Zwei Grossbuchstaben sind fuer sich nicht unterscheidend \u2014 der Spaltennamenfilter traegt die Klasse.",
+   "Tags": "stammdaten",
+   "Classifications": "Intern",
+   "Related Terms": "Manufacturing Lakehouse >> Organisation & Stammdaten >> Basismengeneinheit",
+   "Enabled": "TRUE",
+   "Definition": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><DataClasses xmlns=\"http://www.ibm.com/infosphere/ia/classification/DataclassesDefinition\"><DataClass id=\"MFG_Basismengeneinheit\" name=\"MFG Basismengeneinheit\" description=\"SAP-Mengeneinheit (MEINS): ST Stueck, KG Kilogramm, LE Ladeeinheit, SA Satz. Mengen duerfen nur innerhalb einer Einheit summiert werden.\" example=\"ST\" priority=\"100\" active=\"true\" provider=\"CUSTOM\"><RegexClassifier><RegularExpression><![CDATA[^(?:ST|KG|LE|SA)$]]></RegularExpression></RegexClassifier><DataTypeFilter><LogicalDataType>string</LogicalDataType></DataTypeFilter><DataLengthFilter minLength=\"2\" maxLength=\"2\"/><ColumnNameFilter><ColumnNameRegularExpression><![CDATA[^(?i)(?:basismengeneinheit|mengeneinheitzumvorgang|unit_of_measure|operation_uom|order_uom)$]]></ColumnNameRegularExpression></ColumnNameFilter></DataClass></DataClasses>"
+  },
+  {
+   "Name": "MFG Prueflos",
+   "Artifact Type": "data_class",
+   "Category": "Manufacturing Lakehouse >> Organisation & Stammdaten",
+   "Description": "SAP-QM-Prueflosnummer zum Fertigungsauftrag. Wertebereich 679854 bis 710469, zusaetzlich der Sentinel 0 fuer \"kein Prueflos angelegt\" (23,4 % der Auftraege). Bereich als Regex kodiert (600000-719999), da CPD 5.3 keinen Bereichsklassifikator besitzt. ACHTUNG: 2.604 von 2.605 Prueflos-Werten passen auch auf MFG Artikelnummer \u2014 der Spaltennamenfilter ist das einzige unterscheidende Kriterium.",
+   "Tags": "stammdaten",
+   "Classifications": "Intern",
+   "Related Terms": "Manufacturing Lakehouse >> Organisation & Stammdaten >> Pr\u00fcflos",
+   "Enabled": "TRUE",
+   "Definition": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><DataClasses xmlns=\"http://www.ibm.com/infosphere/ia/classification/DataclassesDefinition\"><DataClass id=\"MFG_Prueflos\" name=\"MFG Prueflos\" description=\"SAP-QM-Prueflosnummer zum Fertigungsauftrag. Wertebereich 679854 bis 710469, zusaetzlich der Sentinel 0 fuer &quot;kein Prueflos angelegt&quot; (23,4 % der Auftraege). Der Bereich ist als Regex kodiert (600000-719999), da CPD 5.3 keinen Bereichsklassifikator besitzt. ACHTUNG: der Wertebereich ueberschneidet sich mit MFG Artikelnummer \u2014 der Spaltennamenfilter ist das einzige unterscheidende Kriterium.\" example=\"709966\" priority=\"100\" active=\"true\" provider=\"CUSTOM\"><RegexClassifier><RegularExpression><![CDATA[^(?:0|6[7-9][0-9]{4}|7[01][0-9]{4})(?:\\.0+)?$]]></RegularExpression></RegexClassifier><DataTypeFilter><LogicalDataType>numeric</LogicalDataType></DataTypeFilter><DataTypeFilter><LogicalDataType>string</LogicalDataType></DataTypeFilter><ColumnNameFilter><ColumnNameRegularExpression><![CDATA[^(?i)(?:prueflos|inspection_lot)$]]></ColumnNameRegularExpression></ColumnNameFilter></DataClass></DataClasses>"
+  },
+  {
+   "Name": "MFG Reklamationsnummer",
+   "Artifact Type": "data_class",
+   "Category": "Manufacturing Lakehouse >> Qualit\u00e4t",
+   "Description": "Babtec-Vorgangsnummer einer Reklamation im Format REK-JJJJ-NNNNN. Kennzeichnet einen Vorgang, NICHT eine Zeile: 670 Vorgaenge auf 2.329 Positionen (rund 3,5 Positionen je Vorgang) \u2014 Reklamationen immer mit COUNT(DISTINCT) zaehlen. Verifiziert: 2.329 von 2.329 Werten.",
+   "Tags": "qualitaet",
+   "Classifications": "Intern",
+   "Related Terms": "Manufacturing Lakehouse >> Qualit\u00e4t >> Reklamationsnummer",
+   "Enabled": "TRUE",
+   "Definition": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><DataClasses xmlns=\"http://www.ibm.com/infosphere/ia/classification/DataclassesDefinition\"><DataClass id=\"MFG_Reklamationsnummer\" name=\"MFG Reklamationsnummer\" description=\"Babtec-Vorgangsnummer einer Reklamation im Format REK-JJJJ-NNNNN. Kennzeichnet einen Vorgang, NICHT eine Zeile: 670 Vorgaenge auf 2.329 Positionen (rund 3,5 Positionen je Vorgang) \u2014 Reklamationen immer mit COUNT(DISTINCT) zaehlen.\" example=\"REK-2026-04664\" priority=\"100\" active=\"true\" provider=\"CUSTOM\"><RegexClassifier><RegularExpression><![CDATA[^REK-20[0-9]{2}-[0-9]{5}$]]></RegularExpression></RegexClassifier><DataTypeFilter><LogicalDataType>string</LogicalDataType></DataTypeFilter><DataLengthFilter minLength=\"14\" maxLength=\"14\"/><ColumnNameFilter><ColumnNameRegularExpression><![CDATA[^(?i)(?:rek_vorgang_nr|complaint_number)$]]></ColumnNameRegularExpression></ColumnNameFilter></DataClass></DataClasses>"
+  },
+  {
+   "Name": "MFG Reklamationsstatus",
+   "Artifact Type": "data_class",
+   "Category": "Manufacturing Lakehouse >> Qualit\u00e4t",
+   "Description": "Bearbeitungsstatus einer Babtec-Reklamation. Geschlossene Codeliste mit zwei Werten: Abgeschlossen (1.260) oder In Bearbeitung (1.069). Grundlage des abgeleiteten Kennzeichens is_open in der Silver-Schicht.",
+   "Tags": "qualitaet",
+   "Classifications": "Intern",
+   "Related Terms": "Manufacturing Lakehouse >> Qualit\u00e4t >> Reklamationsstatus",
+   "Enabled": "TRUE",
+   "Definition": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><DataClasses xmlns=\"http://www.ibm.com/infosphere/ia/classification/DataclassesDefinition\"><DataClass id=\"MFG_Reklamationsstatus\" name=\"MFG Reklamationsstatus\" description=\"Bearbeitungsstatus einer Babtec-Reklamation. Geschlossene Codeliste: Abgeschlossen oder In Bearbeitung.\" example=\"Abgeschlossen\" priority=\"100\" active=\"true\" provider=\"CUSTOM\"><RegexClassifier><RegularExpression><![CDATA[^(?:Abgeschlossen|In Bearbeitung)$]]></RegularExpression></RegexClassifier><DataTypeFilter><LogicalDataType>string</LogicalDataType></DataTypeFilter><DataLengthFilter minLength=\"13\" maxLength=\"14\"/><ColumnNameFilter><ColumnNameRegularExpression><![CDATA[^(?i)(?:rek_status|complaint_status)$]]></ColumnNameRegularExpression></ColumnNameFilter></DataClass></DataClasses>"
+  },
+  {
+   "Name": "MFG Reklamationsart",
+   "Artifact Type": "data_class",
+   "Category": "Manufacturing Lakehouse >> Qualit\u00e4t",
+   "Description": "Reklamationskategorie aus Babtec: Fertigung oder Logistik. Stark unparitaetisch verteilt (2.291 zu 38, also 98,4 % Fertigung) \u2014 als Codeliste zu regeln, aber nicht als Analysedimension zu verwenden.",
+   "Tags": "qualitaet",
+   "Classifications": "Intern",
+   "Related Terms": "Manufacturing Lakehouse >> Qualit\u00e4t >> Reklamationsart",
+   "Enabled": "TRUE",
+   "Definition": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><DataClasses xmlns=\"http://www.ibm.com/infosphere/ia/classification/DataclassesDefinition\"><DataClass id=\"MFG_Reklamationsart\" name=\"MFG Reklamationsart\" description=\"Reklamationskategorie aus Babtec: Fertigung oder Logistik. Stark unparitaetisch verteilt (98,4 % Fertigung) \u2014 als Codeliste zu regeln, nicht als Analysedimension zu verwenden.\" example=\"Fertigung\" priority=\"100\" active=\"true\" provider=\"CUSTOM\"><RegexClassifier><RegularExpression><![CDATA[^(?:Fertigung|Logistik)$]]></RegularExpression></RegexClassifier><DataTypeFilter><LogicalDataType>string</LogicalDataType></DataTypeFilter><DataLengthFilter minLength=\"8\" maxLength=\"9\"/><ColumnNameFilter><ColumnNameRegularExpression><![CDATA[^(?i)(?:rekt_bez|complaint_category)$]]></ColumnNameRegularExpression></ColumnNameFilter></DataClass></DataClasses>"
+  },
+  {
+   "Name": "MFG Fehlerartschluessel",
+   "Artifact Type": "data_class",
+   "Category": "Manufacturing Lakehouse >> Qualit\u00e4t",
+   "Description": "Fehlerhauptcode aus dem Babtec-Fehlerkatalog, 70 Auspraegungen in drei Familien: Praefix-Codes (NKF-01, SU-06, PRUEF-08), L/R-Codes (L020, R130) und rein numerische Codes (020, 999, 1002). Verifiziert: 2.326 von 2.326 Werten. Die numerische Familie ist fuer sich nicht unterscheidend \u2014 der Spaltennamenfilter traegt die Klasse.",
+   "Tags": "qualitaet",
+   "Classifications": "Vertraulich",
+   "Related Terms": "Manufacturing Lakehouse >> Qualit\u00e4t >> Fehlerart",
+   "Enabled": "TRUE",
+   "Definition": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><DataClasses xmlns=\"http://www.ibm.com/infosphere/ia/classification/DataclassesDefinition\"><DataClass id=\"MFG_Fehlerartschluessel\" name=\"MFG Fehlerartschluessel\" description=\"Fehlerhauptcode aus dem Babtec-Fehlerkatalog, 70 Auspraegungen in drei Familien: Praefix-Codes (NKF-01, SU-06, PRUEF-08), L/R-Codes (L020, R130) und numerische Codes (020, 999, 1002). Die numerische Familie ist fuer sich nicht unterscheidend \u2014 der Spaltennamenfilter traegt die Klasse.\" example=\"NKF-01\" priority=\"100\" active=\"true\" provider=\"CUSTOM\"><RegexClassifier><RegularExpression><![CDATA[^(?:(?:BF|BG|BO|IR|NKF|PR.{1,2}F|RF|SO|SU|TR)-[0-9]{2}|[LR][0-9]{3}|[0-9]{3,4})$]]></RegularExpression></RegexClassifier><DataTypeFilter><LogicalDataType>string</LogicalDataType></DataTypeFilter><DataLengthFilter minLength=\"3\" maxLength=\"7\"/><ColumnNameFilter><ColumnNameRegularExpression><![CDATA[^(?i)(?:fh_mc|failure_mode_code)$]]></ColumnNameRegularExpression></ColumnNameFilter></DataClass></DataClasses>"
+  },
+  {
+   "Name": "MFG Artikelnummer",
+   "Artifact Type": "data_class",
+   "Category": "Manufacturing Lakehouse >> Organisation & Stammdaten",
+   "Description": "Sachnummer des reklamierten Teils aus Babtec. Wertebereich 206932 bis 900843 (sechsstellig), zusaetzlich der Sentinel 99999999 fuer \"Artikel nicht angegeben\" (10 Zeilen). Die Silver-Schicht castet double nach varchar, daher die optionale Endung .0. ACHTUNG: 143 von 191 Artikelnummern passen auch auf MFG Prueflos \u2014 der Spaltennamenfilter ist das einzige unterscheidende Kriterium. Nur in Babtec vorhanden: Ausschuss je Artikel ist nicht auswertbar.",
+   "Tags": "stammdaten",
+   "Classifications": "Vertraulich",
+   "Related Terms": "Manufacturing Lakehouse >> Organisation & Stammdaten >> Artikelnummer",
+   "Enabled": "TRUE",
+   "Definition": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><DataClasses xmlns=\"http://www.ibm.com/infosphere/ia/classification/DataclassesDefinition\"><DataClass id=\"MFG_Artikelnummer\" name=\"MFG Artikelnummer\" description=\"Sachnummer des reklamierten Teils aus Babtec. Wertebereich 206932 bis 900843 (6-stellig), zusaetzlich der Sentinel 99999999 fuer &quot;Artikel nicht angegeben&quot;. Silver castet double nach varchar, daher die optionale Endung .0. ACHTUNG: ueberschneidet sich im Wertebereich mit MFG Prueflos \u2014 der Spaltennamenfilter ist das einzige unterscheidende Kriterium.\" example=\"683362\" priority=\"100\" active=\"true\" provider=\"CUSTOM\"><RegexClassifier><RegularExpression><![CDATA[^(?:[2-9][0-9]{5}|99999999)(?:\\.0+)?$]]></RegularExpression></RegexClassifier><DataTypeFilter><LogicalDataType>numeric</LogicalDataType></DataTypeFilter><DataTypeFilter><LogicalDataType>string</LogicalDataType></DataTypeFilter><ColumnNameFilter><ColumnNameRegularExpression><![CDATA[^(?i)(?:art_nr|article_number)$]]></ColumnNameRegularExpression></ColumnNameFilter></DataClass></DataClasses>"
+  },
+  {
+   "Name": "MFG Abteilungsschluessel",
+   "Artifact Type": "data_class",
+   "Category": "Manufacturing Lakehouse >> Organisation & Stammdaten",
+   "Description": "Manufacturing-Abteilungsschluessel im Format AAAUx-yy. Deckt drei Rollen ab: erstellende Abteilung (39 Auspraegungen), QM-Abteilung (6) und CoC-Schluessel (14). Verifiziert: 6.837 von 6.837 Werten ueber alle drei Spalten. Organisationsschluessel, kein Personenbezug \u2014 bewusst NICHT als personenbezogen klassifiziert.",
+   "Tags": "organisation",
+   "Classifications": "Intern",
+   "Related Terms": "Manufacturing Lakehouse >> Organisation & Stammdaten >> Abteilung",
+   "Enabled": "TRUE",
+   "Definition": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><DataClasses xmlns=\"http://www.ibm.com/infosphere/ia/classification/DataclassesDefinition\"><DataClass id=\"MFG_Abteilungsschluessel\" name=\"MFG Abteilungsschluessel\" description=\"Manufacturing-Abteilungsschluessel im Format AAAUx-yy. Deckt die erstellende Abteilung (39 Auspraegungen), die QM-Abteilung (6) und den CoC-Schluessel (14) ab. Organisationsschluessel \u2014 kein Personenbezug.\" example=\"AAAUB-EEE\" priority=\"100\" active=\"true\" provider=\"CUSTOM\"><RegexClassifier><RegularExpression><![CDATA[^AAAU[BFT]-[A-H]{1,3}$]]></RegularExpression></RegexClassifier><DataTypeFilter><LogicalDataType>string</LogicalDataType></DataTypeFilter><DataLengthFilter minLength=\"7\" maxLength=\"9\"/><ColumnNameFilter><ColumnNameRegularExpression><![CDATA[^(?i)(?:abteilung_ersteller|abteilung_ersteller_coc|abteilung_qmanager|creating_department|quality_manager_department)$]]></ColumnNameRegularExpression></ColumnNameFilter></DataClass></DataClasses>"
+  },
+  {
+   "Name": "MFG Reklamationsstandort",
+   "Artifact Type": "data_class",
+   "Category": "Manufacturing Lakehouse >> Organisation & Stammdaten",
+   "Description": "Manufacturing-Standort, an dem die Reklamation erfasst wurde: Angermuende, Querfurt (74 % aller Faelle), Scheinfeld oder Wismar. Trotz des Feldnamens BENUTZER_STANDORT handelt es sich um Werksorte, nicht um Personendaten. Der Standort wird in Babtec unabhaengig vom SAP-Werk gefuehrt; eine Zuordnung zwischen beiden existiert in den Daten NICHT \u2014 Standort- und Werkszahlen duerfen nicht gleichgesetzt werden.",
+   "Tags": "organisation",
+   "Classifications": "Intern",
+   "Related Terms": "Manufacturing Lakehouse >> Organisation & Stammdaten >> Reklamationsstandort",
+   "Enabled": "TRUE",
+   "Definition": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><DataClasses xmlns=\"http://www.ibm.com/infosphere/ia/classification/DataclassesDefinition\"><DataClass id=\"MFG_Reklamationsstandort\" name=\"MFG Reklamationsstandort\" description=\"Manufacturing-Standort, an dem die Reklamation erfasst wurde: Angermuende, Querfurt, Scheinfeld oder Wismar. Der Standort wird in Babtec unabhaengig vom SAP-Werk gefuehrt; eine Zuordnung zwischen beiden existiert in den Daten nicht. Der Umlaut ist als Platzhalter kodiert, damit die Klasse auch bei abweichender Zeichenkodierung greift.\" example=\"Querfurt\" priority=\"100\" active=\"true\" provider=\"CUSTOM\"><RegexClassifier><RegularExpression><![CDATA[^(?:Angerm.{1,2}nde|Querfurt|Scheinfeld|Wismar)$]]></RegularExpression></RegexClassifier><DataTypeFilter><LogicalDataType>string</LogicalDataType></DataTypeFilter><DataLengthFilter minLength=\"6\" maxLength=\"11\"/><ColumnNameFilter><ColumnNameRegularExpression><![CDATA[^(?i)(?:reklamation_benutzer_standort|complaint_location)$]]></ColumnNameRegularExpression></ColumnNameFilter></DataClass></DataClasses>"
+  },
+  {
+   "Name": "MFG Betriebszustand",
+   "Artifact Type": "data_class",
+   "Category": "Manufacturing Lakehouse >> Anlagen & Maschinenzustand",
+   "Description": "OPC-UA-Betriebszustandskuerzel der Maschinenkomponente. Vollstaendige Aufzaehlung aller 34 beobachteten Zustaende in deutsch-englischer Mischung (GRUNDSTELLUNG, EINRICHTEN, NACHARBEIT, STOERUNG neben RUNNING, IDLE, WAITING) \u2014 diese Mischung ist einzigartig fuer diesen Feed. Das optionale abschliessende Leerzeichen ist zwingend: 127 von 1.000 Rohzeilen liefern \"STOPPED \" mit Leerzeichen, das erst die Silver-Schicht trimmt.",
+   "Tags": "anlagen",
+   "Classifications": "Intern",
+   "Related Terms": "Manufacturing Lakehouse >> Anlagen & Maschinenzustand >> Betriebszustand",
+   "Enabled": "TRUE",
+   "Definition": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><DataClasses xmlns=\"http://www.ibm.com/infosphere/ia/classification/DataclassesDefinition\"><DataClass id=\"MFG_Betriebszustand\" name=\"MFG Betriebszustand\" description=\"OPC-UA-Betriebszustandskuerzel der Maschinenkomponente. Vollstaendige Aufzaehlung aller 34 beobachteten Zustaende in deutsch-englischer Mischung (GRUNDSTELLUNG, EINRICHTEN, NACHARBEIT, STOERUNG neben RUNNING, IDLE, WAITING). Das optionale abschliessende Leerzeichen ist zwingend: 127 von 1.000 Rohzeilen liefern &quot;STOPPED &quot; mit Leerzeichen; Silver trimmt es erst spaeter.\" example=\"PRODUCING\" priority=\"100\" active=\"true\" provider=\"CUSTOM\"><RegexClassifier><RegularExpression><![CDATA[^(?:ABORTED|AUS|AUTO|AUTOMATIC|BASEPOSITION|EINRICHTEN|ENDED|FINISHED|GRUNDSTELLUNG|HALBAUTOMATIC|IDLE|INTERRUPTED|JOG|LOCAL|MANUAL|MDI|NACHARBEIT|NORMAL|OTHER|OTHERPROG|PRODUCING|READY|RESET|RESETMACH|RESETPROG|RUNNING|SERVICE|SETUP|SINGLESTEP|STANDSTILL|STOERUNG|STOPPED|STOPPEDMACH|WAITING) ?$]]></RegularExpression></RegexClassifier><DataTypeFilter><LogicalDataType>string</LogicalDataType></DataTypeFilter><DataLengthFilter minLength=\"3\" maxLength=\"13\"/><ColumnNameFilter><ColumnNameRegularExpression><![CDATA[^(?i)(?:operating_state_short|most_frequent_state)$]]></ColumnNameRegularExpression></ColumnNameFilter></DataClass></DataClasses>"
+  },
+  {
+   "Name": "MFG Betriebszustandsbeschreibung",
+   "Artifact Type": "data_class",
+   "Category": "Manufacturing Lakehouse >> Anlagen & Maschinenzustand",
+   "Description": "Klartextbeschreibung des OPC-UA-Betriebszustands, immer mit einem der drei Praefixe MACH, MODE oder PROG, zum Beispiel \"MODE 3 HALT Grundstellung\" oder \"PROG automatic Reset von OPC-Router\". 34 Auspraegungen, verifiziert 1.000 von 1.000 Werten. Existiert nur in Raw, Bronze und Silver \u2014 die Gold-Schicht fuehrt die Beschreibung nicht mit.",
+   "Tags": "anlagen",
+   "Classifications": "Intern",
+   "Related Terms": "Manufacturing Lakehouse >> Anlagen & Maschinenzustand >> Betriebszustand",
+   "Enabled": "TRUE",
+   "Definition": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><DataClasses xmlns=\"http://www.ibm.com/infosphere/ia/classification/DataclassesDefinition\"><DataClass id=\"MFG_Betriebszustandsbeschreibung\" name=\"MFG Betriebszustandsbeschreibung\" description=\"Klartextbeschreibung des OPC-UA-Betriebszustands, immer mit einem der drei Praefixe MACH, MODE oder PROG (z. B. &quot;MODE 3 HALT Grundstellung&quot;, &quot;PROG automatic Reset von OPC-Router&quot;). 34 Auspraegungen.\" example=\"MACH PRODUCING\" priority=\"100\" active=\"true\" provider=\"CUSTOM\"><RegexClassifier><RegularExpression><![CDATA[^(?:MACH|MODE|PROG) [A-Za-z0-9 /-]{1,40}$]]></RegularExpression></RegexClassifier><DataTypeFilter><LogicalDataType>string</LogicalDataType></DataTypeFilter><DataLengthFilter minLength=\"9\" maxLength=\"35\"/><ColumnNameFilter><ColumnNameRegularExpression><![CDATA[^(?i)(?:operating_state_description)$]]></ColumnNameRegularExpression></ColumnNameFilter></DataClass></DataClasses>"
+  },
+  {
+   "Name": "MFG Zustandskategorie",
+   "Artifact Type": "data_class",
+   "Category": "Manufacturing Lakehouse >> Anlagen & Maschinenzustand",
+   "Description": "OEE-Zustandskategorie, in der Silver-Schicht per CASE aus dem Betriebszustand abgeleitet: PRODUCTIVE, DOWNTIME oder OTHER. Stabil, weil codegeneriert. Hinweis fuer die Auswertung: 46,2 % der erfassten Maschinenminuten fallen in OTHER (RESET, IDLE, MANUAL, WAITING), die Verfuegbarkeit wird dadurch systematisch zu niedrig ausgewiesen.",
+   "Tags": "anlagen",
+   "Classifications": "Intern",
+   "Related Terms": "Manufacturing Lakehouse >> Anlagen & Maschinenzustand >> Zustandskategorie",
+   "Enabled": "TRUE",
+   "Definition": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><DataClasses xmlns=\"http://www.ibm.com/infosphere/ia/classification/DataclassesDefinition\"><DataClass id=\"MFG_Zustandskategorie\" name=\"MFG Zustandskategorie\" description=\"OEE-Zustandskategorie, in der Silver-Schicht aus dem Betriebszustand abgeleitet: PRODUCTIVE, DOWNTIME oder OTHER. Hinweis fuer die Auswertung: 46,2 % der erfassten Maschinenminuten fallen in OTHER, die Verfuegbarkeit wird dadurch untertrieben.\" example=\"PRODUCTIVE\" priority=\"100\" active=\"true\" provider=\"CUSTOM\"><RegexClassifier><RegularExpression><![CDATA[^(?:PRODUCTIVE|DOWNTIME|OTHER)$]]></RegularExpression></RegexClassifier><DataTypeFilter><LogicalDataType>string</LogicalDataType></DataTypeFilter><DataLengthFilter minLength=\"5\" maxLength=\"10\"/><ColumnNameFilter><ColumnNameRegularExpression><![CDATA[^(?i)(?:state_category)$]]></ColumnNameRegularExpression></ColumnNameFilter></DataClass></DataClasses>"
+  },
+  {
+   "Name": "MFG Bearbeitungsklasse",
+   "Artifact Type": "data_class",
+   "Category": "Manufacturing Lakehouse >> Kennzahlen & Analytik",
+   "Description": "In der Gold-Schicht abgeleitete Bearbeitungsklasse einer Reklamation: OPEN, FAST (<=3 days), NORMAL (4-14 days), SLOW (15-30 days), ESCALATED (>30 days). Sehr unterscheidend durch die eingebetteten Klammern und Vergleichsoperatoren. WARNUNG: 26,1 % der abgeschlossenen Reklamationen haben eine negative Bearbeitungsdauer (Minimum -30 Tage) und werden von der CASE-Logik ungeprueft als FAST eingestuft.",
+   "Tags": "kennzahl",
+   "Classifications": "Vertraulich",
+   "Related Terms": "Manufacturing Lakehouse >> Kennzahlen & Analytik >> Bearbeitungsdauer",
+   "Enabled": "TRUE",
+   "Definition": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><DataClasses xmlns=\"http://www.ibm.com/infosphere/ia/classification/DataclassesDefinition\"><DataClass id=\"MFG_Bearbeitungsklasse\" name=\"MFG Bearbeitungsklasse\" description=\"In der Gold-Schicht abgeleitete Bearbeitungsklasse einer Reklamation: OPEN, FAST (&lt;=3 days), NORMAL (4-14 days), SLOW (15-30 days), ESCALATED (&gt;30 days). Warnung: 26,1 % der abgeschlossenen Reklamationen haben eine negative Bearbeitungsdauer (Minimum -30 Tage) und werden ungeprueft als FAST eingestuft.\" example=\"NORMAL (4-14 days)\" priority=\"100\" active=\"true\" provider=\"CUSTOM\"><RegexClassifier><RegularExpression><![CDATA[^(?:OPEN|FAST \\(<=3 days\\)|NORMAL \\(4-14 days\\)|SLOW \\(15-30 days\\)|ESCALATED \\(>30 days\\))$]]></RegularExpression></RegexClassifier><DataTypeFilter><LogicalDataType>string</LogicalDataType></DataTypeFilter><DataLengthFilter minLength=\"4\" maxLength=\"20\"/><ColumnNameFilter><ColumnNameRegularExpression><![CDATA[^(?i)(?:resolution_tier)$]]></ColumnNameRegularExpression></ColumnNameFilter></DataClass></DataClasses>"
+  },
+  {
+   "Name": "MFG Personalschluessel",
+   "Artifact Type": "data_class",
+   "Category": "Manufacturing Lakehouse >> Organisation & Stammdaten",
+   "Description": "Pseudonymer Personalschluessel aus SAP: Disponent (842 Auspraegungen, 1-942), Fertigungssteuerer (387, 87-540) und Verantwortlicher zum Arbeitsplatz (486, 1-502). Personenbezogene Daten nach Art. 4 Nr. 1 DSGVO \u2014 ueber SAP-Stammdaten einer natuerlichen Person zuordenbar (Erwaegungsgrund 26). Zuordnungsmethode \"Andere Zuordnungskriterien\": bewusst OHNE Wertklassifikator, weil dichte 1-3-stellige Ganzzahlen von Vorgangsnummern nicht unterscheidbar sind. Traegerklasse fuer die Maskierungsregel.",
+   "Tags": "personenbezogen",
+   "Classifications": "Personenbezogen",
+   "Related Terms": "Manufacturing Lakehouse >> Organisation & Stammdaten >> Disponent",
+   "Enabled": "TRUE",
+   "Definition": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><DataClasses xmlns=\"http://www.ibm.com/infosphere/ia/classification/DataclassesDefinition\"><DataClass id=\"MFG_Personalschluessel\" name=\"MFG Personalschluessel\" description=\"Pseudonymer Personalschluessel aus SAP: Disponent (842 Auspraegungen), Fertigungssteuerer (387) und Verantwortlicher zum Arbeitsplatz (486). Personenbezogene Daten nach Art. 4 Nr. 1 DSGVO (Erwaegungsgrund 26) \u2014 ueber SAP-Stammdaten einer natuerlichen Person zuordenbar. Bewusst OHNE Wertklassifikator: dichte 1-3-stellige Ganzzahlen sind von Vorgangsnummern nicht unterscheidbar; die Klassifikation erfolgt allein ueber den Spaltennamen (&quot;Andere Zuordnungskriterien&quot;).\" example=\"383\" priority=\"100\" active=\"true\" provider=\"CUSTOM\"><DataTypeFilter><LogicalDataType>numeric</LogicalDataType></DataTypeFilter><DataTypeFilter><LogicalDataType>string</LogicalDataType></DataTypeFilter><ColumnNameFilter><ColumnNameRegularExpression><![CDATA[^(?i)(?:disponent|fertigungssteuerer|verantwortlicherzumarbeitsplatz|planner_id|production_controller_id)$]]></ColumnNameRegularExpression></ColumnNameFilter></DataClass></DataClasses>"
+  },
+  {
+   "Name": "",
+   "Artifact Type": "",
+   "Category": "",
+   "Description": "",
+   "Tags": "",
+   "Classifications": "Beschaeftigtendaten",
+   "Related Terms": "Manufacturing Lakehouse >> Organisation & Stammdaten >> Fertigungssteuerer",
+   "Enabled": "",
+   "Definition": ""
+  },
+  {
+   "Name": "MFG Reklamationsgrund",
+   "Artifact Type": "data_class",
+   "Category": "Manufacturing Lakehouse >> Qualit\u00e4t",
+   "Description": "Freitextbegruendung einer Babtec-Reklamation, 894 Auspraegungen, 15 bis 214 Zeichen deutsche Prosa. Zuordnungsmethode \"Andere Zuordnungskriterien\": bewusst OHNE Wertklassifikator, weil Freitext kein lernbares Wertmuster besitzt. Leckagerisiko: in einem echten Extrakt koennen hier Namen von Mitarbeitern, Kunden oder Auditoren stehen \u2014 vor Freigabe an die Analytik zu pruefen oder zu schwaerzen.",
+   "Tags": "freitext",
+   "Classifications": "Freitext Pruefung erforderlich",
+   "Related Terms": "Manufacturing Lakehouse >> Qualit\u00e4t >> Reklamationsgrund",
+   "Enabled": "TRUE",
+   "Definition": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><DataClasses xmlns=\"http://www.ibm.com/infosphere/ia/classification/DataclassesDefinition\"><DataClass id=\"MFG_Reklamationsgrund\" name=\"MFG Reklamationsgrund\" description=\"Freitextbegruendung einer Babtec-Reklamation, 894 Auspraegungen, 15 bis 214 Zeichen deutsche Prosa. Kein bestaendiges Wertmuster, daher bewusst OHNE Wertklassifikator; die Klassifikation erfolgt allein ueber den Spaltennamen. Leckagerisiko: in einem echten Extrakt koennen hier Namen von Mitarbeitern, Kunden oder Auditoren stehen.\" priority=\"100\" active=\"true\" provider=\"CUSTOM\"><DataTypeFilter><LogicalDataType>string</LogicalDataType></DataTypeFilter><DataLengthFilter minLength=\"15\" maxLength=\"214\"/><ColumnNameFilter><ColumnNameRegularExpression><![CDATA[^(?i)(?:reka_grund|complaint_reason_text)$]]></ColumnNameRegularExpression></ColumnNameFilter></DataClass></DataClasses>"
+  }
+ ],
+ "relationships": [
+  {
+   "from": "MFG Fertigungsauftragsnummer",
+   "type": "related_term",
+   "to": "Manufacturing Lakehouse >> Organisation & Stammdaten >> Fertigungsauftragsnummer",
+   "note": "Deckt AuftragsNummer (Auftragskopf), AuftragsNummer (Vorgaenge) und FAUF (Babtec) mit einer Klasse ab \u2014 das ist der einzige echte Join-Schluessel zwischen den Quellsystemen. 10 Spalten ueber alle vier Schichten."
+  },
+  {
+   "from": "MFG Werksnummer",
+   "type": "related_term",
+   "to": "Manufacturing Lakehouse >> Organisation & Stammdaten >> Werk",
+   "note": "8 Spalten ueber alle vier Schichten, inkl. der Gold-Umbenennung order_plant_id. NICHT maskieren: plant_id ist der Rollup-Schluessel jeder Gold-Kennzahl."
+  },
+  {
+   "from": "MFG Auftragsart",
+   "type": "related_term",
+   "to": "Manufacturing Lakehouse >> Fertigung >> Auftragsart"
+  },
+  {
+   "from": "MFG Basismengeneinheit",
+   "type": "related_term",
+   "to": "Manufacturing Lakehouse >> Organisation & Stammdaten >> Basismengeneinheit",
+   "note": "Eine Klasse fuer Auftrags- und Vorgangseinheit, weil beide dieselbe SAP-MEINS-Codeliste fuehren."
+  },
+  {
+   "from": "MFG Prueflos",
+   "type": "related_term",
+   "to": "Manufacturing Lakehouse >> Organisation & Stammdaten >> Pr\u00fcflos"
+  },
+  {
+   "from": "MFG Prueflos",
+   "type": "value_space_collision",
+   "to": "MFG Artikelnummer",
+   "note": "Gemessen: 2.604 von 2.605 Prueflos-Werten passen auf die Artikelnummer-Regex, 143 von 191 Artikelnummern auf die Prueflos-Regex. Kein Regex kann die beiden trennen \u2014 nur der ColumnNameFilter. Beide Filter duerfen niemals gelockert werden."
+  },
+  {
+   "from": "MFG Reklamationsnummer",
+   "type": "related_term",
+   "to": "Manufacturing Lakehouse >> Qualit\u00e4t >> Reklamationsnummer"
+  },
+  {
+   "from": "MFG Reklamationsstatus",
+   "type": "related_term",
+   "to": "Manufacturing Lakehouse >> Qualit\u00e4t >> Reklamationsstatus"
+  },
+  {
+   "from": "MFG Reklamationsart",
+   "type": "related_term",
+   "to": "Manufacturing Lakehouse >> Qualit\u00e4t >> Reklamationsart"
+  },
+  {
+   "from": "MFG Fehlerartschluessel",
+   "type": "related_term",
+   "to": "Manufacturing Lakehouse >> Qualit\u00e4t >> Fehlerart"
+  },
+  {
+   "from": "MFG Artikelnummer",
+   "type": "related_term",
+   "to": "Manufacturing Lakehouse >> Organisation & Stammdaten >> Artikelnummer"
+  },
+  {
+   "from": "MFG Abteilungsschluessel",
+   "type": "related_term",
+   "to": "Manufacturing Lakehouse >> Organisation & Stammdaten >> Abteilung",
+   "note": "Eine Klasse fuer drei Spalten (Ersteller, QManager, CoC), weil alle drei dieselbe Schluesselsyntax AAAUx-yy verwenden."
+  },
+  {
+   "from": "MFG Reklamationsstandort",
+   "type": "related_term",
+   "to": "Manufacturing Lakehouse >> Organisation & Stammdaten >> Reklamationsstandort"
+  },
+  {
+   "from": "MFG Reklamationsstandort",
+   "type": "explicitly_not_mapped_to",
+   "to": "MFG Werksnummer",
+   "note": "Babtec-Standorte (4 Ortsnamen) und SAP-Werke (6 Zahlencodes) haben in den Daten KEINE Zuordnung. Die Beschreibungen beider Klassen sagen das ausdruecklich, damit niemand sie gleichsetzt."
+  },
+  {
+   "from": "MFG Betriebszustand",
+   "type": "related_term",
+   "to": "Manufacturing Lakehouse >> Anlagen & Maschinenzustand >> Betriebszustand"
+  },
+  {
+   "from": "MFG Betriebszustandsbeschreibung",
+   "type": "related_term",
+   "to": "Manufacturing Lakehouse >> Anlagen & Maschinenzustand >> Betriebszustand",
+   "note": "Zweite Klasse auf denselben Begriff: Kuerzel und Klartext sind getrennte Spalten mit voellig verschiedenen Wertmustern, teilen aber einen Fachbegriff."
+  },
+  {
+   "from": "MFG Zustandskategorie",
+   "type": "derived_from",
+   "to": "MFG Betriebszustand",
+   "note": "state_category wird in silver_opcua_component_states.sql per CASE aus operating_state_short abgeleitet. Der ColumnNameFilter von MFG Betriebszustand schliesst state_category bewusst AUS \u2014 die aktuelle CSV nimmt es faelschlich mit auf, wo nur der Wert OTHER je treffen wuerde."
+  },
+  {
+   "from": "MFG Zustandskategorie",
+   "type": "related_term",
+   "to": "Manufacturing Lakehouse >> Anlagen & Maschinenzustand >> Zustandskategorie"
+  },
+  {
+   "from": "MFG Bearbeitungsklasse",
+   "type": "related_term",
+   "to": "Manufacturing Lakehouse >> Kennzahlen & Analytik >> Bearbeitungsdauer"
+  },
+  {
+   "from": "MFG Personalschluessel",
+   "type": "related_term",
+   "to": "Manufacturing Lakehouse >> Organisation & Stammdaten >> Disponent"
+  },
+  {
+   "from": "MFG Personalschluessel",
+   "type": "related_term",
+   "to": "Manufacturing Lakehouse >> Organisation & Stammdaten >> Fertigungssteuerer",
+   "note": "Fortsetzungszeile \u2014 zweiter Related Term und zweite Klassifikation in einer Zeile mit leeren Identitaetsspalten."
+  },
+  {
+   "from": "MFG Personalschluessel",
+   "type": "drives_masking_rule",
+   "to": "Maskierung Personalschluessel Fertigung",
+   "note": "Diese Klasse ist der Ausloeser fuer die Data Protection Rule (Praedikat Data class, Aktion Obfuscate). Obfuscate erhaelt Format und referenzielle Integritaet, sodass COUNT(DISTINCT planner_id) weiter stimmt. Achtung: VerantwortlicherZumArbeitsplatz existiert nur in Raw und Bronze \u2014 silver_sap_operations fuehrt die Spalte nicht mit, die Regel muss also auf Bronze greifen."
+  },
+  {
+   "from": "MFG Reklamationsgrund",
+   "type": "related_term",
+   "to": "Manufacturing Lakehouse >> Qualit\u00e4t >> Reklamationsgrund"
+  },
+  {
+   "from": "MFG Reklamationsgrund",
+   "type": "drives_masking_rule",
+   "to": "Sperrung Freitext Reklamationsgrund",
+   "note": "Traegerklasse fuer die Redact-Regel. Freitext kann Namen enthalten, die kein Regex findet \u2014 Redact ist die einzige sichere Methode, es gibt kein erhaltenswertes Format."
+  }
+ ],
+ "excluded": [
+  "RANGE-Klassifikator als eigenes XML-Element \u2014 es existiert nicht. Die Recherche belegt: CPD 5.3 kennt genau drei Wertklassifikator-Familien (RegexClassifier, ValueListClassifier, JavaClassifier) und drei Filter (DataTypeFilter, DataLengthFilter, ColumnNameFilter). DataLengthFilter begrenzt die LAENGE der Zeichenkette, nicht den Zahlenwert. Ein erfundenes <RangeClassifier> waere im opaken Definition-Feld anstandslos importiert worden und haette nie klassifiziert. Numerische Bereiche sind deshalb als Wert-Regex kodiert (Werksnummer, Prueflos, Artikelnummer) \u2014 der einzige unterstuetzte Weg.",
+  "MFG Scrap Rate \u2014 ersatzlos gestrichen. Die aktuelle Regex ^0(\\.[0-9]+)?$ scheitert an 24,0 % der scrap_rate_planned-Werte (p99 = 99,00, Maximum 540,00). Eine Quote ist eine Messgroesse, kein identifizierbarer Datentyp; ohne Bereichsklassifikator degeneriert die Bedingung 0<=x<=1 zu ^[0-9]+(\\.[0-9]+)?$, was auf jede Zahl im Bestand passt. Gehoert als Datenqualitaetsregel modelliert (\"Ausschussquote plausibel\"), nicht als Data Class.",
+  "MFG Availability Percent \u2014 ersatzlos gestrichen. Die Regex ^[01](\\.[0-9]+)?$ ist fuer availability_pct und downtime_pct richtig, wird aber auch auf avg_order_completion_pct angewendet, das in 44,0 % der Auftraege ueber 1 liegt (Maximum 13.570,00). Dieselbe Begruendung wie oben: Bereichsgrenze gehoert in eine Qualitaetsregel.",
+  "Arbeitsplatz / work_center \u2014 kein Data Class. 812 Auspraegungen in mindestens sechs unvereinbaren Formen (1003, EI-002, 30EDAP48, W3304930, 3D_FDM1, D-S\u00c4GE07, QINSP, VERSAND). Die einzige abdeckende Regex ^[0-9A-Z\u00c4\u00d6\u00dc_-]{2,8}$ ist eine Zeichensatz-Behauptung, kein Unterscheidungsmerkmal \u2014 sie wuerde Werkscodes, Auftragsarten, Mengeneinheiten und Fehlercodes gleichermassen einsammeln. Als Fachbegriff regeln.",
+  "FH_BEZ / failure_mode_description \u2014 kein Data Class. 69 deutsche Freitextbeschreibungen ueber der 40-Wert-Aufzaehlungsgrenze. Echte Referenzdaten, gehoert in ein Reference Data Set (fuer das IBM allerdings kein XML-Element publiziert \u2014 also UI-Weg). Zwei Datenqualitaetsbefunde nebenbei: der Wert \"IR\\x96False Alarms\" enthaelt ein rohes 0x96-Steuerbyte, und \"Beschichtung (inkl. Abplatzungen, Farbabweichung,.\" ist mitten im Satz abgeschnitten.",
+  "Vorgangsnummer / operation_number \u2014 kein Data Class. 608 Auspraegungen von 1 bis 9100, 332 davon Vielfache von 10 (SAP-Routing-Konvention). ^[0-9]{1,4}$ kollidiert direkt mit Werk (1000..6020, gemessen bestaetigt) und mit numerischen Arbeitsplatzcodes. Als Fachbegriff mit Konventionsregel regeln.",
+  "Alle autoIncID- und row_id-Surrogatschluessel \u2014 kein Data Class. raw_sap_production_orders.autoIncID hat nur 3.497 verschiedene Werte auf 5.552 Zeilen, ist also nicht einmal ein Schluessel. ^[0-9]+$ passt auf Werk, Vorgangsnummer, ART_NR, PruefLos, jede Menge und jeden Personalschluessel. Eine Klasse, die ueberall trifft, zerstoert das Vertrauen in die gesamte Anreicherung.",
+  "Alle Mengenspalten (AuftragsMenge, WarenEingangsMenge, eingeplanterAusschuss, ungeplanterAusschuss, MengeZumVorgang, GutmengeGesamtRueckgemeldet, AusschussGesamtRueckgemeldet) \u2014 kein Data Class, aus demselben Grund. Die gemessenen Bereiche gehoeren in Qualitaetsregeln.",
+  "AusschussmengeZumVorgang \u2014 strukturell tot: konstant 0 ueber alle 66.496 Zeilen (distinct=1). Traegt null Information. Zur Abkuendigung oder Quellsystem-Untersuchung vormerken.",
+  "Alle 18 Datums- und Zeitstempelspalten \u2014 kein eigener Data Class. Jedes Rohdatum rendert als ^\\d{4}-\\d{2}-\\d{2}$ und passt damit auf jedes ISO-Datum weltweit; IBM liefert bereits Date/Timestamp-Klassen mit. Die beobachteten Gueltigkeitsfenster und die hohen Nullraten (technischesAbschlussdatum 73,7 %, letzteRueckMeldung 68,3 %, IstEndeVorgang 60,9 %) gehoeren in Regeln.",
+  "component_type_name \u2014 kein Data Class. 975 Auspraegungen auf 1.000 Zeilen, und die Werte sind US-Firmennamen (\"Adams LLC\", \"Aguilar, Mccoy and Cortez\", \"Aguirre-Villa\"), nicht Maschinen- oder Komponentenbezeichner. Kein deutscher Fertigungsmitarbeiter wuerde sie als solche erkennen. Eine Klasse hier haette ein Governance-Artefakt an Unsinn geheftet; zusaetzlich waere eine Namenserkennung ein falsches PII-Signal (DSGVO Erwaegungsgrund 14 nimmt juristische Personen aus). Stattdessen: Spalte zur Neugenerierung mit realistischen Maschinenkennungen melden.",
+  "Uebrige Freitextspalten (ART_BEZ1, Kurzbezeichnung, KurztextZumVorgang) \u2014 kein Data Class, keine lernbare Form. Nebenbefund: ART_BEZ1 und Kurzbezeichnung tragen bei jedem Wert ein fuehrendes Leerzeichen, das die Silver-Schicht nicht trimmt.",
+  "complaint_month / state_month (YYYY-MM) \u2014 bewusst weggelassen. ^[0-9]{4}-(0[1-9]|1[0-2])$ waere exakt, aber gold_production_quality_kpi.reporting_month ist ein echtes DATE und von den IBM-Standardklassen abgedeckt. Eine eigene Klasse fuer zwei Hilfsspalten waere Ballast.",
+  "ValueListClassifier \u2014 als Mechanismus geprueft und verworfen. Dokumentiert und idiomatisch fuer kleine Codelisten, aber die UI-Schalter \"Whole words\" und \"Exact spacing\" haben keine publizierte XML-Entsprechung, sodass Teilstring-Treffer nicht ausgeschlossen werden koennen \u2014 fatal fuer ST und SA (zwei Buchstaben) und fuer OTHER als Teilstring von OTHERPROG. Verankerte Regex ist deterministisch.",
+  "confidenceThreshold-Ueberschreibungen \u2014 nirgends gesetzt. Die Recherche schlug 0.6 fuer die Artikelnummer vor; gemessen liegt jede Wert-Regex bei 100 % der Nicht-Null-Werte, also weit ueber der Projektvorgabe von 75 %. Eine abgesenkte Schwelle waere unbegruendet.",
+  "Parent/Child-Data-Classes \u2014 nicht verwendet. Technisch verfuegbar (Parent Data Class), aber ein falsch gefasster Elternteil unterdrueckt stillschweigend jedes Kind. Bei 18 flachen Klassen ohne echte Taxonomie ist das reines Zusatzrisiko.",
+  "'Sensitive Personal Information' als Klassifikation \u2014 nirgends vergeben. Diese Klassifikation meint die besonderen Kategorien nach DSGVO Art. 9 (Gesundheit, Biometrie, Gewerkschaftszugehoerigkeit). Unter 62 Rohspalten existiert davon nichts. Ebenso KEINE Personendaten-Klassifikation auf Werk, Arbeitsplatz, Abteilungscodes oder Reklamationsstandort \u2014 das sind Organisations- und Anlagenschluessel."
+ ]
+}

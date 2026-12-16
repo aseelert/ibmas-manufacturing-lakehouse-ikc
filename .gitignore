@@ -1,0 +1,85 @@
+# Secrets — never commit these
+.env
+# `bin/demo reset` writes .env.backup.<timestamp> before deleting .env — those
+# hold the live API key, CPD password and MinIO secrets.
+.env.backup.*
+# runtime state of bin/demo (upload/ingest manifests, reset marker) — not logs, not committed
+.state/
+certs/*.pem
+certs/*.crt
+
+# dbt build artifacts
+target/
+dbt_packages/
+01-dbt/logs/
+logs/
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+.python-version
+*.egg-info/
+dist/
+
+# macOS
+.DS_Store
+.AppleDouble
+
+# Editors
+.vscode/settings.json
+.idea/
+*.swp
+
+# Bob / Claude session state
+.claude/.cc-writes/
+.claude/scheduled_tasks.lock
+.bob/tmp/
+
+# Presto connection JSON (contains embedded CA cert — re-export from UI if needed)
+watsonx_data/instance_details.json
+watsonx_data/spark_details.json
+site/
+
+# MCP server configs hold a live CPD password and API keys, and absolute paths
+# that are wrong in every other checkout. Tracked copies would publish the first
+# and break the second on any `git add -A`, so only *.example is tracked.
+# Bootstrap (each client reads its own path):
+#   cp .mcp.json.example     .mcp.json       # Claude Code  ← repo ROOT
+#   cp .bob/mcp.json.example .bob/mcp.json   # Bob
+# then replace /ABSOLUTE/PATH/TO/REPO with this checkout's path.
+# .claude/.mcp.json is read by nothing and has no template on purpose — a config
+# there loads in Bob, passes mcp-check, and never appears in Claude Code.
+.mcp.json
+.bob/mcp.json
+.claude/.mcp.json
+
+# dbt writes a per-machine anonymous-usage id here on its first run, and
+# `bin/demo reset` deletes it. Tracking it makes every reset show a deletion and
+# every checkout fight over a uuid that means nothing outside this machine.
+01-dbt/profiles/.user.yml
+
+# bin/demo reset / manual copies of .env hold real secrets — never commit
+.env.*backup*
+
+# Claude Code: workflow scripts and per-machine settings are not project source
+.claude/workflows/
+.claude/settings.local.json
+
+# editor/merge leftovers
+*.bak
+*.orig
+*.tmp
+
+# Kafka add-on: bytecode of 03-kafka (also covered by __pycache__/ above), the JVM truststore
+# built from the cluster CA (kafka-compose mounts it; rebuilt by 03-kafka/build_truststore.sh)
+# and the add-on's local state. .state/ is already ignored; listed so the intent survives a rename.
+03-kafka/__pycache__/
+certs/*.jks
+certs/cacerts*
+.state/kafka.json
+.state/kafka-addon
+.state/kafka-probe.md
+# Kafka Connect Iceberg sink plugin (downloaded by 03-kafka/kafka-compose, sha256-pinned)
+03-kafka/connect-plugins/

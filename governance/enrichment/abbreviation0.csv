@@ -1,0 +1,43 @@
+Abteilung,ABT,DEPT
+Arbeitsplatz,ARBPL,WC
+Artikel,ART
+Artikelbezeichnung,ART_BEZ,ARTBEZ
+Artikelnummer,ART_NR,ARTNR
+Auftrag,AUF
+Auftragsart,AUART
+Auftragsnummer,AUFNR,AUF_NR
+Ausschuss,AUSSCH,SCRAP
+Average,AVG
+Basismengeneinheit,BME
+Bezeichnung,BEZ,BEZEICH
+Date,DT
+Datum,DAT
+Disponent,DISPO
+Durchlaufzeit,DLZ
+Erfassungsdatum,ERFDAT
+Fehlerbezeichnung,FH_BEZ
+Fehlerhauptcode,FH,FH_MC,MC
+Fertigungsauftrag,FAUF
+Hours,HRS
+Identifier,ID
+Mengeneinheit,ME,MEINS
+Minutes,MIN
+Nummer,NR,NUM
+Percent,PCT
+Prüflos,PL,PRUEFLOS
+Quality Management,QM
+Quantity,QTY
+Reklamation,REK
+Reklamationsart,REKT
+Reklamationsgrund,REKA
+Reklamationsnummer,REK_NR,REK_VORGANG_NR
+Reklamationsstatus,REK_STATUS
+Technisches Abschlussdatum,TABG
+Timestamp,TS
+Unit of Measure,UOM
+Vorgang,VG
+Vorgangsnummer,VGNR,VORGANG_NR
+Wareneingang,WE
+Wareneingangsmenge,WEMNG
+Werk,WERKS
+Zeitstempel,TS,TST

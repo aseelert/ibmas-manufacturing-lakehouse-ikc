@@ -1,0 +1,83 @@
+version: 2
+
+##############################################################################
+# exposures.yml
+#
+# Documents downstream consumers of gold layer tables.
+# Exposures appear in dbt docs lineage graphs and mark the boundary between
+# the dbt pipeline and external BI / reporting tools.
+##############################################################################
+
+exposures:
+
+  - name: production_quality_dashboard
+    label: Production Quality Dashboard
+    type: dashboard
+    maturity: high
+    url: https://metabase.manufacturing-demo.internal/dashboard/production-quality
+    description: >
+      Executive-level production quality dashboard. Displays KPIs for scrap
+      rates, on-time delivery, and order volumes across all Manufacturing plants and
+      months. Powered by gold_production_quality_kpi. Used by plant managers
+      and the central quality team for weekly review meetings.
+    depends_on:
+      - ref('gold_production_quality_kpi')
+    owner:
+      name: Manufacturing Quality Team
+      email: quality@manufacturing-demo.internal
+
+  - name: complaint_analysis_dashboard
+    label: Complaint Analysis & Resolution Dashboard
+    type: dashboard
+    maturity: medium
+    url: https://metabase.manufacturing-demo.internal/dashboard/complaint-analysis
+    description: >
+      Quality complaint analytics dashboard. Tracks open vs closed complaint
+      trends, resolution time tiers, failure mode distribution, and complaint
+      rate by plant location. Powered by gold_complaint_analysis view.
+      Used by quality managers and complaint coordinators for daily monitoring.
+    depends_on:
+      - ref('gold_complaint_analysis')
+    owner:
+      name: Manufacturing Quality Management
+      email: quality.management@manufacturing-demo.internal
+
+  - name: machine_availability_dashboard
+    label: Machine Availability & OEE Dashboard
+    type: dashboard
+    maturity: medium
+    url: https://metabase.manufacturing-demo.internal/dashboard/machine-availability
+    description: >
+      OEE-style machine availability dashboard. Visualizes productive vs
+      downtime vs idle minutes per component per day. Tracks availability
+      percentage trends and highlights machines with frequent STOERUNG or
+      ABORTED states. Powered by gold_machine_availability view.
+      Used by maintenance engineers and production planners.
+    depends_on:
+      - ref('gold_machine_availability')
+    owner:
+      name: Manufacturing Maintenance Engineering
+      email: maintenance@manufacturing-demo.internal
+
+  - name: watsonx_intelligence_catalog
+    label: IBM watsonx Intelligence Data Catalog
+    type: application
+    maturity: high
+    url: https://cpd.manufacturing-demo.internal/wx/catalog
+    description: >
+      IBM watsonx Intelligence (IKC) catalog that governs all silver and gold
+      tables. Business terms, data classes, policies, and lineage for
+      production orders, complaints, and component states are maintained here.
+      Silver tables serve as the governed analytical foundation for all
+      downstream consumers.
+    depends_on:
+      - ref('silver_sap_production_orders')
+      - ref('silver_sap_operations')
+      - ref('silver_babtec_complaints')
+      - ref('silver_opcua_component_states')
+      - ref('gold_production_quality_kpi')
+      - ref('gold_complaint_analysis')
+      - ref('gold_machine_availability')
+    owner:
+      name: Manufacturing Data Governance
+      email: governance@manufacturing-demo.internal

@@ -1,0 +1,82 @@
+#!/usr/bin/env zsh
+set -euo pipefail
+
+server="${1:-}"
+root="${0:A:h:h:h}"
+env_file="${root}/.env"
+
+if [[ -f "${env_file}" ]]; then
+  set -a
+  source "${env_file}"
+  set +a
+fi
+
+uvx_bin="${IBM_WATSONXDATA_MCP_UVX:-/Users/aseelert/GitHub/ibmas-watsonxdata-dbt/.venv/bin/uvx}"
+cpd_host="${CPD_ENDPOINT:-${WXD_CPD_HOST:-cpd-cpd-instance.apps.cluster.example.com}}"
+if [[ "${cpd_host}" == http://* || "${cpd_host}" == https://* ]]; then
+  cpd_endpoint="${cpd_host}"
+else
+  cpd_endpoint="https://${cpd_host}"
+fi
+
+ca_bundle="${CA_BUNDLE_PATH:-${WXD_SSL_VERIFY:-${root}/certs/watsonxdata-ca.pem}}"
+cpd_username="${CPD_USERNAME:-${WXD_CPD_USERNAME:-cpadmin}}"
+cpd_password="${CPD_PASSWORD:-${WXD_CPD_PASSWORD:-}}"
+di_apikey="${DI_APIKEY:-${WXD_API_KEY:-}}"
+
+require_file() {
+  local path="$1"
+  local label="$2"
+  if [[ ! -f "${path}" ]]; then
+    print -u2 "Missing ${label}: ${path}"
+    exit 1
+  fi
+}
+
+require_value() {
+  local value="$1"
+  local label="$2"
+  if [[ -z "${value}" ]]; then
+    print -u2 "Missing ${label}; run bin/demo setup or set it in .env"
+    exit 1
+  fi
+}
+
+require_file "${uvx_bin}" "uvx executable"
+require_file "${ca_bundle}" "CA bundle"
+
+case "${server}" in
+  watsonxdata-documents)
+    require_value "${cpd_password}" "CPD password"
+    export LH_CONTEXT="${LH_CONTEXT:-CPD}"
+    export CPD_ENDPOINT="${cpd_endpoint}"
+    export CPD_USERNAME="${cpd_username}"
+    export CPD_PASSWORD="${cpd_password}"
+    export CA_BUNDLE_PATH="${ca_bundle}"
+    exec "${uvx_bin}" ibm-watsonxdata-dl-retrieval-mcp-server --transport stdio
+    ;;
+  ibm-watsonx-data-intelligence)
+    require_value "${di_apikey}" "watsonx.data Intelligence API key"
+    export DI_ENV_MODE="${DI_ENV_MODE:-CPD}"
+    export DI_SERVICE_URL="${DI_SERVICE_URL:-${cpd_endpoint}}"
+    export DI_APIKEY="${di_apikey}"
+    export DI_USERNAME="${DI_USERNAME:-${cpd_username}}"
+    export DI_CONTEXT="${DI_CONTEXT:-cpd}"
+    export SSL_CONFIG_MODE="${SSL_CONFIG_MODE:-custom_ca_bundle}"
+    export SSL_CONFIG_CA_BUNDLE_PATH="${SSL_CONFIG_CA_BUNDLE_PATH:-${ca_bundle}}"
+    export LOG_FILE_PATH="${LOG_FILE_PATH:-/tmp/ibm-watsonx-data-intelligence-mcp-server-lakehouse.log}"
+    exec "${uvx_bin}" --with "mcp==1.12.4" ibm-watsonx-data-intelligence-mcp-server --transport stdio
+    ;;
+  ibm-agentic-data-integration)
+    require_value "${cpd_password}" "CPD password"
+    export CP4D_USERNAME="${CP4D_USERNAME:-${cpd_username}}"
+    export CP4D_PASSWORD="${CP4D_PASSWORD:-${cpd_password}}"
+    export CP4D_URL="${CP4D_URL:-${cpd_endpoint}}"
+    export CP4D_DISABLE_SSL_VERIFICATION="${CP4D_DISABLE_SSL_VERIFICATION:-true}"
+    exec "${uvx_bin}" --python 3.12 --from ibm_watsonx_data_integration_mcp data-intg-mcp --transport stdio --disable-execution-tools --use-local-docs
+    ;;
+  *)
+    print -u2 "Usage: $0 {watsonxdata-documents|ibm-watsonx-data-intelligence|ibm-agentic-data-integration}"
+    exit 2
+    ;;
+esac

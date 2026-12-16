@@ -1,0 +1,88 @@
+# -----------------------------------------------------------------------------
+#  profiler-ingestion.yaml — column/table stats + sample data + PII tagging.
+#
+#  Location  : docker/openmetadata/ingestion/profiler-ingestion.yaml
+#  Repository: https://github.com/aseelert/ibmas-manufacturing-lakehouse-ikc
+#  Project   : Medallion Lakehouse — dbt + IKC demo
+#  Author    : Alexander Seelert
+#
+#  WHAT / WHY
+#    Runs OpenMetadata's Profiler workflow (OM 2.0.5) against the
+#    "lakehouse-watsonxdata-presto" DatabaseService that Pass 1 already created.
+#    Since OM 1.13+ the Profiler only computes statistics; sample data and PII
+#    tagging moved to the separate AutoClassification workflow
+#    (autoclassification-ingestion.yaml, `metadata classify`).
+#
+#    Populates:
+#      • "Profiler & Data Quality" tab  — min/max/nulls/distinct/rowCount
+#
+#  The pre-2.0 keys generateSampleData / sampleDataCount / processPiiSensitive /
+#  confidence / profileSample / profileSampleType were REMOVED from this recipe;
+#  the 2.0.5 ProfilerPipeline schema uses computeTableMetrics /
+#  computeColumnMetrics / profileSampleConfig instead (ported from the
+#  reference repo's recipe). [unverified] against this stack's 2.0.5 container.
+#
+#  An explicit serviceConnection is kept below (it was a 1.3.4 workaround for
+#  server-side lookup under the admin token). With the ingestion-bot JWT on
+#  2.0.5 the server-side lookup should work; the block is harmless either way.
+#
+#  CLI verb:  metadata profile  (NOT metadata ingest)
+#
+#  Placeholder substituted at run time by run-ingestion.sh:
+#    __JWT_TOKEN__    OpenMetadata ingestion-bot JWT (from get_om_token.py)
+#    __RAW__          raw schema    (e.g. dbt_lh_01_raw)
+#    __BRONZE__       bronze schema (e.g. dbt_lh_02_bronze)
+#    __SILVER__       silver schema (e.g. dbt_lh_03_silver)
+#    __GOLD__         gold schema   (e.g. dbt_lh_04_gold)
+# -----------------------------------------------------------------------------
+source:
+  type: presto
+  serviceName: lakehouse-watsonxdata-presto
+  # Explicit connection provided here so the profiler does not need to
+  # look it up server-side (kept as a belt-and-braces from the OM 1.3.4 era)
+  serviceConnection:
+    config:
+      type: Presto
+      hostPort: __WXD_HOST__:__WXD_PORT__
+      catalog: __WXD_CATALOG__
+      username: __WXD_USER__
+      password: __WXD_API_KEY__
+      connectionArguments:
+        protocol: https
+        requests_kwargs:
+          verify: __WXD_CA_PEM__
+  sourceConfig:
+    config:
+      type: Profiler
+      schemaFilterPattern:
+        includes:
+          - "__SCHEMA_REGEX__"
+      includeViews: false
+      # gold_complaint_analysis / gold_machine_availability are Presto views: the sampled profiler query
+      # cannot resolve them ("Table ... not found"); seed_om_all.py profiles them through Presto instead.
+      tableFilterPattern:
+        excludes:
+          - "^gold_complaint_analysis$"
+          - "^gold_machine_availability$"
+      computeTableMetrics: true
+      computeColumnMetrics: true
+      profileSampleConfig:
+        sampleConfigType: STATIC
+        config:
+          profileSampleType: PERCENTAGE
+          profileSample: 25
+      randomizedSample: true
+      threadCount: 3
+      timeoutSeconds: 1800
+processor:
+  type: "orm-profiler"
+  config: {}
+sink:
+  type: metadata-rest
+  config: {}
+workflowConfig:
+  openMetadataServerConfig:
+    hostPort: http://openmetadata-server:8585/api
+    authProvider: openmetadata
+    securityConfig:
+      jwtToken: __JWT_TOKEN__

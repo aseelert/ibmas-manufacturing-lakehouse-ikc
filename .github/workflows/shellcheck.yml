@@ -1,0 +1,15 @@
+name: shellcheck
+on:
+  push:
+    paths: ['bin/demo', 'scripts/cli/*.sh', 'scripts/**/*.sh', '.shellcheckrc', '.github/workflows/shellcheck.yml']
+  pull_request:
+    paths: ['bin/demo', 'scripts/cli/*.sh', 'scripts/**/*.sh', '.shellcheckrc', '.github/workflows/shellcheck.yml']
+jobs:
+  shellcheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: bash -n
+        run: for f in bin/demo scripts/cli/*.sh; do bash -n "$f"; done
+      - name: shellcheck (warnings and above)
+        run: shellcheck -x -S warning bin/demo scripts/cli/*.sh

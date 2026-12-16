@@ -1,0 +1,146 @@
+site_name: Manufacturing Lakehouse
+site_description: "A medallion lakehouse for manufacturing data on IBM watsonx.data: dbt, Spark and Kafka build Bronze, Silver and Gold Iceberg tables, and IBM Knowledge Catalog governs them. One command takes a blank cluster to a governed result."
+site_url: https://aseelert.github.io/ibmas-manufacturing-lakehouse-ikc/
+repo_url: https://github.com/aseelert/ibmas-manufacturing-lakehouse-ikc
+repo_name: aseelert/ibmas-manufacturing-lakehouse-ikc
+copyright: Independent demo for IBM watsonx.data, not an official IBM product. Product names and trademarks belong to their owners.
+extra_css:
+  - stylesheets/extra.css
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - footnotes
+  - toc: {permalink: true, title: "On this page:"}
+  - pymdownx.details
+  - pymdownx.highlight: {anchor_linenums: true}
+  - pymdownx.inlinehilite
+  - pymdownx.tabbed: {alternate_style: true}
+  - pymdownx.tasklist: {custom_checkbox: true}
+  - pymdownx.keys
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+exclude_docs: |
+  snippets/
+
+theme:
+  name: material
+  custom_dir: overrides
+  language: en
+  logo: assets/logo.svg
+  favicon: assets/logo.svg
+  features:
+    - navigation.path
+    - navigation.top
+    - navigation.footer
+    - navigation.indexes
+    - toc.follow
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: custom
+      accent: custom
+      toggle: {icon: material/weather-night, name: Dark mode}
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: custom
+      accent: custom
+      toggle: {icon: material/weather-sunny, name: Light mode}
+  font: {text: Inter, code: JetBrains Mono}
+  icon: {repo: fontawesome/brands/github}
+
+extra:
+  brand: Manufacturing Lakehouse
+  product: lakehouse
+  version: "CPD 5.3 · dbt + Presto"
+  generator: false
+  products:
+    - name: watsonx.data dbt Workshop
+      sub: retail, four delivery paths
+      id: dbt
+      url: https://aseelert.github.io/ibmas-watsonxdata-dbt/
+    - name: Manufacturing Lakehouse
+      sub: dbt, IKC governance
+      id: lakehouse
+      url: https://aseelert.github.io/ibmas-manufacturing-lakehouse-ikc/
+  header_links:
+    - name: GitHub
+      url: https://github.com/aseelert/ibmas-manufacturing-lakehouse-ikc
+      icon: github
+
+nav:
+  - Overview: index.md
+  - Which repository?: which-repo.md
+  - What you need: getting-started/installation.md
+  - Start: getting-started/first-pipeline.md
+  - Quick reference: getting-started/quick-reference.md
+  - How it works:
+    - Architecture overview: architecture/data-flow.md
+    - Medallion data model: architecture/data-model.md
+    - Column mapping across layers: architecture/column-mapping.md
+    - Technology stack: architecture/tech-stack.md
+    - dbt reference path: transform/dbt.md
+    - Spark batch alternative: transform/spark.md
+    - Model documentation: transform/models.md
+    - Kafka add-on (optional): kafka.md
+  - Governance:
+    - IKC integration: governance/ikc.md
+    - Business terms and data classes: governance/artifacts.md
+    - Metadata enrichment: governance/enrichment.md
+    - Abbreviation file for name generation: governance/abbreviations.md
+    - The IKC demo in CPD: governance/cpd-demo.md
+    - CPD catalogue API: governance/cpd-catalog-api.md
+  - Use the data:
+    - Source data profile: consume/source-data-profile.md
+    - Metabase dashboards: consume/metabase.md
+    - SQL queries reference: consume/queries.md
+    - SQL query catalogue: consume/query-catalog.md
+  - Lineage:
+    - OpenLineage and Marquez: lineage/openlineage.md
+    - Event flow end to end: lineage/event-flow.md
+    - OpenLineage and Manta: governance/lineage-options.md
+    - OpenMetadata integration: lineage/openmetadata.md
+    - Lineage architecture: lineage/architecture.md
+  - MCP servers:
+    - Overview: mcp/index.md
+    - Installation and setup: mcp/installation.md
+    - Lakehouse server (own): mcp/lakehouse-server.md
+    - Intelligence server (IBM): mcp/intelligence-server.md
+    - Verification results: mcp/verification.md
+  - Operations:
+    - Full clean run: operations/clean-run.md
+    - End-to-end runbook: operations/runbook.md
+    - Local services (Docker Compose): operations/local-services.md
+    - Reporting database (optional): operations/reporting-database.md
+    - "watsonx.data switches (semantic layer, OpenTelemetry, Manta)": operations/watsonx-data-features.md
+    - Troubleshooting: operations/troubleshooting.md
+    - Known issues: operations/known-issues.md
+    - Plan - parallel full run: operations/parallel-full-run.md
+    - FAQ: operations/faq.md
+  - Going deeper:
+    - CLI commands reference: reference/commands.md
+    - Environment variables: reference/env-vars.md
+    - Credentials and key rotation: reference/credentials.md
+    - Progress output: reference/progress-output.md
+    - Step durations and estimates: reference/durations.md
+    - Pipeline guide: pipeline.md
+    - Lakehouse stack guide: lakehouse-stack-guide.md
+    - Metadata columns: medallion-metadata-columns.md
+    - Style guide: styleguide.md
+    - Changelog: CHANGELOG.md
+  - Upgrade and stories:
+    - Upgrade guides: upgrade/README.md
+    - watsonx.data to Premium: upgrade/watsonx-data-to-premium.md
+    - Standalone WKC to IKC Premium: upgrade/standalone-wkc-to-ikc-premium.md
+    - DataStage Enterprise to Enterprise Plus: upgrade/datastage-ent-to-ent-plus.md
+    - Data lineage re-registration: upgrade/datalineage-reregistration.md
+    - "Story: dbt, OpenLineage and assets": stories/medium-dbt-openlineage-assets.md
+    - "Story: dbt, OpenLineage and watsonx.data Intelligence": stories/medium-dbt-openlineage-watsonx-data-intelligence.md

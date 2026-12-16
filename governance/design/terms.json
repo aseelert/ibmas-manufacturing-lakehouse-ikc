@@ -1,0 +1,1330 @@
+{
+ "rationale": "DESIGN\n\nCategory model. I replaced the six source-system categories with five business-domain categories plus Data Governance, following the domain analyst: Manufacturing Lakehouse >> {Fertigung | Qualitaet(Qualit\u00e4t) | Anlagen und Maschinenzustand | Organisation und Stammdaten | Kennzahlen und Analytik | Data Governance}. Category is ownership and namespace; relationship is meaning. Putting every genuinely shared concept (Werk, Fertigungsauftragsnummer, Basismengeneinheit, Abteilung, Personalschl\u00fcssel, Artikelnummer, Pr\u00fcflos, Standort) in Organisation und Stammdaten makes the cross-category links structural rather than an artefact of splitting by source system \u2014 which is exactly the demo point. I avoided \"&\" and used \"und\" in category names because those strings are repeated in every relationship path cell.\n\nLanguage. Term names and descriptions are German, with the governed English silver/gold column name named at the end of each description. Manufacturing is a German manufacturer; the hard constraint is that a plant manager recognises the name, and \"Ausschussquote\", \"Termintreue\", \"R\u00fcckmeldung\", \"Fertigungssteuerer\", \"Pr\u00fcflos\" are what he actually says. Every description carries at least one measured number so it survives a \"prove it\" question.\n\n75 terms, one CSV row each. Header: Name, Artifact Type, Category, Description, Tags, Abbreviations, custom_Quellfeld. This is IBM's documented Pass A (base import, no relationship columns). One tag per term (source-system slug) so no term needs a continuation row in Pass A. custom_Quellfeld carries the German source field; it is a documented column FORM (custom_<property-name>) but requires a custom text property named \"Quellfeld\" to exist in IKC first \u2014 if it has not been created, drop the column, because every description already names the source field in its closing clause.\n\nRELATIONSHIP TYPES USED \u2014 all four documented CSV-expressible families:\n\u2022 Type of Terms (\"Is a type of\") \u2014 28 edges. Broader term goes in the NARROWER term's row. \"Has a type of\" is created automatically and must never be authored.\n\u2022 Part of Terms (\"Is a part of\") \u2014 13 edges. The WHOLE goes in the PART's row. \"Has a part of\" is automatic.\n\u2022 Synonyms \u2014 6 edges (3 pairs, both directions authored because IBM states the relationship is not symmetrical). Produktionsauftrag, Beanstandung and Maschinenstatus exist as terms solely because IKC requires a synonym target to be a published artifact; all three are real German shop-floor vocabulary, not invented artifacts, and each description says which term is the preferred one.\n\u2022 Related Terms \u2014 58 edges, untyped association.\n\nRELATIONSHIP TYPES NOT EXPRESSIBLE \u2014 modelled in the description instead:\n\u2022 \"Wird berechnet aus\" / \"Is derived from\" / \"Is computed from\". IKC has no derivation relationship. Every derived measure is linked to its inputs with Related Terms, and the arithmetic is stated verbatim in the measure's description (\"Wareneingangsmenge geteilt durch Auftragsmenge\"). The relationship note on each such edge records the direction that the CSV cannot carry. If the project wants the direction machine-readable, create a custom relationship property and use custom_directed_Wird berechnet aus \u2014 that is documented but unverified on this cluster, so I did not build the design on it.\n\u2022 \"Joins to\" / foreign key. Same treatment: Related Terms plus the join condition and its measured coverage in the description (e.g. Fertigungsauftragsnummer \u2194 Reklamation, 100 % of 2.329 complaint lines resolve onto 1.403 of 5.552 orders).\n\u2022 \"Replaces / Is replaced by\" and \"Parent Term\" do not exist for business terms in IKC \u2014 not used anywhere.\n\nCROSS-CATEGORY LINKS the domain analyst identified, all present:\n\u2022 The one real join spine: Fertigungsauftragsnummer (Organisation) \u2194 Arbeitsvorgang (Fertigung) \u2194 Reklamation (Qualit\u00e4t), plus Fertigungsauftragsnummer Is-a-part-of Fertigungsauftrag.\n\u2022 Werk (Organisation) \u2194 Fertigungsauftrag and \u2194 Arbeitsvorgang.\n\u2022 Werk \u2194 Reklamationsstandort, carrying the explicit warning that no mapping between the 6 SAP plant codes and the 4 Babtec site names exists \u2014 a false equivalence here would be the most damaging error available.\n\u2022 Werk \u2194 Arbeitsplatz as Related Terms and deliberately NOT Part of Terms: 700 of 812 work-centre codes occur in more than one plant, so a work centre is not a component of a plant.\n\u2022 Derived-measure fan-in across categories: Verf\u00fcgbarkeitsgrad (Kennzahlen) \u2190 Zustandsdauer + Zustandskategorie (Anlagen); Ungeplante Ausschussquote (Kennzahlen) \u2190 Ungeplanter Ausschuss (Qualit\u00e4t) + Auftragsmenge (Fertigung); Bearbeitungsdauer \u2190 the two Babtec dates; Termintreue \u2190 Lieferverzug \u2190 Geplanter Endtermin + Letzte R\u00fcckmeldung.\n\u2022 Ausschuss (Qualit\u00e4t) Is-a-type-of Menge (Fertigung), and the two Babtec dates Are-a-type-of Termin (Fertigung).\n\nTHE THREE MODELLING DECISIONS THAT MATTER MOST\n1. Ausschuss is one parent with three siblings across two grains, and the parent description says in plain words that the two books do not reconcile and must never be added: 4.718 units of unplanned scrap on the order headers against 334.952 units of confirmed scrap at work centre I-SMART alone.\n2. Reklamation is a case, Reklamationsposition is a line. 2.329 lines over 670 case numbers. Every count must be COUNT(DISTINCT complaint_number) or it overstates by 3,5\u00d7. This is expressed as a real Part of relationship, not a footnote.\n3. Auftragserf\u00fcllungsgrad is deliberately not called Ausbeute or yield: 44 % of orders exceed 1 (max 13.570) because over-deliveries are legal, and 19,9 % of orders have Auftragsmenge 0 so the ratio is undefined. Naming it \"Erf\u00fcllungsgrad\" prevents a plant manager reading >100 % as a defect.\n\nIMPORT SEQUENCE (IBM's documented pattern, matching the ikc-governance skill)\nPass A: 01_categories.csv \u2192 publish. Pass B: these 75 rows as 02_business_terms_base.csv, merge=all \u2192 publish. Pass C: 04_data_classes.csv (Related Terms now resolve) \u2192 publish. Pass D: re-import the same 75 terms as 02_business_terms_full.csv with the four relationship columns added and merge=all (\"Replace all values\"), so the second pass wires the graph. Pass D must be CUMULATIVE \u2014 Replace all values removes any relationship omitted from it.\n\nVERIFY BEFORE GENERATING PASS D: it is unknown whether the MCP import_glossary_from_csv forwards Type of Terms / Part of Terms / Synonyms. Probe with a two-row CSV first; fall back to the UI import or POST /v3/governance_artifact_types/glossary_term/import?merge_option=all. Also confirm the CSV is UTF-8 without BOM \u2014 Qualit\u00e4t, Pr\u00fcflos, Verf\u00fcgbarkeitsgrad, R\u00fcckmeldung and the category path \"Manufacturing Lakehouse >> Qualit\u00e4t\" all carry umlauts and appear inside relationship path values.\n\nEvery relationship target here is a term defined in the same file, so no forward-reference will fail on Pass D provided all 75 rows are present.",
+ "rows": [
+  {
+   "Name": "Werk",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Organisation und Stammdaten",
+   "Description": "Ein Fertigungsstandort der manufacturing group, identifiziert durch den vierstelligen SAP-Werksschl\u00fcssel. Jeder Fertigungsauftrag und jeder Arbeitsvorgang ist genau einem Werk zugeordnet; das Werk ist damit die oberste Ebene, auf der Ausbringung, Ausschuss und Termintreue verglichen werden. Sechs Werke sind im Bestand: 1000, 2000, 3000, 4000 (mit 2.289 von 5.552 Auftr\u00e4gen das gr\u00f6\u00dfte), 5000 und 6020. Quellfeld: Werk / WerksNummer, Zielspalte plant_id bzw. order_plant_id.",
+   "Tags": "sap-pp-auftrag",
+   "Abbreviations": "WERKS",
+   "custom_Quellfeld": "Werk (Auftragskopf), WerksNummer (Vorgang)"
+  },
+  {
+   "Name": "Fertigungsauftragsnummer",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Organisation und Stammdaten",
+   "Description": "Die Nummer, unter der ein Fertigungslos freigegeben, verfolgt und abgeschlossen wird. Sie ist der einzige Schl\u00fcssel, der SAP-Auftragskopf, Arbeitsvorg\u00e4nge und Babtec-Reklamationen miteinander verbindet \u2014 was sich nicht auf eine Auftragsnummer zur\u00fcckf\u00fchren l\u00e4sst, ist keinem Erzeugnis und keinem Werk zuzuordnen. Die Werte sind 13 Zeichen im Muster sdv-id-XXXXXX mit sechs Buchstaben als Endung; in Babtec hei\u00dft dasselbe Feld FAUF. Quellfeld: AuftragsNummer bzw. FAUF, Zielspalte order_number.",
+   "Tags": "sap-pp-auftrag",
+   "Abbreviations": "AufNr",
+   "custom_Quellfeld": "AuftragsNummer (SAP), FAUF (Babtec)"
+  },
+  {
+   "Name": "Basismengeneinheit",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Organisation und Stammdaten",
+   "Description": "Die Einheit, in der eine Menge gez\u00e4hlt wird: ST (St\u00fcck), KG (Kilogramm), LE (Ladeeinheit) oder SA (Satz). Mengen d\u00fcrfen nur innerhalb derselben Einheit addiert werden \u2014 eine Ausschusssumme, die St\u00fcck und Kilogramm mischt, ist ohne Aussage. Dieselbe vierwertige Liste gilt f\u00fcr Auftrags- und Vorgangsmengen; 99,6 % aller Auftr\u00e4ge laufen in ST. Quellfelder: BasisMengenEinheit, MengenEinheitZumVorgang, Zielspalten unit_of_measure, operation_uom, order_uom.",
+   "Tags": "sap-pp-auftrag",
+   "Abbreviations": "BME",
+   "custom_Quellfeld": "BasisMengenEinheit, MengenEinheitZumVorgang"
+  },
+  {
+   "Name": "Artikelnummer",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Organisation und Stammdaten",
+   "Description": "Die Sachnummer des Teils, auf das sich eine Reklamation bezieht. Sie wird ausschlie\u00dflich in Babtec gef\u00fchrt \u2014 der SAP-Fertigungsauftrag tr\u00e4gt keine Materialnummer \u2014, deshalb sind Reklamationen je Teil auswertbar, Ausschuss und Ausbringung je Teil dagegen nicht. 191 Artikel kommen vor; der Wert 99999999 bedeutet 'Artikel nicht angegeben' und steht auf 10 Zeilen. Quellfeld: ART_NR, Zielspalte article_number.",
+   "Tags": "babtec",
+   "Abbreviations": "ArtNr",
+   "custom_Quellfeld": "ART_NR"
+  },
+  {
+   "Name": "Abteilung",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Organisation und Stammdaten",
+   "Description": "Die Organisationseinheit, die an einer Reklamation beteiligt ist, im Manufacturing-Abteilungsschl\u00fcssel der Form AAAUx-yy. Der Begriff fasst die erfassende Abteilung und die verantwortliche QM-Abteilung zusammen; beide werden getrennt gef\u00fchrt, weil sie unterschiedliche Rollen im Reklamationsprozess haben. Abteilungsschl\u00fcssel sind Organisationsdaten, keine personenbezogenen Daten. Quellfelder: ABTEILUNG_ERSTELLER, ABTEILUNG_QMANAGER.",
+   "Tags": "babtec",
+   "Abbreviations": "",
+   "custom_Quellfeld": "ABTEILUNG_ERSTELLER, ABTEILUNG_QMANAGER"
+  },
+  {
+   "Name": "Erstellerabteilung",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Organisation und Stammdaten",
+   "Description": "Die Abteilung, die eine Reklamation angelegt hat. 39 verschiedene Einheiten erfassen Reklamationen; allein AAAUT-H, AAAUF-E und AAAUF-G tragen zusammen rund 73 % des Aufkommens. Das Feld ist zu 100 % gef\u00fcllt und eignet sich damit uneingeschr\u00e4nkt als Auswertungsdimension. Quellfeld: ABTEILUNG_ERSTELLER, Zielspalte creating_department.",
+   "Tags": "babtec",
+   "Abbreviations": "",
+   "custom_Quellfeld": "ABTEILUNG_ERSTELLER"
+  },
+  {
+   "Name": "QM-Abteilung",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Organisation und Stammdaten",
+   "Description": "Die Qualit\u00e4tsmanagement-Abteilung, die f\u00fcr die Abarbeitung einer Reklamation verantwortlich ist. Nur sechs Einheiten kommen vor, und 6,4 % der Reklamationen tragen keine QM-Abteilung \u2014 diese F\u00e4lle haben keinen eindeutigen Eigent\u00fcmer und geh\u00f6ren im R\u00fcckstandsbericht gesondert ausgewiesen. Quellfeld: ABTEILUNG_QMANAGER, Zielspalte quality_manager_department.",
+   "Tags": "babtec",
+   "Abbreviations": "QM",
+   "custom_Quellfeld": "ABTEILUNG_QMANAGER"
+  },
+  {
+   "Name": "Reklamationsstandort",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Organisation und Stammdaten",
+   "Description": "Der Manufacturing-Standort, an dem eine Reklamation erfasst wurde: Querfurt (1.719 von 2.329 Zeilen), Scheinfeld, Wismar oder Angerm\u00fcnde. Der Standort wird in Babtec unabh\u00e4ngig vom SAP-Werksschl\u00fcssel gef\u00fchrt, und es gibt derzeit keine Zuordnungstabelle zwischen beiden. Eine Standortzahl und eine Werkszahl d\u00fcrfen deshalb weder verglichen noch verkn\u00fcpft werden, auch wenn beide umgangssprachlich 'Standort' hei\u00dfen. Quellfeld: REKLAMATION_BENUTZER_STANDORT, Zielspalte complaint_location.",
+   "Tags": "babtec",
+   "Abbreviations": "",
+   "custom_Quellfeld": "REKLAMATION_BENUTZER_STANDORT"
+  },
+  {
+   "Name": "Personalschl\u00fcssel",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Organisation und Stammdaten",
+   "Description": "Ein numerischer Schl\u00fcssel, der eine nat\u00fcrliche Person aus den SAP-Stammdaten vertritt \u2014 Disponent, Fertigungssteuerer oder Arbeitsplatzverantwortlicher. Die Schl\u00fcssel enthalten keinen Namen, lassen sich aber \u00fcber die SAP-Benutzer- und Personalstammdaten einer Person zuordnen und sind damit personenbezogene Daten im Sinne von Art. 4 Nr. 1 DSGVO (Erw\u00e4gungsgrund 26). Werden sie mit R\u00fcckmeldemengen und Ist-Terminen verkn\u00fcpft, entsteht Leistungs- und Verhaltenskontrolle, mitbestimmungspflichtig nach \u00a7 87 Abs. 1 Nr. 6 BetrVG. Kein Personalschl\u00fcssel wird heute in die Gold-Schicht \u00fcbernommen \u2014 das ist die richtige Auslegung und soll so bleiben.",
+   "Tags": "sap-pp-auftrag",
+   "Abbreviations": "",
+   "custom_Quellfeld": "Disponent, FertigungsSteuerer, VerantwortlicherZumArbeitsplatz"
+  },
+  {
+   "Name": "Disponent",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Organisation und Stammdaten",
+   "Description": "Der Disponent, der den Materialbedarf hinter einem Fertigungsauftrag plant, gef\u00fchrt als Personalschl\u00fcssel. 842 verschiedene Disponenten kommen auf 5.552 Auftr\u00e4ge, 1,7 % der Auftr\u00e4ge tragen keinen. Personenbezogenes Datum: vor der Freigabe an die Analytik zu maskieren. Quellfeld: Disponent, Zielspalte planner_id.",
+   "Tags": "sap-pp-auftrag",
+   "Abbreviations": "",
+   "custom_Quellfeld": "Disponent"
+  },
+  {
+   "Name": "Fertigungssteuerer",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Organisation und Stammdaten",
+   "Description": "Der Fertigungssteuerer, der die Abwicklung eines Auftrags in der Fertigung verantwortet, gef\u00fchrt als Personalschl\u00fcssel. 387 Steuerer kommen vor; 12,7 % der Auftr\u00e4ge haben keinen zugeordnet, womit f\u00fcr jeden achten Auftrag die Zust\u00e4ndigkeit offen ist. Personenbezogenes Datum. Quellfeld: FertigungsSteuerer, Zielspalte production_controller_id.",
+   "Tags": "sap-pp-auftrag",
+   "Abbreviations": "",
+   "custom_Quellfeld": "FertigungsSteuerer"
+  },
+  {
+   "Name": "Arbeitsplatzverantwortlicher",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Organisation und Stammdaten",
+   "Description": "Der im SAP-Arbeitsplatzstamm hinterlegte Verantwortliche f\u00fcr einen Arbeitsplatz, gef\u00fchrt als Personalschl\u00fcssel. 486 Verantwortliche \u00fcber 66.496 Vorgangszeilen, 12,4 % ohne Zuordnung. Achtung f\u00fcr die Governance: Das Feld existiert nur in der Roh-Schicht \u2014 es wird weder nach Bronze noch nach Silber \u00fcbernommen \u2014 und muss deshalb auf der Roh-Tabelle gesch\u00fctzt werden. Quellfeld: VerantwortlicherZumArbeitsplatz.",
+   "Tags": "sap-pp-vorgang",
+   "Abbreviations": "",
+   "custom_Quellfeld": "VerantwortlicherZumArbeitsplatz (nur Roh-Schicht)"
+  },
+  {
+   "Name": "Pr\u00fcflos",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Organisation und Stammdaten",
+   "Description": "Das SAP-QM-Pr\u00fcflos, das zu einem Fertigungsauftrag angelegt wird, wenn eine Wareneingangs- oder Zwischenpr\u00fcfung erforderlich ist. Der Wert 0 bedeutet, dass kein Pr\u00fcflos erzeugt wurde; das betrifft 1.300 der 5.552 Auftr\u00e4ge (23,4 %). Babtec f\u00fchrt keine Pr\u00fcflosnummer, deshalb l\u00e4sst sich eine SAP-Pr\u00fcfung derzeit nicht mit der daraus entstandenen Reklamation verkn\u00fcpfen \u2014 diese L\u00fccke ist bekannt und bewusst nicht als Beziehung modelliert. Quellfeld: PruefLos, Zielspalte inspection_lot.",
+   "Tags": "sap-pp-auftrag",
+   "Abbreviations": "PL",
+   "custom_Quellfeld": "PruefLos"
+  },
+  {
+   "Name": "Fertigungsauftrag",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Fertigung",
+   "Description": "Die freigegebene Anweisung, eine bestimmte Menge eines Erzeugnisses in einem Werk innerhalb eines geplanten Zeitfensters zu fertigen. Der Auftrag ist die Einheit, auf der Ausbringung, Ausschuss, Termintreue und Qualit\u00e4t gesteuert werden, und das Objekt, gegen das jede R\u00fcckmeldung aus der Fertigung gebucht wird. Im Bestand sind 5.552 Auftr\u00e4ge mit Erfassungsdatum zwischen Januar 2025 und Mai 2026; 1.403 davon (25,3 %) tragen mindestens eine Reklamation. Quelle: silver_sap_production_orders, eine Zeile je Auftrag.",
+   "Tags": "sap-pp-auftrag",
+   "Abbreviations": "FAUF",
+   "custom_Quellfeld": "raw_sap_production_orders (Kopfsatz)"
+  },
+  {
+   "Name": "Produktionsauftrag",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Fertigung",
+   "Description": "Im Sprachgebrauch gleichbedeutend mit Fertigungsauftrag. Bevorzugter Begriff im Manufacturing-Glossar ist Fertigungsauftrag; Produktionsauftrag ist ausschlie\u00dflich als Synonym gef\u00fchrt, damit Suchanfragen und Berichte aus dem Produktionsumfeld denselben Eintrag finden. Es gibt kein eigenes Quellfeld und keine eigene Spalte.",
+   "Tags": "sap-pp-auftrag",
+   "Abbreviations": "",
+   "custom_Quellfeld": ""
+  },
+  {
+   "Name": "Auftragsart",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Fertigung",
+   "Description": "Der SAP-Auftragsartenschl\u00fcssel, der angibt, um welche Art von Fertigungslos es sich handelt: PP01 Serienfertigung (3.960 Auftr\u00e4ge, 71 %), BP01/BP02/BP03 Muster- und Vorserienbauten, RP02 Nacharbeit. Die Auftragsart trennt den Auftragsbestand sch\u00e4rfer als Werk oder Arbeitsplatz \u2014 PP01 erreicht einen Median-Erf\u00fcllungsgrad von 81,5 %, RP02 nur 7,3 %. Werks- und Monatsvergleiche sind deshalb nur innerhalb einer Auftragsart fair. Quellfeld: AuftragsArt, Zielspalte order_type.",
+   "Tags": "sap-pp-auftrag",
+   "Abbreviations": "AUART",
+   "custom_Quellfeld": "AuftragsArt"
+  },
+  {
+   "Name": "Arbeitsvorgang",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Fertigung",
+   "Description": "Ein Schritt des Arbeitsplans eines Fertigungsauftrags \u2014 Drehen, Montieren, Pr\u00fcfen, Verpacken \u2014, der an genau einem Arbeitsplatz ausgef\u00fchrt wird und eigene Termine und R\u00fcckmeldemengen tr\u00e4gt. Ein Auftrag durchl\u00e4uft im Mittel zw\u00f6lf Vorg\u00e4nge; im Arbeitsplan entsteht die tats\u00e4chliche Durchlaufzeit. 66.496 Vorg\u00e4nge sind erfasst, davon sind 39,1 % vollst\u00e4ndig zur\u00fcckgemeldet. Quelle: silver_sap_operations, eine Zeile je Vorgang.",
+   "Tags": "sap-pp-vorgang",
+   "Abbreviations": "Vorgang",
+   "custom_Quellfeld": "raw_sap_operations"
+  },
+  {
+   "Name": "Vorgangsnummer",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Fertigung",
+   "Description": "Die Schrittnummer, die einen Arbeitsvorgang in die Reihenfolge des Arbeitsplans einordnet, \u00fcblicherweise in Zehnerschritten (10, 20, 30 \u2026). Sie ist nur innerhalb eines Auftrags eindeutig \u2014 ein Vorgang wird durch das Paar Auftragsnummer plus Vorgangsnummer identifiziert, niemals durch die Vorgangsnummer allein. Werte reichen von 1 bis 9100 \u00fcber 608 verschiedene Schrittnummern; Schritt 20 kommt 6.734-mal vor. Quellfeld: Vorgangsnummer, Zielspalte operation_number.",
+   "Tags": "sap-pp-vorgang",
+   "Abbreviations": "VgNr",
+   "custom_Quellfeld": "Vorgangsnummer"
+  },
+  {
+   "Name": "Arbeitsplatz",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Fertigung",
+   "Description": "Der Arbeitsplatz \u2014 Maschine, Zelle oder Werkbank \u2014, an dem ein Arbeitsvorgang ausgef\u00fchrt wird. 812 Arbeitsplatzschl\u00fcssel sind im Einsatz, 6,0 % der Vorg\u00e4nge tragen keinen. Wichtig: Arbeitsplatzschl\u00fcssel sind nicht werks\u00fcbergreifend eindeutig \u2014 700 der 812 Schl\u00fcssel kommen in mehr als einem Werk vor \u2014, eine Arbeitsplatzkennzahl ist deshalb nur zusammen mit dem Werk auswertbar, und der Arbeitsplatz ist bewusst NICHT als Bestandteil eines Werks modelliert. Quellfeld: Arbeitsplatz, Zielspalte work_center.",
+   "Tags": "sap-pp-vorgang",
+   "Abbreviations": "ARBPL",
+   "custom_Quellfeld": "Arbeitsplatz"
+  },
+  {
+   "Name": "Vorgangskurztext",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Fertigung",
+   "Description": "Die Klartextbeschreibung dessen, was an einem Arbeitsvorgang getan wird, wie sie im SAP-Arbeitsplan gepflegt ist. 7.371 verschiedene Texte \u00fcber 66.496 Vorg\u00e4nge, 0,9 % leer. Es handelt sich um Freitext ohne kontrolliertes Vokabular \u2014 er dient der Erl\u00e4uterung, nicht der Gruppierung. Quellfeld: KurztextZumVorgang, Zielspalte operation_description.",
+   "Tags": "sap-pp-vorgang",
+   "Abbreviations": "",
+   "custom_Quellfeld": "KurztextZumVorgang"
+  },
+  {
+   "Name": "R\u00fcckmeldung",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Fertigung",
+   "Description": "Die Meldung aus der Fertigung, dass an einem Auftrag oder Vorgang gearbeitet wurde, mit Gutmenge, Ausschussmenge und Ist-Terminen. R\u00fcckmeldungen sind das Tor zu jeder Termin- und Mengenkennzahl: ohne sie bleiben Ist-Start, Ist-Ende und Lieferverzug leer. Die Meldedisziplin begrenzt heute die Aussagekraft \u2014 die letzte R\u00fcckmeldung fehlt bei 68,3 % der Auftr\u00e4ge und das Ist-Ende bei 60,9 % der Vorg\u00e4nge; Termintreue ist damit auf weniger als einem Drittel des Auftragsbestands messbar.",
+   "Tags": "sap-pp-auftrag",
+   "Abbreviations": "",
+   "custom_Quellfeld": "ersteRueckMeldung, letzteRueckMeldung, IstStartVorgang, IstEndeVorgang"
+  },
+  {
+   "Name": "Menge",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Fertigung",
+   "Description": "Oberbegriff f\u00fcr jede in einem Fertigungsauftrag oder Arbeitsvorgang gez\u00e4hlte St\u00fcckzahl, immer zusammen mit ihrer Basismengeneinheit zu lesen. Mengen unterschiedlicher Ebenen \u2014 Auftragskopf und Arbeitsplan \u2014 d\u00fcrfen nicht addiert werden, weil dieselbe physische Menge den Arbeitsplan mehrfach durchl\u00e4uft. Der Begriff b\u00fcndelt Auftrags-, Wareneingangs-, Vorgangs-, Gut- und Ausschussmengen und tr\u00e4gt die Additionsregel f\u00fcr alle.",
+   "Tags": "sap-pp-auftrag",
+   "Abbreviations": "",
+   "custom_Quellfeld": ""
+  },
+  {
+   "Name": "Auftragsmenge",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Fertigung",
+   "Description": "Die zur Fertigung freigegebene Sollmenge eines Auftrags in der Basismengeneinheit. Sie ist der Nenner fast aller Quoten, und genau darin liegt ihre T\u00fccke: 1.107 Auftr\u00e4ge (19,9 %) tragen die Auftragsmenge 0; f\u00fcr sie sind Ausschussquote und Erf\u00fcllungsgrad undefiniert und werden bewusst leer gef\u00fchrt. Werte reichen bis 17.429. Quellfeld: AuftragsMenge, Zielspalten order_quantity und order_planned_qty.",
+   "Tags": "sap-pp-auftrag",
+   "Abbreviations": "",
+   "custom_Quellfeld": "AuftragsMenge"
+  },
+  {
+   "Name": "Wareneingangsmenge",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Fertigung",
+   "Description": "Die Menge, die gegen den Fertigungsauftrag ins Lager zugegangen ist \u2014 die tats\u00e4chlich gelieferte Menge. Sie kann die Auftragsmenge \u00fcbersteigen; bei 35,2 % der Auftr\u00e4ge ist das der Fall, das Maximum liegt bei 36.928 Einheiten, weil \u00dcberlieferungen und Nachbuchungen zul\u00e4ssig sind. Die Wareneingangsmenge ist deshalb keine nach oben gedeckelte Ausbringung. Quellfeld: WarenEingangsMenge, Zielspalte goods_receipt_quantity.",
+   "Tags": "sap-pp-auftrag",
+   "Abbreviations": "",
+   "custom_Quellfeld": "WarenEingangsMenge"
+  },
+  {
+   "Name": "Vorgangsmenge",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Fertigung",
+   "Description": "Die Menge, die an einem einzelnen Arbeitsvorgang zu bearbeiten ist. Sie wird je Arbeitsplanschritt gef\u00fchrt und wiederholt dieselbe physische Menge \u00fcber die rund zw\u00f6lf Schritte eines Auftrags \u2014 eine Summe \u00fcber alle Vorg\u00e4nge eines Auftrags ist deshalb ohne Aussage. Werte bis 17.392. Quellfeld: MengeZumVorgang, Zielspalte operation_quantity.",
+   "Tags": "sap-pp-vorgang",
+   "Abbreviations": "",
+   "custom_Quellfeld": "MengeZumVorgang"
+  },
+  {
+   "Name": "Gutmenge",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Fertigung",
+   "Description": "Die an einem Arbeitsvorgang zur\u00fcckgemeldete einwandfreie Menge. Sie ist die Grundlage der Fortschrittsverfolgung im Arbeitsplan und wird kumuliert je Vorgang gef\u00fchrt, mit Werten bis 119.940. Quellfeld: GutmengeGesamtRueckgemeldet, Zielspalte confirmed_good_qty.",
+   "Tags": "sap-pp-vorgang",
+   "Abbreviations": "",
+   "custom_Quellfeld": "GutmengeGesamtRueckgemeldet"
+  },
+  {
+   "Name": "Termin",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Fertigung",
+   "Description": "Oberbegriff f\u00fcr alle Datums- und Zeitangaben, die den Lebenszyklus eines Fertigungsauftrags, eines Arbeitsvorgangs oder einer Reklamation markieren. Termine sind entweder Plantermine aus der Terminierung oder Ist-Termine aus R\u00fcckmeldungen; erst die Differenz zwischen beiden ergibt eine Terminkennzahl. Der Begriff b\u00fcndelt die Einzeltermine, damit Auswertungen nicht versehentlich Plan gegen Plan oder Ist gegen Ist rechnen.",
+   "Tags": "sap-pp-auftrag",
+   "Abbreviations": "",
+   "custom_Quellfeld": ""
+  },
+  {
+   "Name": "Erfassungsdatum",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Fertigung",
+   "Description": "Das Datum, an dem der Fertigungsauftrag in SAP angelegt wurde. Es ist zu 100 % gef\u00fcllt und damit der einzige durchg\u00e4ngig verl\u00e4ssliche Zeitbezug des Auftragsbestands; die monatliche Kennzahlentabelle ist danach gruppiert. Werte liegen zwischen dem 27.01.2025 und dem 11.05.2026. Quellfeld: ErfassungsDatum, Zielspalte order_registration_date.",
+   "Tags": "sap-pp-auftrag",
+   "Abbreviations": "",
+   "custom_Quellfeld": "ErfassungsDatum"
+  },
+  {
+   "Name": "Geplanter Starttermin",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Fertigung",
+   "Description": "Der aus der SAP-Terminierung stammende Sollbeginn der Auftragsdurchf\u00fchrung. Das Feld ist vollst\u00e4ndig gef\u00fcllt, liegt aber bei 8,3 % der Auftr\u00e4ge vor dem Erfassungsdatum \u2014 solche Auftr\u00e4ge sind r\u00fcckdatiert und bei Durchlaufzeitauswertungen gesondert zu pr\u00fcfen. Quellfeld: geplanterStartTermin, Zielspalten planned_start_date und order_planned_start.",
+   "Tags": "sap-pp-auftrag",
+   "Abbreviations": "",
+   "custom_Quellfeld": "geplanterStartTermin"
+  },
+  {
+   "Name": "Geplanter Endtermin",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Fertigung",
+   "Description": "Der aus der SAP-Terminierung stammende Solltermin f\u00fcr den Abschluss des Auftrags. Gegen ihn wird die Termintreue gemessen: liegt die letzte R\u00fcckmeldung danach, gilt der Auftrag als versp\u00e4tet. Das Feld ist vollst\u00e4ndig gef\u00fcllt, Werte reichen bis Februar 2029. Quellfeld: geplanterEndTermin, Zielspalten planned_end_date und order_planned_end.",
+   "Tags": "sap-pp-auftrag",
+   "Abbreviations": "",
+   "custom_Quellfeld": "geplanterEndTermin"
+  },
+  {
+   "Name": "Terminierter Vorgangsstart",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Fertigung",
+   "Description": "Der sp\u00e4test zul\u00e4ssige Beginn eines Arbeitsvorgangs aus der Kapazit\u00e4tsterminierung. 13,9 % der Vorg\u00e4nge tragen keinen Termin; das sind \u00fcberwiegend noch nicht eingeplante Schritte. Quellfeld: SpaetesterTerminierterDurchfuehrStart, Zielspalte scheduled_start_date.",
+   "Tags": "sap-pp-vorgang",
+   "Abbreviations": "",
+   "custom_Quellfeld": "SpaetesterTerminierterDurchfuehrStart"
+  },
+  {
+   "Name": "Terminiertes Vorgangsende",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Fertigung",
+   "Description": "Das sp\u00e4test zul\u00e4ssige Ende eines Arbeitsvorgangs aus der Kapazit\u00e4tsterminierung und damit der Bezugspunkt f\u00fcr die Versp\u00e4tung einzelner Arbeitsplanschritte. 13,7 % der Vorg\u00e4nge tragen keinen Termin. Quellfeld: SpaetesteTerminierteDurchfuehrEnde, Zielspalte scheduled_end_date.",
+   "Tags": "sap-pp-vorgang",
+   "Abbreviations": "",
+   "custom_Quellfeld": "SpaetesteTerminierteDurchfuehrEnde"
+  },
+  {
+   "Name": "Ist-Start Vorgang",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Fertigung",
+   "Description": "Der tats\u00e4chliche Beginn eines Arbeitsvorgangs laut R\u00fcckmeldung. 61,2 % der Vorg\u00e4nge tragen keinen Ist-Start \u2014 sie sind entweder noch nicht begonnen oder nicht zur\u00fcckgemeldet \u2014, jede Auswertung auf Basis dieses Feldes beschreibt also nur den gemeldeten Teil der Fertigung. Quellfeld: IstStartVorgang, Zielspalte actual_start_date.",
+   "Tags": "sap-pp-vorgang",
+   "Abbreviations": "",
+   "custom_Quellfeld": "IstStartVorgang"
+  },
+  {
+   "Name": "Ist-Ende Vorgang",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Fertigung",
+   "Description": "Das tats\u00e4chliche Ende eines Arbeitsvorgangs laut R\u00fcckmeldung; ein gef\u00fclltes Ist-Ende gilt als Abschlusskennzeichen des Schritts. Nur 39,1 % der Vorg\u00e4nge sind auf diese Weise abgeschlossen, das begrenzt jede Plan-Ist-Analyse im Arbeitsplan. Quellfeld: IstEndeVorgang, Zielspalte actual_end_date.",
+   "Tags": "sap-pp-vorgang",
+   "Abbreviations": "",
+   "custom_Quellfeld": "IstEndeVorgang"
+  },
+  {
+   "Name": "Erste R\u00fcckmeldung",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Fertigung",
+   "Description": "Das Datum der ersten R\u00fcckmeldung zu einem Fertigungsauftrag \u2014 der Zeitpunkt, ab dem der Auftrag als in Arbeit gilt. Bei 33,6 % der Auftr\u00e4ge ist das Feld leer. Quellfeld: ersteRueckMeldung, Zielspalte first_feedback_date.",
+   "Tags": "sap-pp-auftrag",
+   "Abbreviations": "",
+   "custom_Quellfeld": "ersteRueckMeldung"
+  },
+  {
+   "Name": "Letzte R\u00fcckmeldung",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Fertigung",
+   "Description": "Das Datum der letzten R\u00fcckmeldung zu einem Fertigungsauftrag; es dient als Ersatz f\u00fcr den Fertigstellungstermin und ist damit der Ist-Wert der Termintreue. Es fehlt bei 68,3 % der Auftr\u00e4ge, weshalb Lieferverzug und Termintreue nur auf knapp einem Drittel des Auftragsbestands berechnet werden k\u00f6nnen. Quellfeld: letzteRueckMeldung, Zielspalte last_feedback_date.",
+   "Tags": "sap-pp-auftrag",
+   "Abbreviations": "",
+   "custom_Quellfeld": "letzteRueckMeldung"
+  },
+  {
+   "Name": "Technisches Abschlussdatum",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Fertigung",
+   "Description": "Das Datum, an dem der Fertigungsauftrag technisch abgeschlossen wurde, also keine Buchungen mehr erwartet werden. Mit 73,7 % Leerwerten ist es das am schw\u00e4chsten gepflegte Terminfeld des Auftragskopfs und f\u00fcr Kennzahlen derzeit nicht nutzbar. Quellfeld: technischesAbschlussdatum, Zielspalte technical_completion_date.",
+   "Tags": "sap-pp-auftrag",
+   "Abbreviations": "TABG",
+   "custom_Quellfeld": "technischesAbschlussdatum"
+  },
+  {
+   "Name": "Reklamation",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Qualit\u00e4t",
+   "Description": "Ein in Babtec erfasster Qualit\u00e4tsvorgang zu einem Fertigungsauftrag \u2014 eine Beanstandung interner oder externer Herkunft, die bearbeitet und abgeschlossen wird. Eine Reklamation ist ein Vorgang mit mehreren Positionen: 2.329 Zeilen verteilen sich auf 670 Vorgangsnummern, also rund 3,5 Zeilen je Fall. Jede Auswertung der Fallzahl muss deshalb COUNT(DISTINCT complaint_number) verwenden; ein Zeilenz\u00e4hler \u00fcbersch\u00e4tzt das Aufkommen um den Faktor 3,5. Quelle: silver_babtec_complaints, Vorgangsebene.",
+   "Tags": "babtec",
+   "Abbreviations": "REK",
+   "custom_Quellfeld": "raw_babtec_complaints (Vorgangsebene)"
+  },
+  {
+   "Name": "Beanstandung",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Qualit\u00e4t",
+   "Description": "Im Qualit\u00e4tswesen gleichbedeutend mit Reklamation. Bevorzugter Begriff im Manufacturing-Glossar ist Reklamation; Beanstandung ist ausschlie\u00dflich als Synonym gef\u00fchrt, damit Begriffe aus Pr\u00fcfberichten und Lieferantenkorrespondenz auf denselben Eintrag treffen. Es gibt kein eigenes Quellfeld.",
+   "Tags": "babtec",
+   "Abbreviations": "",
+   "custom_Quellfeld": ""
+  },
+  {
+   "Name": "Reklamationsposition",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Qualit\u00e4t",
+   "Description": "Eine einzelne Zeile innerhalb einer Reklamation \u2014 typischerweise ein Fehlerbild oder ein betroffener Artikel. Die Position ist die Zeilenebene der Babtec-Extraktion (2.329 Zeilen) und tr\u00e4gt Artikelnummer, Fehlerart und Reklamationsgrund; Status und Termine geh\u00f6ren dagegen zum \u00fcbergeordneten Vorgang. Wer Positionen z\u00e4hlt, z\u00e4hlt Befunde, nicht F\u00e4lle. Quelle: silver_babtec_complaints, eine Zeile je Position.",
+   "Tags": "babtec",
+   "Abbreviations": "",
+   "custom_Quellfeld": "raw_babtec_complaints (Zeilenebene)"
+  },
+  {
+   "Name": "Reklamationsnummer",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Qualit\u00e4t",
+   "Description": "Die Vorgangsnummer der Reklamation im Format REK-JJJJ-NNNNN. Sie identifiziert den Fall, nicht die Zeile \u2014 670 verschiedene Nummern auf 2.329 Positionen \u2014 und ist deshalb der einzig richtige Schl\u00fcssel f\u00fcr jede Fallz\u00e4hlung. Der Jahresteil ist im vorliegenden Bestand durchg\u00e4ngig 2026, die laufende Nummer reicht von 02108 bis 06530. Quellfeld: REK_VORGANG_NR, Zielspalte complaint_number.",
+   "Tags": "babtec",
+   "Abbreviations": "REK-Nr",
+   "custom_Quellfeld": "REK_VORGANG_NR"
+  },
+  {
+   "Name": "Reklamationsstatus",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Qualit\u00e4t",
+   "Description": "Der Bearbeitungsstand einer Reklamation: 'In Bearbeitung' (1.069 Zeilen) oder 'Abgeschlossen' (1.260). Der Status ist die Grundlage des offenen Reklamationsbestands. Davon abgeleitet wird das Kennzeichen 'offen', das immer dann gesetzt ist, wenn kein Abschlussdatum vorliegt \u2014 bei 46,9 % der Zeilen. Quellfeld: REK_STATUS, Zielspalte complaint_status.",
+   "Tags": "babtec",
+   "Abbreviations": "",
+   "custom_Quellfeld": "REK_STATUS"
+  },
+  {
+   "Name": "Reklamationsart",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Qualit\u00e4t",
+   "Description": "Die Einordnung einer Reklamation nach ihrem Entstehungsbereich: 'Fertigung' (2.291 Zeilen) oder 'Logistik' (38). Die Verteilung ist mit 98,4 zu 1,6 nahezu entartet \u2014 die Reklamationsart ist als Stammbegriff zu f\u00fchren, taugt aber nicht als Auswertungsdimension in einem Bericht. Quellfeld: REKT_BEZ, Zielspalte complaint_category.",
+   "Tags": "babtec",
+   "Abbreviations": "",
+   "custom_Quellfeld": "REKT_BEZ"
+  },
+  {
+   "Name": "Reklamationsgrund",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Qualit\u00e4t",
+   "Description": "Die Freitextbeschreibung, warum eine Reklamation erhoben wurde, wie sie der Erfasser in Babtec hinterlegt. 894 verschiedene Texte zwischen 15 und 214 Zeichen, 1,3 % leer. Freitext dieser Art kann Namen von Mitarbeitern, Kunden oder Pr\u00fcfern enthalten und ist deshalb vor der Freigabe an die Analytik zu pr\u00fcfen oder zu schw\u00e4rzen. Quellfeld: REKA_GRUND, Zielspalte complaint_reason_text.",
+   "Tags": "babtec",
+   "Abbreviations": "",
+   "custom_Quellfeld": "REKA_GRUND"
+  },
+  {
+   "Name": "Reklamationsanlagedatum",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Qualit\u00e4t",
+   "Description": "Das Datum, an dem die Reklamation in Babtec angelegt wurde. Vollst\u00e4ndig gef\u00fcllt, Werte zwischen dem 18.02.2026 und dem 23.05.2026. Es ist der Ausgangspunkt jeder Bearbeitungsdauer und die Grundlage der Wochen- und Monatstrends; die Spitzenwoche ist der 29.03.2026 mit 523 er\u00f6ffneten F\u00e4llen. Quellfeld: REK_ANGELEGT_AM, Zielspalte complaint_created_date.",
+   "Tags": "babtec",
+   "Abbreviations": "",
+   "custom_Quellfeld": "REK_ANGELEGT_AM"
+  },
+  {
+   "Name": "Reklamationsabschlussdatum",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Qualit\u00e4t",
+   "Description": "Das Datum, an dem die Reklamation abgeschlossen wurde; ist es leer, gilt der Fall als offen (46,9 % der Zeilen). Achtung: Bei 323 der 1.236 abgeschlossenen F\u00e4lle liegt das Abschlussdatum vor dem Anlagedatum, die Bearbeitungsdauer wird dort negativ (bis \u221230 Tage). Diese F\u00e4lle sind Datenfehler und in Auswertungen auszuschlie\u00dfen. Quellfeld: REK_BEENDET_AM, Zielspalte complaint_closed_date.",
+   "Tags": "babtec",
+   "Abbreviations": "",
+   "custom_Quellfeld": "REK_BEENDET_AM"
+  },
+  {
+   "Name": "Fehlerart",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Qualit\u00e4t",
+   "Description": "Das Fehlerbild, das einer Reklamationsposition zugeordnet wird \u2014 die zentrale Auswertungsdimension des Qualit\u00e4tswesens. 70 Fehlerarten sind im Einsatz, aber die drei h\u00e4ufigsten (Funktion 38,2 %, Pr\u00fcfdurchf\u00fchrung 22,7 %, Montage 4,2 %) tragen zusammen 65,1 % aller F\u00e4lle. 46 F\u00e4lle stehen unter 'Bitte Fehler definieren' und sind damit fachlich unklassifiziert; sie geh\u00f6ren in jeden Qualit\u00e4tsbericht als eigene Zeile. Die Fehlerart besteht aus Code und Klartextbezeichnung.",
+   "Tags": "babtec",
+   "Abbreviations": "",
+   "custom_Quellfeld": "FH_MC, FH_BEZ"
+  },
+  {
+   "Name": "Fehlerhauptcode",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Qualit\u00e4t",
+   "Description": "Der Kurzschl\u00fcssel der Fehlerart aus dem Babtec-Fehlerkatalog, zum Beispiel NKF-01, SU-06, L020 oder 1002. Der Code ist der maschinenlesbare Teil der Fehlerart; die zugeh\u00f6rige Klartextbezeichnung wird getrennt gef\u00fchrt. 70 Codes kommen vor, 0,1 % der Zeilen sind leer. Quellfeld: FH_MC, Zielspalte failure_mode_code.",
+   "Tags": "babtec",
+   "Abbreviations": "FH_MC",
+   "custom_Quellfeld": "FH_MC"
+  },
+  {
+   "Name": "Fehlerbezeichnung",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Qualit\u00e4t",
+   "Description": "Die Klartextbezeichnung der Fehlerart, zum Beispiel 'Funktion', 'Pr\u00fcfdurchf\u00fchrung' oder 'Kratzer / Riefen / Dellen'. 69 Bezeichnungen stehen 70 Codes gegen\u00fcber, der Katalog ist also nicht ganz eineindeutig. Zwei Eintr\u00e4ge sind zudem besch\u00e4digt: einer enth\u00e4lt ein Steuerzeichen, einer ist mitten im Satz abgeschnitten \u2014 beide geh\u00f6ren in die Katalogpflege. Quellfeld: FH_BEZ, Zielspalte failure_mode_description.",
+   "Tags": "babtec",
+   "Abbreviations": "FH_BEZ",
+   "custom_Quellfeld": "FH_BEZ"
+  },
+  {
+   "Name": "Ausschuss",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Qualit\u00e4t",
+   "Description": "Menge, die die Qualit\u00e4tsanforderungen nicht erf\u00fcllt und nicht ausgeliefert werden kann. Ausschuss wird bei Manufacturing in zwei getrennten B\u00fcchern auf zwei verschiedenen Ebenen gef\u00fchrt \u2014 am Auftragskopf (eingeplant und ungeplant) und im Arbeitsplan (r\u00fcckgemeldet). Die beiden B\u00fccher sind nicht abstimmbar und d\u00fcrfen nicht addiert werden: der gesamte Auftragsbestand weist 4.718 Einheiten ungeplanten Ausschuss aus, w\u00e4hrend allein der Arbeitsplatz I-SMART 334.952 Einheiten r\u00fcckgemeldeten Ausschuss bucht. Wer beide Zahlen in einer Kennzahl mischt, produziert eine Falschaussage.",
+   "Tags": "sap-pp-auftrag",
+   "Abbreviations": "",
+   "custom_Quellfeld": "eingeplanterAusschuss, ungeplanterAusschuss, AusschussGesamtRueckgemeldet"
+  },
+  {
+   "Name": "Eingeplanter Ausschuss",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Qualit\u00e4t",
+   "Description": "Die bei Auftragsanlage einkalkulierte Ausschussmenge \u2014 der Schwund, mit dem die Arbeitsvorbereitung rechnet. 86,7 % der Auftr\u00e4ge tragen eingeplanten Ausschuss, in Summe 345.320 Einheiten bei einem Maximum von 713 je Auftrag. Er ist eine Planungsgr\u00f6\u00dfe und keine Qualit\u00e4tsabweichung und darf nicht als Qualit\u00e4tskennzahl berichtet werden. Quellfeld: eingeplanterAusschuss, Zielspalte planned_scrap_qty.",
+   "Tags": "sap-pp-auftrag",
+   "Abbreviations": "",
+   "custom_Quellfeld": "eingeplanterAusschuss"
+  },
+  {
+   "Name": "Ungeplanter Ausschuss",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Qualit\u00e4t",
+   "Description": "Die w\u00e4hrend der Fertigung zus\u00e4tzlich angefallene Ausschussmenge \u2014 die eigentliche Qualit\u00e4tsabweichung auf Auftragsebene. Nur 20,0 % der Auftr\u00e4ge weisen ungeplanten Ausschuss aus, in Summe 4.718 Einheiten bei einem Maximum von 42 je Auftrag. Er ist die Gr\u00f6\u00dfe, auf die die Werksleitung schaut. Quellfeld: ungeplanterAusschuss, Zielspalte unplanned_scrap_qty.",
+   "Tags": "sap-pp-auftrag",
+   "Abbreviations": "",
+   "custom_Quellfeld": "ungeplanterAusschuss"
+  },
+  {
+   "Name": "R\u00fcckgemeldete Ausschussmenge",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Qualit\u00e4t",
+   "Description": "Die kumuliert je Arbeitsvorgang zur\u00fcckgemeldete Ausschussmenge \u2014 Ausschuss auf Arbeitsplanebene, der Arbeitspl\u00e4tze vergleichbar macht. Sie ist nicht mit dem ungeplanten Ausschuss des Auftragskopfs abstimmbar und darf nicht mit ihm summiert werden. Das zweite Vorgangsfeld AusschussmengeZumVorgang ist \u00fcber alle 66.496 Zeilen konstant 0 und tr\u00e4gt keine Information; es ist f\u00fcr die Abschaffung vorgemerkt. Quellfeld: AusschussGesamtRueckgemeldet, Zielspalte total_scrap_confirmed.",
+   "Tags": "sap-pp-vorgang",
+   "Abbreviations": "",
+   "custom_Quellfeld": "AusschussGesamtRueckgemeldet"
+  },
+  {
+   "Name": "Maschinenkomponente",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Anlagen und Maschinenzustand",
+   "Description": "Die Maschine oder Anlagenkomponente, deren Betriebszust\u00e4nde \u00fcber OPC-UA aufgezeichnet werden. 975 verschiedene Bezeichnungen kommen auf nur 1.000 Zustandsintervalle \u2014 die Zustandshistorie ist damit je Komponente heute nicht belastbar. Wichtiger Vorbehalt: Die Bezeichnungen sind im vorliegenden Extrakt firmennamenartige Platzhalter und keine Maschinennummern; eine Zuordnung zu Arbeitsplatz, Werk oder Fertigungsauftrag existiert nicht und darf nicht behauptet werden. Quellfeld: component_type_name, Zielspalte component_name.",
+   "Tags": "opc-ua",
+   "Abbreviations": "",
+   "custom_Quellfeld": "component_type_name"
+  },
+  {
+   "Name": "Zustandsintervall",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Anlagen und Maschinenzustand",
+   "Description": "Ein zusammenh\u00e4ngender Zeitraum, in dem eine Maschinenkomponente in ein und demselben Betriebszustand war, begrenzt durch Start- und Endzeitstempel. Das Intervall ist die Z\u00e4hlebene der Verf\u00fcgbarkeitsrechnung. Die Mediandauer betr\u00e4gt 2,45 Minuten, das l\u00e4ngste Intervall 3.463,9 Minuten; insgesamt sind 1.000 Intervalle \u00fcber 354,8 Stunden erfasst. Quelle: silver_opcua_component_states.",
+   "Tags": "opc-ua",
+   "Abbreviations": "",
+   "custom_Quellfeld": "component_state_start, component_state_end"
+  },
+  {
+   "Name": "Betriebszustand",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Anlagen und Maschinenzustand",
+   "Description": "Der von der Maschinensteuerung gemeldete Zustandscode, zum Beispiel RUNNING, AUTOMATIC, STOPPED, GRUNDSTELLUNG, EINRICHTEN oder STOERUNG. 34 verschiedene Codes kommen vor, deutsch und englisch gemischt je nach Steuerungshersteller \u2014 eine Vereinheitlichung des Katalogs steht aus. In der Roh- und Bronze-Schicht tragen 127 von 1.000 Werten ein angeh\u00e4ngtes Leerzeichen ('STOPPED '), das erst in der Silber-Schicht entfernt wird. Quellfeld: operating_state_short.",
+   "Tags": "opc-ua",
+   "Abbreviations": "",
+   "custom_Quellfeld": "operating_state_short"
+  },
+  {
+   "Name": "Maschinenstatus",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Anlagen und Maschinenzustand",
+   "Description": "Werkstattsprachliches Synonym f\u00fcr Betriebszustand. Bevorzugter Begriff im Manufacturing-Glossar ist Betriebszustand; Maschinenstatus ist ausschlie\u00dflich als Synonym gef\u00fchrt. Es gibt kein eigenes Quellfeld.",
+   "Tags": "opc-ua",
+   "Abbreviations": "",
+   "custom_Quellfeld": ""
+  },
+  {
+   "Name": "Betriebszustandsbeschreibung",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Anlagen und Maschinenzustand",
+   "Description": "Der Klartext zum Betriebszustand, wie ihn die Steuerung liefert, immer mit einem der Pr\u00e4fixe MACH, MODE oder PROG \u2014 etwa 'MACH PRODUCING', 'MODE 0 STOERUNG' oder 'PROG STOPPED'. Das Pr\u00e4fix sagt, aus welcher Quelle der Zustand stammt: Maschine, Betriebsart oder Programm; es ist bei der Auswertung mitzulesen, weil derselbe Zustandsname aus drei Quellen kommen kann. 34 verschiedene Texte. Quellfeld: operating_state_description.",
+   "Tags": "opc-ua",
+   "Abbreviations": "",
+   "custom_Quellfeld": "operating_state_description"
+  },
+  {
+   "Name": "Zustandskategorie",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Anlagen und Maschinenzustand",
+   "Description": "Die f\u00fcr die Verf\u00fcgbarkeitsrechnung gebildete Zusammenfassung der 34 Betriebszust\u00e4nde in drei Klassen: PRODUCTIVE (RUNNING, AUTOMATIC, HALBAUTOMATIC, PRODUCING, AUTO), DOWNTIME (STOPPED, ABORTED, STOPPEDMACH, STOERUNG, INTERRUPTED) und OTHER f\u00fcr alles \u00dcbrige. Die Regel ist heute grob: 46,2 % aller erfassten Minuten fallen in OTHER, wodurch der Verf\u00fcgbarkeitsgrad die tats\u00e4chliche Maschinenleistung untersch\u00e4tzt. Die Zuordnungsregel geh\u00f6rt fachlich abgestimmt, bevor Verf\u00fcgbarkeitszahlen berichtet werden. Quelle: silver_opcua_component_states.state_category.",
+   "Tags": "opc-ua",
+   "Abbreviations": "",
+   "custom_Quellfeld": "abgeleitet aus operating_state_short"
+  },
+  {
+   "Name": "Zustandsdauer",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Anlagen und Maschinenzustand",
+   "Description": "Die Dauer eines Zustandsintervalls in Minuten, berechnet aus Start- und Endzeitstempel. Sie ist die Basisgr\u00f6\u00dfe jeder Verf\u00fcgbarkeitskennzahl; insgesamt sind 354,8 Stunden erfasst, davon 6.365,1 Minuten produktiv und 5.084,6 Minuten Stillstand. Quelle: silver_opcua_component_states.state_duration_minutes.",
+   "Tags": "opc-ua",
+   "Abbreviations": "",
+   "custom_Quellfeld": "abgeleitet aus component_state_start/-end"
+  },
+  {
+   "Name": "Ausschussquote",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Kennzahlen und Analytik",
+   "Description": "Der Anteil der Ausschussmenge an der Bezugsmenge, als Verh\u00e4ltniszahl zwischen 0 und 1. Die Quote wird in drei Auspr\u00e4gungen gef\u00fchrt \u2014 geplant, ungeplant und je Vorgang \u2014, die sich in Bezugsgr\u00f6\u00dfe und Ebene unterscheiden und niemals gemischt werden d\u00fcrfen. Kaufm\u00e4nnisch sind nur Werte zwischen 0 und 1 zul\u00e4ssig; die vorliegenden Daten verletzen diese Schranke teilweise, was in den einzelnen Unterbegriffen ausgewiesen ist.",
+   "Tags": "gold-kpi",
+   "Abbreviations": "",
+   "custom_Quellfeld": ""
+  },
+  {
+   "Name": "Geplante Ausschussquote",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Kennzahlen und Analytik",
+   "Description": "Eingeplanter Ausschuss geteilt durch Auftragsmenge, je Fertigungsauftrag; f\u00fcr Auftr\u00e4ge mit Menge 0 bewusst leer. Der Median liegt bei 12,6 %, aber 24 % der Werte liegen \u00fcber 1 mit einem Maximum von 540 \u2014 dort ist der eingeplante Ausschuss gr\u00f6\u00dfer als die Auftragsmenge, was fachlich unm\u00f6glich ist. Vor der Verwendung als Steuerungsgr\u00f6\u00dfe ist eine Plausibilit\u00e4tsregel 0 \u2264 Wert \u2264 1 durchzusetzen. Quelle: silver_sap_production_orders.scrap_rate_planned, gold_production_quality_kpi.avg_planned_scrap_rate.",
+   "Tags": "gold-kpi",
+   "Abbreviations": "",
+   "custom_Quellfeld": "berechnet: eingeplanterAusschuss / AuftragsMenge"
+  },
+  {
+   "Name": "Ungeplante Ausschussquote",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Kennzahlen und Analytik",
+   "Description": "Ungeplanter Ausschuss geteilt durch Auftragsmenge, je Fertigungsauftrag \u2014 die Qualit\u00e4tskennzahl, auf die die Werksleitung schaut. Der Median liegt bei 0, weil nur 20 % der Auftr\u00e4ge \u00fcberhaupt ungeplanten Ausschuss tragen; die Kennzahl ist deshalb als Anteil betroffener Auftr\u00e4ge plus H\u00f6he zu berichten, nicht als blanker Mittelwert. 0,5 % der Werte liegen \u00fcber 1 und sind Datenfehler. Quelle: silver_sap_production_orders.scrap_rate_unplanned, gold_production_quality_kpi.avg_unplanned_scrap_rate.",
+   "Tags": "gold-kpi",
+   "Abbreviations": "",
+   "custom_Quellfeld": "berechnet: ungeplanterAusschuss / AuftragsMenge"
+  },
+  {
+   "Name": "Vorgangs-Ausschussquote",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Kennzahlen und Analytik",
+   "Description": "R\u00fcckgemeldete Ausschussmenge geteilt durch Vorgangsmenge, je Arbeitsvorgang \u2014 die Kennzahl f\u00fcr den Arbeitsplatzvergleich. Der Median liegt bei 1,3 %, 0,4 % der Werte \u00fcber 1. Sie ist nicht mit den auftragsbezogenen Ausschussquoten vergleichbar, weil Bezugsmenge und Ebene andere sind. Quelle: silver_sap_operations.scrap_rate_operation.",
+   "Tags": "gold-kpi",
+   "Abbreviations": "",
+   "custom_Quellfeld": "berechnet: AusschussGesamtRueckgemeldet / MengeZumVorgang"
+  },
+  {
+   "Name": "Auftragserf\u00fcllungsgrad",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Kennzahlen und Analytik",
+   "Description": "Wareneingangsmenge geteilt durch Auftragsmenge, je Fertigungsauftrag. Der Begriff hei\u00dft bewusst Erf\u00fcllungsgrad und nicht Ausbeute: \u00dcberlieferungen und Nachbuchungen sind zul\u00e4ssig, deshalb liegen 44 % der Werte \u00fcber 1 mit einem Maximum von 13.570, und die Kennzahl ist nach oben nicht gedeckelt. F\u00fcr die 19,9 % der Auftr\u00e4ge mit Auftragsmenge 0 ist sie undefiniert. Wer sie als Ausbeute liest, h\u00e4lt jeden Wert \u00fcber 100 % f\u00fcr einen Datenfehler. Quelle: silver_sap_production_orders.order_completion_pct, gold_production_quality_kpi.avg_order_completion_pct.",
+   "Tags": "gold-kpi",
+   "Abbreviations": "",
+   "custom_Quellfeld": "berechnet: WarenEingangsMenge / AuftragsMenge"
+  },
+  {
+   "Name": "Durchlaufzeit",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Kennzahlen und Analytik",
+   "Description": "Die geplante Auftragsdurchlaufzeit in Kalendertagen zwischen geplantem Start- und Endtermin. Der Median liegt bei 0 Tagen, w\u00e4hrend 44,5 % der Auftr\u00e4ge \u00fcber 365 Tage ausweisen und das 95. Perzentil bei 902 Tagen liegt \u2014 die Terminierung ist in weiten Teilen des Bestands nicht gepflegt. Die Kennzahl ist deshalb nur je Auftragsart und Werk und mit ausgewiesenem Vorbehalt auswertbar. Quelle: silver_sap_production_orders.order_duration_planned_days, gold_production_quality_kpi.avg_planned_lead_time_days.",
+   "Tags": "gold-kpi",
+   "Abbreviations": "DLZ",
+   "custom_Quellfeld": "berechnet: geplanterEndTermin \u2212 geplanterStartTermin"
+  },
+  {
+   "Name": "Vorgangsdauer",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Kennzahlen und Analytik",
+   "Description": "Die Dauer eines Arbeitsvorgangs in Stunden, gef\u00fchrt als Plandauer (terminierter Start bis terminiertes Ende) und als Ist-Dauer (Ist-Start bis Ist-Ende). Die Ist-Dauer ist nur f\u00fcr die 39,1 % vollst\u00e4ndig zur\u00fcckgemeldeten Vorg\u00e4nge belegt; ein Plan-Ist-Vergleich beschreibt deshalb nur den gemeldeten Teil der Fertigung und nicht den Arbeitsplan insgesamt. Quelle: silver_sap_operations.operation_duration_scheduled_hrs und operation_duration_actual_hrs.",
+   "Tags": "gold-kpi",
+   "Abbreviations": "",
+   "custom_Quellfeld": "berechnet aus den Vorgangsterminen"
+  },
+  {
+   "Name": "Lieferverzug",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Kennzahlen und Analytik",
+   "Description": "Die Anzahl Kalendertage zwischen geplantem Endtermin und letzter R\u00fcckmeldung: positive Werte bedeuten versp\u00e4tet, negative fr\u00fcher als geplant. Weil die letzte R\u00fcckmeldung bei 68,3 % der Auftr\u00e4ge fehlt, ist der Lieferverzug nur auf knapp einem Drittel des Auftragsbestands berechenbar \u2014 die Grundgesamtheit ist bei jeder Ver\u00f6ffentlichung mit auszuweisen. Quelle: silver_sap_production_orders.delivery_delay_days, gold_production_quality_kpi.avg_delivery_delay_days.",
+   "Tags": "gold-kpi",
+   "Abbreviations": "",
+   "custom_Quellfeld": "berechnet: letzteRueckMeldung \u2212 geplanterEndTermin"
+  },
+  {
+   "Name": "Termintreue",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Kennzahlen und Analytik",
+   "Description": "Der Anteil der Auftr\u00e4ge, deren letzte R\u00fcckmeldung nicht nach dem geplanten Endtermin liegt, bezogen auf alle Auftr\u00e4ge mit auswertbarem Lieferverzug. Die Kennzahl wird je Werk, Berichtsmonat und Auftragsart berichtet. Ihr Nenner ist ausdr\u00fccklich nicht der gesamte Auftragsbestand, sondern nur die Auftr\u00e4ge mit vorhandener letzter R\u00fcckmeldung \u2014 wer das wegl\u00e4sst, meldet eine Termintreue f\u00fcr Auftr\u00e4ge, \u00fcber die nichts bekannt ist. Quelle: gold_production_quality_kpi.on_time_delivery_pct.",
+   "Tags": "gold-kpi",
+   "Abbreviations": "OTD",
+   "custom_Quellfeld": "berechnet: on_time_orders / orders_with_delay_data"
+  },
+  {
+   "Name": "Reklamationsquote",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Kennzahlen und Analytik",
+   "Description": "Der Anteil der Fertigungsauftr\u00e4ge, zu denen mindestens eine Reklamation vorliegt: gemessen 25,3 %, also 1.403 von 5.552 Auftr\u00e4gen. Sie wird \u00fcber betroffene Auftr\u00e4ge bzw. COUNT(DISTINCT Reklamationsnummer) gerechnet, niemals \u00fcber Reklamationszeilen. Hinweis: Die Kennzahl ist heute in keiner Gold-Tabelle materialisiert und muss vor dem Berichtseinsatz als Modell angelegt werden \u2014 der Begriff ist bewusst vorab definiert, damit die sp\u00e4tere Umsetzung dieser Definition folgt.",
+   "Tags": "gold-kpi",
+   "Abbreviations": "",
+   "custom_Quellfeld": "noch nicht materialisiert"
+  },
+  {
+   "Name": "Bearbeitungsdauer",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Kennzahlen und Analytik",
+   "Description": "Die Anzahl Kalendertage zwischen Anlage und Abschluss einer Reklamation; offene F\u00e4lle bleiben leer. Der Median liegt bei 6,5 Tagen bei 1.236 abgeschlossenen F\u00e4llen. 323 dieser F\u00e4lle (26,1 %) weisen eine negative Dauer aus \u2014 Abschluss vor Anlage \u2014, die Kennzahl ist deshalb ausschlie\u00dflich \u00fcber nichtnegative Werte auszuwerten, sonst wird der Durchschnitt nach unten verf\u00e4lscht. Quelle: silver_babtec_complaints.resolution_days.",
+   "Tags": "gold-kpi",
+   "Abbreviations": "",
+   "custom_Quellfeld": "berechnet: REK_BEENDET_AM \u2212 REK_ANGELEGT_AM"
+  },
+  {
+   "Name": "Bearbeitungsklasse",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Kennzahlen und Analytik",
+   "Description": "Die Einordnung einer Reklamation nach ihrer Bearbeitungsdauer in f\u00fcnf Klassen: OPEN, FAST (<=3 days), NORMAL (4-14 days), SLOW (15-30 days) und ESCALATED (>30 days). Die Klassifizierung pr\u00fcft heute nicht auf negative Bearbeitungsdauern, wodurch 323 fehlerhafte F\u00e4lle stillschweigend als FAST erscheinen und die Reaktionszeit zu gut aussieht. Die Regel ist zu korrigieren, bevor die Klasse berichtet wird. Quelle: gold_complaint_analysis.resolution_tier.",
+   "Tags": "gold-kpi",
+   "Abbreviations": "",
+   "custom_Quellfeld": "abgeleitet aus resolution_days und is_open"
+  },
+  {
+   "Name": "Verf\u00fcgbarkeitsgrad",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Kennzahlen und Analytik",
+   "Description": "Produktive Minuten geteilt durch alle erfassten Minuten, je Maschinenkomponente und Tag \u2014 die Verf\u00fcgbarkeitskomponente der OEE. Aktuell fallen 46,2 % aller Minuten in die Restklasse OTHER, wodurch der ausgewiesene Verf\u00fcgbarkeitsgrad von rund 30 % die tats\u00e4chliche Maschinenleistung deutlich untersch\u00e4tzt. Die Kennzahl ist erst nach fachlicher Abstimmung der Zustandskategorien berichtsf\u00e4hig. Quelle: gold_machine_availability.availability_pct.",
+   "Tags": "gold-kpi",
+   "Abbreviations": "OEE-A",
+   "custom_Quellfeld": "berechnet: productive_minutes / total_duration_minutes"
+  },
+  {
+   "Name": "Stillstandsquote",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Kennzahlen und Analytik",
+   "Description": "Stillstandsminuten geteilt durch alle erfassten Minuten, je Maschinenkomponente und Tag; das Gegenst\u00fcck zum Verf\u00fcgbarkeitsgrad. \u00dcber alle Komponenten gemessen 23,9 %. Verf\u00fcgbarkeitsgrad und Stillstandsquote erg\u00e4nzen sich nicht zu 1, weil die Restklasse OTHER in keiner von beiden enthalten ist \u2014 diese L\u00fccke ist bei jeder Darstellung sichtbar zu machen. Quelle: gold_machine_availability.downtime_pct.",
+   "Tags": "gold-kpi",
+   "Abbreviations": "",
+   "custom_Quellfeld": "berechnet: downtime_minutes / total_duration_minutes"
+  },
+  {
+   "Name": "Berichtsmonat",
+   "Artifact Type": "glossary_term",
+   "Category": "Manufacturing Lakehouse >> Kennzahlen und Analytik",
+   "Description": "Der Monat, auf den eine Kennzahlenzeile bezogen ist, gebildet als erster Tag des Erfassungsmonats des Fertigungsauftrags. Er bildet zusammen mit Werk und Auftragsart die Verdichtungsebene der monatlichen Produktions- und Qualit\u00e4tskennzahlen. Weil er am Erfassungsdatum h\u00e4ngt und nicht am Liefertermin, beschreibt eine Monatszeile den Auftragseingang des Monats, nicht dessen Ausbringung. Quelle: gold_production_quality_kpi.reporting_month.",
+   "Tags": "gold-kpi",
+   "Abbreviations": "",
+   "custom_Quellfeld": "abgeleitet: date_trunc('month', ErfassungsDatum)"
+  }
+ ],
+ "relationships": [
+  {
+   "from": "Manufacturing Lakehouse >> Fertigung >> Auftragsmenge",
+   "type": "Is a type of (CSV column: Type of Terms)",
+   "to": "Manufacturing Lakehouse >> Fertigung >> Menge",
+   "note": "Broader term goes in the narrower term's row; Has a type of is created automatically."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Fertigung >> Wareneingangsmenge",
+   "type": "Is a type of (CSV column: Type of Terms)",
+   "to": "Manufacturing Lakehouse >> Fertigung >> Menge",
+   "note": ""
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Fertigung >> Vorgangsmenge",
+   "type": "Is a type of (CSV column: Type of Terms)",
+   "to": "Manufacturing Lakehouse >> Fertigung >> Menge",
+   "note": ""
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Fertigung >> Gutmenge",
+   "type": "Is a type of (CSV column: Type of Terms)",
+   "to": "Manufacturing Lakehouse >> Fertigung >> Menge",
+   "note": ""
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Qualit\u00e4t >> Ausschuss",
+   "type": "Is a type of (CSV column: Type of Terms)",
+   "to": "Manufacturing Lakehouse >> Fertigung >> Menge",
+   "note": "Cross-category: scrap is a quantity, governed by Qualit\u00e4t but typed under the Fertigung quantity concept."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Qualit\u00e4t >> Eingeplanter Ausschuss",
+   "type": "Is a type of (CSV column: Type of Terms)",
+   "to": "Manufacturing Lakehouse >> Qualit\u00e4t >> Ausschuss",
+   "note": "Sibling of Ungeplanter Ausschuss at order-header grain."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Qualit\u00e4t >> Ungeplanter Ausschuss",
+   "type": "Is a type of (CSV column: Type of Terms)",
+   "to": "Manufacturing Lakehouse >> Qualit\u00e4t >> Ausschuss",
+   "note": ""
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Qualit\u00e4t >> R\u00fcckgemeldete Ausschussmenge",
+   "type": "Is a type of (CSV column: Type of Terms)",
+   "to": "Manufacturing Lakehouse >> Qualit\u00e4t >> Ausschuss",
+   "note": "Different grain from its two siblings \u2014 the parent description carries the non-additivity warning."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Fertigung >> Erfassungsdatum",
+   "type": "Is a type of (CSV column: Type of Terms)",
+   "to": "Manufacturing Lakehouse >> Fertigung >> Termin",
+   "note": ""
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Fertigung >> Geplanter Starttermin",
+   "type": "Is a type of (CSV column: Type of Terms)",
+   "to": "Manufacturing Lakehouse >> Fertigung >> Termin",
+   "note": "Plantermin"
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Fertigung >> Geplanter Endtermin",
+   "type": "Is a type of (CSV column: Type of Terms)",
+   "to": "Manufacturing Lakehouse >> Fertigung >> Termin",
+   "note": "Plantermin"
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Fertigung >> Terminierter Vorgangsstart",
+   "type": "Is a type of (CSV column: Type of Terms)",
+   "to": "Manufacturing Lakehouse >> Fertigung >> Termin",
+   "note": "Plantermin, Vorgangsebene"
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Fertigung >> Terminiertes Vorgangsende",
+   "type": "Is a type of (CSV column: Type of Terms)",
+   "to": "Manufacturing Lakehouse >> Fertigung >> Termin",
+   "note": "Plantermin, Vorgangsebene"
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Fertigung >> Ist-Start Vorgang",
+   "type": "Is a type of (CSV column: Type of Terms)",
+   "to": "Manufacturing Lakehouse >> Fertigung >> Termin",
+   "note": "Ist-Termin"
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Fertigung >> Ist-Ende Vorgang",
+   "type": "Is a type of (CSV column: Type of Terms)",
+   "to": "Manufacturing Lakehouse >> Fertigung >> Termin",
+   "note": "Ist-Termin"
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Fertigung >> Erste R\u00fcckmeldung",
+   "type": "Is a type of (CSV column: Type of Terms)",
+   "to": "Manufacturing Lakehouse >> Fertigung >> Termin",
+   "note": "Ist-Termin"
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Fertigung >> Letzte R\u00fcckmeldung",
+   "type": "Is a type of (CSV column: Type of Terms)",
+   "to": "Manufacturing Lakehouse >> Fertigung >> Termin",
+   "note": "Ist-Termin"
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Fertigung >> Technisches Abschlussdatum",
+   "type": "Is a type of (CSV column: Type of Terms)",
+   "to": "Manufacturing Lakehouse >> Fertigung >> Termin",
+   "note": "Ist-Termin"
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Qualit\u00e4t >> Reklamationsanlagedatum",
+   "type": "Is a type of (CSV column: Type of Terms)",
+   "to": "Manufacturing Lakehouse >> Fertigung >> Termin",
+   "note": "Cross-category: the Babtec dates share the Termin concept governed in Fertigung."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Qualit\u00e4t >> Reklamationsabschlussdatum",
+   "type": "Is a type of (CSV column: Type of Terms)",
+   "to": "Manufacturing Lakehouse >> Fertigung >> Termin",
+   "note": "Cross-category"
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Organisation und Stammdaten >> Disponent",
+   "type": "Is a type of (CSV column: Type of Terms)",
+   "to": "Manufacturing Lakehouse >> Organisation und Stammdaten >> Personalschl\u00fcssel",
+   "note": "Inherits the personal-data treatment stated on the parent."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Organisation und Stammdaten >> Fertigungssteuerer",
+   "type": "Is a type of (CSV column: Type of Terms)",
+   "to": "Manufacturing Lakehouse >> Organisation und Stammdaten >> Personalschl\u00fcssel",
+   "note": ""
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Organisation und Stammdaten >> Arbeitsplatzverantwortlicher",
+   "type": "Is a type of (CSV column: Type of Terms)",
+   "to": "Manufacturing Lakehouse >> Organisation und Stammdaten >> Personalschl\u00fcssel",
+   "note": "Raw layer only \u2014 governance must be applied on the raw asset."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Organisation und Stammdaten >> Erstellerabteilung",
+   "type": "Is a type of (CSV column: Type of Terms)",
+   "to": "Manufacturing Lakehouse >> Organisation und Stammdaten >> Abteilung",
+   "note": ""
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Organisation und Stammdaten >> QM-Abteilung",
+   "type": "Is a type of (CSV column: Type of Terms)",
+   "to": "Manufacturing Lakehouse >> Organisation und Stammdaten >> Abteilung",
+   "note": ""
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Kennzahlen und Analytik >> Geplante Ausschussquote",
+   "type": "Is a type of (CSV column: Type of Terms)",
+   "to": "Manufacturing Lakehouse >> Kennzahlen und Analytik >> Ausschussquote",
+   "note": ""
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Kennzahlen und Analytik >> Ungeplante Ausschussquote",
+   "type": "Is a type of (CSV column: Type of Terms)",
+   "to": "Manufacturing Lakehouse >> Kennzahlen und Analytik >> Ausschussquote",
+   "note": ""
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Kennzahlen und Analytik >> Vorgangs-Ausschussquote",
+   "type": "Is a type of (CSV column: Type of Terms)",
+   "to": "Manufacturing Lakehouse >> Kennzahlen und Analytik >> Ausschussquote",
+   "note": "Different grain from the two order-level siblings."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Fertigung >> Arbeitsvorgang",
+   "type": "Is a part of (CSV column: Part of Terms)",
+   "to": "Manufacturing Lakehouse >> Fertigung >> Fertigungsauftrag",
+   "note": "The whole goes in the part's row. 66.496 Vorg\u00e4nge on 5.552 Auftr\u00e4ge, ~12 steps per order."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Qualit\u00e4t >> Reklamationsposition",
+   "type": "Is a part of (CSV column: Part of Terms)",
+   "to": "Manufacturing Lakehouse >> Qualit\u00e4t >> Reklamation",
+   "note": "2.329 Positionen on 670 Vorgangsnummern \u2014 the relationship that makes the 3,5x counting trap visible in the model."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Anlagen und Maschinenzustand >> Zustandsintervall",
+   "type": "Is a part of (CSV column: Part of Terms)",
+   "to": "Manufacturing Lakehouse >> Anlagen und Maschinenzustand >> Maschinenkomponente",
+   "note": "975 Komponenten on 1.000 Intervalle."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Organisation und Stammdaten >> Fertigungsauftragsnummer",
+   "type": "Is a part of (CSV column: Part of Terms)",
+   "to": "Manufacturing Lakehouse >> Fertigung >> Fertigungsauftrag",
+   "note": "Cross-category: the identifier is governed as shared master data, the entity in Fertigung."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Fertigung >> Vorgangsnummer",
+   "type": "Is a part of (CSV column: Part of Terms)",
+   "to": "Manufacturing Lakehouse >> Fertigung >> Arbeitsvorgang",
+   "note": "Unique only inside an order \u2014 the compound key is stated in the description."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Qualit\u00e4t >> Reklamationsnummer",
+   "type": "Is a part of (CSV column: Part of Terms)",
+   "to": "Manufacturing Lakehouse >> Qualit\u00e4t >> Reklamation",
+   "note": "Identifies the case, not the line."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Qualit\u00e4t >> Fehlerhauptcode",
+   "type": "Is a part of (CSV column: Part of Terms)",
+   "to": "Manufacturing Lakehouse >> Qualit\u00e4t >> Fehlerart",
+   "note": "Code half of the failure-mode catalogue entry."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Qualit\u00e4t >> Fehlerbezeichnung",
+   "type": "Is a part of (CSV column: Part of Terms)",
+   "to": "Manufacturing Lakehouse >> Qualit\u00e4t >> Fehlerart",
+   "note": "Text half \u2014 69 Bezeichnungen against 70 Codes."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Qualit\u00e4t >> Reklamationsgrund",
+   "type": "Is a part of (CSV column: Part of Terms)",
+   "to": "Manufacturing Lakehouse >> Qualit\u00e4t >> Reklamationsposition",
+   "note": "Free text lives on the line, not the case."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Fertigung >> Vorgangskurztext",
+   "type": "Is a part of (CSV column: Part of Terms)",
+   "to": "Manufacturing Lakehouse >> Fertigung >> Arbeitsvorgang",
+   "note": ""
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Anlagen und Maschinenzustand >> Betriebszustand",
+   "type": "Is a part of (CSV column: Part of Terms)",
+   "to": "Manufacturing Lakehouse >> Anlagen und Maschinenzustand >> Zustandsintervall",
+   "note": ""
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Anlagen und Maschinenzustand >> Betriebszustandsbeschreibung",
+   "type": "Is a part of (CSV column: Part of Terms)",
+   "to": "Manufacturing Lakehouse >> Anlagen und Maschinenzustand >> Zustandsintervall",
+   "note": ""
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Anlagen und Maschinenzustand >> Zustandsdauer",
+   "type": "Is a part of (CSV column: Part of Terms)",
+   "to": "Manufacturing Lakehouse >> Anlagen und Maschinenzustand >> Zustandsintervall",
+   "note": ""
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Fertigung >> Fertigungsauftrag",
+   "type": "Synonym (CSV column: Synonyms)",
+   "to": "Manufacturing Lakehouse >> Fertigung >> Produktionsauftrag",
+   "note": "IBM states synonyms are not symmetrical \u2014 the reverse edge is authored separately below."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Fertigung >> Produktionsauftrag",
+   "type": "Synonym (CSV column: Synonyms)",
+   "to": "Manufacturing Lakehouse >> Fertigung >> Fertigungsauftrag",
+   "note": "Reverse half, authored explicitly."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Qualit\u00e4t >> Reklamation",
+   "type": "Synonym (CSV column: Synonyms)",
+   "to": "Manufacturing Lakehouse >> Qualit\u00e4t >> Beanstandung",
+   "note": ""
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Qualit\u00e4t >> Beanstandung",
+   "type": "Synonym (CSV column: Synonyms)",
+   "to": "Manufacturing Lakehouse >> Qualit\u00e4t >> Reklamation",
+   "note": "Reverse half, authored explicitly."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Anlagen und Maschinenzustand >> Betriebszustand",
+   "type": "Synonym (CSV column: Synonyms)",
+   "to": "Manufacturing Lakehouse >> Anlagen und Maschinenzustand >> Maschinenstatus",
+   "note": ""
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Anlagen und Maschinenzustand >> Maschinenstatus",
+   "type": "Synonym (CSV column: Synonyms)",
+   "to": "Manufacturing Lakehouse >> Anlagen und Maschinenzustand >> Betriebszustand",
+   "note": "Reverse half, authored explicitly."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Organisation und Stammdaten >> Fertigungsauftragsnummer",
+   "type": "Related term (CSV column: Related Terms)",
+   "to": "Manufacturing Lakehouse >> Fertigung >> Arbeitsvorgang",
+   "note": "JOIN KEY. silver_sap_operations.order_number = silver_sap_production_orders.order_number; 100 % of 66.496 rows resolve. IKC has no 'joins to' relationship \u2014 the join condition is in the term description."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Organisation und Stammdaten >> Fertigungsauftragsnummer",
+   "type": "Related term (CSV column: Related Terms)",
+   "to": "Manufacturing Lakehouse >> Qualit\u00e4t >> Reklamation",
+   "note": "JOIN KEY across source systems. Babtec FAUF = SAP AuftragsNummer; 100 % of 2.329 complaint lines resolve onto 1.403 of 5.552 orders (25,3 %)."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Organisation und Stammdaten >> Werk",
+   "type": "Related term (CSV column: Related Terms)",
+   "to": "Manufacturing Lakehouse >> Fertigung >> Fertigungsauftrag",
+   "note": "Shared dimension: every order is booked to exactly one plant, 0 % null."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Organisation und Stammdaten >> Werk",
+   "type": "Related term (CSV column: Related Terms)",
+   "to": "Manufacturing Lakehouse >> Fertigung >> Arbeitsvorgang",
+   "note": "Shared dimension: WerksNummer on every operation row, 0 % null."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Organisation und Stammdaten >> Werk",
+   "type": "Related term (CSV column: Related Terms)",
+   "to": "Manufacturing Lakehouse >> Organisation und Stammdaten >> Reklamationsstandort",
+   "note": "ASSOCIATION ONLY \u2014 no mapping exists between the 6 SAP plant codes and the 4 Babtec site names. Deliberately Related Terms and never a synonym or type relationship; the descriptions on both terms state the gap."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Organisation und Stammdaten >> Werk",
+   "type": "Related term (CSV column: Related Terms)",
+   "to": "Manufacturing Lakehouse >> Fertigung >> Arbeitsplatz",
+   "note": "DELIBERATELY NOT 'Has a part of'. 700 of 812 work-centre codes occur in more than one plant, so a work centre is not a component of a plant; it is only identifiable as plant + work centre."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Organisation und Stammdaten >> Basismengeneinheit",
+   "type": "Related term (CSV column: Related Terms)",
+   "to": "Manufacturing Lakehouse >> Fertigung >> Menge",
+   "note": "Every quantity must be read with its unit; the addition rule lives on Menge."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Organisation und Stammdaten >> Artikelnummer",
+   "type": "Related term (CSV column: Related Terms)",
+   "to": "Manufacturing Lakehouse >> Qualit\u00e4t >> Reklamationsposition",
+   "note": "Babtec-local: no article number exists on the SAP order, so scrap per part is not answerable."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Organisation und Stammdaten >> Erstellerabteilung",
+   "type": "Related term (CSV column: Related Terms)",
+   "to": "Manufacturing Lakehouse >> Qualit\u00e4t >> Reklamation",
+   "note": "39 units raise complaints; 0 % null."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Organisation und Stammdaten >> QM-Abteilung",
+   "type": "Related term (CSV column: Related Terms)",
+   "to": "Manufacturing Lakehouse >> Qualit\u00e4t >> Reklamation",
+   "note": "Ownership of resolution; 6,4 % of complaints have none."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Organisation und Stammdaten >> Reklamationsstandort",
+   "type": "Related term (CSV column: Related Terms)",
+   "to": "Manufacturing Lakehouse >> Qualit\u00e4t >> Reklamation",
+   "note": ""
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Organisation und Stammdaten >> Disponent",
+   "type": "Related term (CSV column: Related Terms)",
+   "to": "Manufacturing Lakehouse >> Fertigung >> Fertigungsauftrag",
+   "note": "Planning role on the order header."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Organisation und Stammdaten >> Fertigungssteuerer",
+   "type": "Related term (CSV column: Related Terms)",
+   "to": "Manufacturing Lakehouse >> Fertigung >> Fertigungsauftrag",
+   "note": "Execution ownership on the order header."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Organisation und Stammdaten >> Arbeitsplatzverantwortlicher",
+   "type": "Related term (CSV column: Related Terms)",
+   "to": "Manufacturing Lakehouse >> Fertigung >> Arbeitsplatz",
+   "note": "SAP work-centre master responsible; raw layer only."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Organisation und Stammdaten >> Pr\u00fcflos",
+   "type": "Related term (CSV column: Related Terms)",
+   "to": "Manufacturing Lakehouse >> Fertigung >> Fertigungsauftrag",
+   "note": "Order attribute. Deliberately NO relationship to Reklamation: Babtec carries no inspection lot, so the SAP-QM-to-Babtec bridge does not exist in the data."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Fertigung >> Auftragsart",
+   "type": "Related term (CSV column: Related Terms)",
+   "to": "Manufacturing Lakehouse >> Fertigung >> Fertigungsauftrag",
+   "note": "Sharpest discriminator in the estate: PP01 median completion 81,5 % vs RP02 7,3 %."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Fertigung >> Arbeitsplatz",
+   "type": "Related term (CSV column: Related Terms)",
+   "to": "Manufacturing Lakehouse >> Fertigung >> Arbeitsvorgang",
+   "note": "Where the step is executed; 6,0 % of steps unassigned."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Qualit\u00e4t >> Fehlerart",
+   "type": "Related term (CSV column: Related Terms)",
+   "to": "Manufacturing Lakehouse >> Qualit\u00e4t >> Reklamationsposition",
+   "note": "Catalogue entity assigned to a line \u2014 an association, not a composition."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Qualit\u00e4t >> Reklamationsstatus",
+   "type": "Related term (CSV column: Related Terms)",
+   "to": "Manufacturing Lakehouse >> Qualit\u00e4t >> Reklamation",
+   "note": ""
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Qualit\u00e4t >> Reklamationsart",
+   "type": "Related term (CSV column: Related Terms)",
+   "to": "Manufacturing Lakehouse >> Qualit\u00e4t >> Reklamation",
+   "note": ""
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Fertigung >> R\u00fcckmeldung",
+   "type": "Related term (CSV column: Related Terms)",
+   "to": "Manufacturing Lakehouse >> Fertigung >> Gutmenge",
+   "note": "R\u00fcckmeldung liefert die Gutmenge. Direction not expressible in CSV."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Fertigung >> R\u00fcckmeldung",
+   "type": "Related term (CSV column: Related Terms)",
+   "to": "Manufacturing Lakehouse >> Qualit\u00e4t >> R\u00fcckgemeldete Ausschussmenge",
+   "note": "Cross-category. R\u00fcckmeldung liefert die Ausschussmenge."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Fertigung >> R\u00fcckmeldung",
+   "type": "Related term (CSV column: Related Terms)",
+   "to": "Manufacturing Lakehouse >> Fertigung >> Erste R\u00fcckmeldung",
+   "note": "Erste R\u00fcckmeldung is the first occurrence of this event on an order."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Fertigung >> R\u00fcckmeldung",
+   "type": "Related term (CSV column: Related Terms)",
+   "to": "Manufacturing Lakehouse >> Fertigung >> Letzte R\u00fcckmeldung",
+   "note": "Letzte R\u00fcckmeldung is the last occurrence and the Ist value of Termintreue."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Fertigung >> R\u00fcckmeldung",
+   "type": "Related term (CSV column: Related Terms)",
+   "to": "Manufacturing Lakehouse >> Fertigung >> Ist-Start Vorgang",
+   "note": "R\u00fcckmeldung setzt den Ist-Start; 61,2 % ungemeldet."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Fertigung >> R\u00fcckmeldung",
+   "type": "Related term (CSV column: Related Terms)",
+   "to": "Manufacturing Lakehouse >> Fertigung >> Ist-Ende Vorgang",
+   "note": "R\u00fcckmeldung setzt das Ist-Ende; 60,9 % ungemeldet."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Anlagen und Maschinenzustand >> Zustandskategorie",
+   "type": "Related term (CSV column: Related Terms)",
+   "to": "Manufacturing Lakehouse >> Anlagen und Maschinenzustand >> Betriebszustand",
+   "note": "DERIVED FROM: Zustandskategorie wird aus dem Betriebszustand \u00fcber eine CASE-Regel gebildet. 'Is derived from' is not an IKC relationship type \u2014 the rule is written out in the Zustandskategorie description."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Kennzahlen und Analytik >> Geplante Ausschussquote",
+   "type": "Related term (CSV column: Related Terms)",
+   "to": "Manufacturing Lakehouse >> Qualit\u00e4t >> Eingeplanter Ausschuss",
+   "note": "DERIVED FROM (Z\u00e4hler). Cross-category Kennzahlen\u2192Qualit\u00e4t. Formula stated in the description."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Kennzahlen und Analytik >> Geplante Ausschussquote",
+   "type": "Related term (CSV column: Related Terms)",
+   "to": "Manufacturing Lakehouse >> Fertigung >> Auftragsmenge",
+   "note": "DERIVED FROM (Nenner). Cross-category Kennzahlen\u2192Fertigung."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Kennzahlen und Analytik >> Ungeplante Ausschussquote",
+   "type": "Related term (CSV column: Related Terms)",
+   "to": "Manufacturing Lakehouse >> Qualit\u00e4t >> Ungeplanter Ausschuss",
+   "note": "DERIVED FROM (Z\u00e4hler)."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Kennzahlen und Analytik >> Ungeplante Ausschussquote",
+   "type": "Related term (CSV column: Related Terms)",
+   "to": "Manufacturing Lakehouse >> Fertigung >> Auftragsmenge",
+   "note": "DERIVED FROM (Nenner)."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Kennzahlen und Analytik >> Vorgangs-Ausschussquote",
+   "type": "Related term (CSV column: Related Terms)",
+   "to": "Manufacturing Lakehouse >> Qualit\u00e4t >> R\u00fcckgemeldete Ausschussmenge",
+   "note": "DERIVED FROM (Z\u00e4hler)."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Kennzahlen und Analytik >> Vorgangs-Ausschussquote",
+   "type": "Related term (CSV column: Related Terms)",
+   "to": "Manufacturing Lakehouse >> Fertigung >> Vorgangsmenge",
+   "note": "DERIVED FROM (Nenner)."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Kennzahlen und Analytik >> Ausschussquote",
+   "type": "Related term (CSV column: Related Terms)",
+   "to": "Manufacturing Lakehouse >> Qualit\u00e4t >> Ausschuss",
+   "note": "Concept-level link between the measure family and the quantity family."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Kennzahlen und Analytik >> Auftragserf\u00fcllungsgrad",
+   "type": "Related term (CSV column: Related Terms)",
+   "to": "Manufacturing Lakehouse >> Fertigung >> Wareneingangsmenge",
+   "note": "DERIVED FROM (Z\u00e4hler)."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Kennzahlen und Analytik >> Auftragserf\u00fcllungsgrad",
+   "type": "Related term (CSV column: Related Terms)",
+   "to": "Manufacturing Lakehouse >> Fertigung >> Auftragsmenge",
+   "note": "DERIVED FROM (Nenner); undefined for the 19,9 % of orders with quantity 0."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Kennzahlen und Analytik >> Durchlaufzeit",
+   "type": "Related term (CSV column: Related Terms)",
+   "to": "Manufacturing Lakehouse >> Fertigung >> Geplanter Starttermin",
+   "note": "DERIVED FROM."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Kennzahlen und Analytik >> Durchlaufzeit",
+   "type": "Related term (CSV column: Related Terms)",
+   "to": "Manufacturing Lakehouse >> Fertigung >> Geplanter Endtermin",
+   "note": "DERIVED FROM."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Kennzahlen und Analytik >> Lieferverzug",
+   "type": "Related term (CSV column: Related Terms)",
+   "to": "Manufacturing Lakehouse >> Fertigung >> Geplanter Endtermin",
+   "note": "DERIVED FROM (Plan)."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Kennzahlen und Analytik >> Lieferverzug",
+   "type": "Related term (CSV column: Related Terms)",
+   "to": "Manufacturing Lakehouse >> Fertigung >> Letzte R\u00fcckmeldung",
+   "note": "DERIVED FROM (Ist); missing on 68,3 % of orders, which caps the measurable population."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Kennzahlen und Analytik >> Termintreue",
+   "type": "Related term (CSV column: Related Terms)",
+   "to": "Manufacturing Lakehouse >> Kennzahlen und Analytik >> Lieferverzug",
+   "note": "DERIVED FROM: Termintreue is the share of orders with Lieferverzug <= 0."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Kennzahlen und Analytik >> Vorgangsdauer",
+   "type": "Related term (CSV column: Related Terms)",
+   "to": "Manufacturing Lakehouse >> Fertigung >> Terminierter Vorgangsstart",
+   "note": "DERIVED FROM (Plandauer)."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Kennzahlen und Analytik >> Vorgangsdauer",
+   "type": "Related term (CSV column: Related Terms)",
+   "to": "Manufacturing Lakehouse >> Fertigung >> Terminiertes Vorgangsende",
+   "note": "DERIVED FROM (Plandauer)."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Kennzahlen und Analytik >> Vorgangsdauer",
+   "type": "Related term (CSV column: Related Terms)",
+   "to": "Manufacturing Lakehouse >> Fertigung >> Ist-Start Vorgang",
+   "note": "DERIVED FROM (Ist-Dauer)."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Kennzahlen und Analytik >> Vorgangsdauer",
+   "type": "Related term (CSV column: Related Terms)",
+   "to": "Manufacturing Lakehouse >> Fertigung >> Ist-Ende Vorgang",
+   "note": "DERIVED FROM (Ist-Dauer)."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Kennzahlen und Analytik >> Bearbeitungsdauer",
+   "type": "Related term (CSV column: Related Terms)",
+   "to": "Manufacturing Lakehouse >> Qualit\u00e4t >> Reklamationsanlagedatum",
+   "note": "DERIVED FROM."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Kennzahlen und Analytik >> Bearbeitungsdauer",
+   "type": "Related term (CSV column: Related Terms)",
+   "to": "Manufacturing Lakehouse >> Qualit\u00e4t >> Reklamationsabschlussdatum",
+   "note": "DERIVED FROM; 323 of 1.236 closed cases yield a negative value."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Kennzahlen und Analytik >> Bearbeitungsklasse",
+   "type": "Related term (CSV column: Related Terms)",
+   "to": "Manufacturing Lakehouse >> Kennzahlen und Analytik >> Bearbeitungsdauer",
+   "note": "DERIVED FROM: five-bucket CASE without a negative guard \u2014 the defect is named in the description."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Kennzahlen und Analytik >> Bearbeitungsklasse",
+   "type": "Related term (CSV column: Related Terms)",
+   "to": "Manufacturing Lakehouse >> Qualit\u00e4t >> Reklamationsstatus",
+   "note": "DERIVED FROM: the OPEN bucket comes from the open flag, not from the duration."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Kennzahlen und Analytik >> Verf\u00fcgbarkeitsgrad",
+   "type": "Related term (CSV column: Related Terms)",
+   "to": "Manufacturing Lakehouse >> Anlagen und Maschinenzustand >> Zustandsdauer",
+   "note": "DERIVED FROM. Cross-category Kennzahlen\u2192Anlagen."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Kennzahlen und Analytik >> Verf\u00fcgbarkeitsgrad",
+   "type": "Related term (CSV column: Related Terms)",
+   "to": "Manufacturing Lakehouse >> Anlagen und Maschinenzustand >> Zustandskategorie",
+   "note": "DERIVED FROM; 46,2 % of minutes land in OTHER and depress the ratio."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Kennzahlen und Analytik >> Stillstandsquote",
+   "type": "Related term (CSV column: Related Terms)",
+   "to": "Manufacturing Lakehouse >> Anlagen und Maschinenzustand >> Zustandsdauer",
+   "note": "DERIVED FROM."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Kennzahlen und Analytik >> Stillstandsquote",
+   "type": "Related term (CSV column: Related Terms)",
+   "to": "Manufacturing Lakehouse >> Anlagen und Maschinenzustand >> Zustandskategorie",
+   "note": "DERIVED FROM."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Kennzahlen und Analytik >> Reklamationsquote",
+   "type": "Related term (CSV column: Related Terms)",
+   "to": "Manufacturing Lakehouse >> Qualit\u00e4t >> Reklamationsnummer",
+   "note": "DERIVED FROM: COUNT(DISTINCT complaint_number), never a row count."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Kennzahlen und Analytik >> Reklamationsquote",
+   "type": "Related term (CSV column: Related Terms)",
+   "to": "Manufacturing Lakehouse >> Organisation und Stammdaten >> Fertigungsauftragsnummer",
+   "note": "DERIVED FROM (Nenner): affected orders over total orders \u2014 1.403 / 5.552 = 25,3 %."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Kennzahlen und Analytik >> Berichtsmonat",
+   "type": "Related term (CSV column: Related Terms)",
+   "to": "Manufacturing Lakehouse >> Fertigung >> Erfassungsdatum",
+   "note": "DERIVED FROM: date_trunc('month', order_registration_date)."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Kennzahlen und Analytik >> Berichtsmonat",
+   "type": "Related term (CSV column: Related Terms)",
+   "to": "Manufacturing Lakehouse >> Organisation und Stammdaten >> Werk",
+   "note": "Grain key of gold_production_quality_kpi together with Auftragsart."
+  },
+  {
+   "from": "Manufacturing Lakehouse >> Kennzahlen und Analytik >> Berichtsmonat",
+   "type": "Related term (CSV column: Related Terms)",
+   "to": "Manufacturing Lakehouse >> Fertigung >> Auftragsart",
+   "note": "Grain key of gold_production_quality_kpi."
+  }
+ ],
+ "excluded": [
+  "RELATIONSHIP TYPES NOT USED \u2014 'Is derived from / Wird berechnet aus'. IKC's term-to-term model has exactly four families (Synonyms, Related terms, Is a type of, Is a part of) plus user-defined custom relationships. There is no derivation type. All 30 derived-measure edges above are authored as Related Terms, tagged DERIVED FROM in the note, with the arithmetic written verbatim into the measure's description (e.g. 'Wareneingangsmenge geteilt durch Auftragsmenge'). If the direction must become machine-readable, define a custom relationship and use the documented column custom_directed_Wird berechnet aus \u2014 unverified on this cluster, so the design does not depend on it.",
+  "RELATIONSHIP TYPES NOT USED \u2014 'Joins to / Fremdschl\u00fcssel'. Same absence. The three join edges (Fertigungsauftragsnummer \u2194 Arbeitsvorgang, \u2194 Reklamation; Werk \u2194 Fertigungsauftrag/Arbeitsvorgang) are Related Terms with the join predicate and its measured coverage in the description.",
+  "RELATIONSHIP TYPES NOT USED \u2014 'Replaces / Is replaced by' and 'Parent Term'. Neither exists for business terms in IKC on CPD 5.3 (Parent columns exist only for classifications, data classes, policies, governance rules and reference data sets). Authoring a column named 'Parent Term' or 'Is A Type Of' would silently do nothing.",
+  "RELATIONSHIP NOT CREATED \u2014 Arbeitsplatz is NOT 'Is a part of' Werk. 700 of 812 work-centre codes appear under more than one WerksNummer, so a work centre is not a component of a plant. The obvious SAP model is contradicted by the data; the two are linked with Related Terms and the fact is written into the Arbeitsplatz description.",
+  "RELATIONSHIP NOT CREATED \u2014 Pr\u00fcflos \u2194 Reklamation. The SAP inspection lot would be the natural SAP-QM-to-Babtec bridge, but Babtec carries no inspection-lot column, so the link does not exist in the data. Recorded as a known gap in the Pr\u00fcflos description rather than asserted as a relationship.",
+  "RELATIONSHIP NOT CREATED \u2014 Maschinenkomponente \u2194 Arbeitsplatz / Werk / Fertigungsauftrag. The OPC-UA feed is a true island: no order number, no work centre, no plant, and 975 component names that are company-shaped placeholders. Any link here would be fabricated. Stated as a vorbehalt in the Maschinenkomponente description instead.",
+  "RELATIONSHIP NOT CREATED \u2014 Werk \u2194 Reklamationsstandort as a synonym or type relationship. 6 numeric SAP plant codes against 4 German site names with no mapping column anywhere. Downgraded to Related Terms with an explicit 'do not compare, do not join' warning on both terms \u2014 a false equivalence here would be the single most damaging modelling error available.",
+  "TERM NOT CREATED \u2014 'Ausschuss \u2194 Schrott' synonym. Regional vocabulary; the term-relationship brief says verify with the business first. Not authored.",
+  "TERM NOT CREATED \u2014 'Maschine' as an entity distinct from Maschinenkomponente. No machine identifier column exists; only component_type_name.",
+  "TERMS NOT CREATED \u2014 surrogate and audit columns: autoIncID / row_id (order autoIncID is not even unique: 3.497 distinct over 5.552 rows), order_row_id, operation_row_id, complaint_row_id, _ingested_at, _source_file, _ingest_batch_id, _transformed_at, _computed_at. Technical lineage, not business vocabulary.",
+  "TERMS NOT CREATED \u2014 raw columns dropped before Bronze, so nothing downstream is governed by them: Auftragsfreigabe, BedarfKomponente, Lieferdatum (27,4 % null), TagesDatum (63,0 % null), ParalleleFolge (95,6 % the value 0), Kurzbezeichnung, ART_BEZ1 (leading space on every value), ABTEILUNG_ERSTELLER_CoC (14 competence-centre codes). Each is a defensible future addition; none is governable today.",
+  "TERM NOT CREATED \u2014 AusschussmengeZumVorgang. Constant 0 across all 66.496 rows. Zero information; flagged for source investigation or deprecation in the R\u00fcckgemeldete Ausschussmenge description instead of being given a glossary entry.",
+  "TERMS NOT CREATED \u2014 per-table calendar helper columns complaint_year, complaint_month, state_date, state_month, and the boolean shorthands is_open, is_productive, is_downtime, is_operation_started, is_operation_completed. All are mechanical restatements of a governed term (Reklamationsanlagedatum, Betriebszustand, Reklamationsstatus, Ist-Start/Ist-Ende Vorgang); giving each its own term would inflate the glossary without adding meaning.",
+  "TERMS NOT CREATED \u2014 the pure counters in gold_production_quality_kpi and gold_machine_availability (total_orders, orders_with_quantity, total_order_qty, on_time_orders, late_orders, total_intervals, productive_intervals, distinct_states, most_frequent_state, avg_productive_interval_min \u2026). They are aggregations of terms already governed; the KPIs built on them (Termintreue, Verf\u00fcgbarkeitsgrad, Stillstandsquote) are the concepts a plant manager names.",
+  "NOT PUT IN THIS DELIVERABLE \u2014 Classifications and Data Classes columns. The base pass deliberately carries no Classifications or Data Classes column so that Pass B can import before classifications and data classes exist; they are wired in Pass D. Personenbezogen belongs on Personalschl\u00fcssel, Disponent, Fertigungssteuerer, Arbeitsplatzverantwortlicher and the free-text terms Reklamationsgrund and Vorgangskurztext.",
+  "NOT USED \u2014 multiple Abbreviations or Tags per term. Every extra value costs a continuation row; one tag (source-system slug) and at most one abbreviation per term keeps Pass A to exactly 75 rows."
+ ]
+}

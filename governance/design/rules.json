@@ -1,0 +1,272 @@
+{
+ "rationale": "19 governance rules (artifact type `rule`) plus 2 data protection rules. Every rule states a checkable assertion, cites the measured defect rate from seed_profile.json / value_profile.json that motivates it, and names the governed silver/gold column it applies to. Names are German because the audience is a Manufacturing Fertigungssteuerer / QM-Leiter; descriptions quote the English snake_case column names verbatim so the rule is traceable to the dbt model.\n\nWHY THESE RULES AND NOT OTHERS. I only wrote a rule where the seed data shows a measured defect, a measured structural hazard, or a legal constraint. Three families emerged:\n(1) Ratio integrity \u2014 Auftragsmenge = 0 on 19.9% of orders makes every quotient undefined; 35.2% of orders show goods receipt above order quantity; scrap_rate_planned exceeds 1 on 24.0% of the orders that have a quantity at all. These three defects invalidate the headline KPIs, so they get the strictest rules.\n(2) Grain and completeness hazards \u2014 complaint number reused 3.48x, work centre codes shared across 700 of 812 plants, only 39.1% of operations confirmed, 46.2% of machine minutes unclassified. These do not corrupt a single value; they make a correct-looking aggregate mean the wrong thing, which is worse.\n(3) Personal data \u2014 three pseudonymous person keys and one free-text field.\n\nThe four rules currently in 06_rules.csv are kept in spirit but re-grounded. \"Unplanned Scrap Rate Threshold\" asserted a 10% business target with no measurement behind it; I replaced it with a plausibility bound (0..1) that the data actually violates 24.0% of the time, because a governance rule that the source system breaches on a quarter of rows must be a validity rule before it can be a target. \"Complaint Date Integrity\" and \"Operation Date Window\" were directionally right but cited no defect rate, so they now carry 26.1% and 8.3%.\n\nWHY THE RATIO RULES ARE RULES AND NOT DATA CLASSES. CPD 5.3 has no numeric range classifier \u2014 the only range-like control is DataLengthFilter, which constrains string length, not magnitude. The shipped MFG Scrap Rate (`^0(\\.[0-9]+)?$`) and MFG Availability Percent (`^[01](\\.[0-9]+)?$`) data classes are the wrong artifact for a numeric bound and are additionally wrong on the data (24.0% and 44.0% non-match). Rules R2, R3 and R17 are where those two constraints belong.\n\nDATA PROTECTION RULES \u2014 genuine need, narrowly scoped. There IS a real PII case here, but it is small and specific: exactly three structured columns are personal data, all pseudonymous employee keys (Disponent 842 distinct, FertigungsSteuerer 387, VerantwortlicherZumArbeitsplatz 486), each resolvable to a natural person through SAP user master data and therefore in scope under GDPR Recital 26. The sharper constraint is German: joining those keys to confirmation quantities and actual start/end timestamps produces per-person performance data \u2014 \u00a726 BDSG, and co-determination under \u00a787(1)6 BetrVG. The Betriebsrat, not the DPO, is the binding party. So DPR-1 obfuscates the three keys.\n\nDPR-1 uses Obfuscate, not Redact or Substitute, deliberately: obfuscation preserves format and referential integrity, so an integer key stays an integer in Presto and \"how many distinct planners\" still answers correctly, while the individual is unrecoverable. Redact would destroy every rollup; Substitute emits a hash and breaks the integer type.\n\nDPR-2 redacts complaint_reason. This is a leakage rule, not a PII assertion \u2014 in this synthetic set the field is Faker German prose with no names, but it is 894 distinct free-text values up to 214 characters into which a real operator routinely pastes a customer contact or an auditor's name, and no pattern classifier can detect that. Redact is correct because there is no format worth preserving.\n\nBoth DPRs key on the Data class predicate, not Classification. Classification propagation to a column happens only as a by-product of an auto-assigned data class or term AND only when \"classification assignment\" is enabled in the enrichment default settings \u2014 an unverified setting on this cluster. The data-class path needs only profiling. If the enrichment setting is confirmed on, a Classification-keyed rule on \"Personenbezogen\" is the more maintainable long-term form.\n\nDPR names are alphanumerics and spaces only (ss for \u00df, ue for \u00fc): this cluster rejects '-', ':', '(' and ')' in a DPR name with HTTP 400 WDPPS9019E, unlike glossary artifact names.\n\nOUTPUT SHAPE. The 19 `rule` rows use exactly the four proven CSV headers for 06_rules.csv (Name, Artifact Type, Category, Description). The 2 data protection rules are NOT CSV artifacts \u2014 they are JSON posted to /v3/enforcement/rules \u2014 so they appear as the last 2 rows with Artifact Type `data_protection_rule` and extra keys (DPR Criteria, DPR Action, DPR Target File). Split on Artifact Type before writing the CSV.\n\nTWO BLOCKERS the parent must resolve. (a) governance/ikc/06_data_protection_rules.json does not exist, so provision_ikc.py --stage rules silently skips DPR creation today \u2014 the model documents policy and enforces nothing. (b) DPR-1 and DPR-2 reference four data classes (MFG Personalschluessel Disponent / Fertigungssteuerer / Arbeitsplatzverantwortlicher, MFG Reklamationsgrund Freitext) that are not in the current 04_data_classes.csv; the DPRs are inert until those exist, are published, and enrichment has run. Also capture the accepted body shape first with `provision_ikc.py --dpr-dump-existing dpr.json` \u2014 the DSL is not publicly documented.\n\nCategories follow the business-domain model (Fertigung, Qualit\u00e4t, Anlagen & Maschinenzustand, Kennzahlen & Analytik, Data Governance) rather than the six source-system categories, so a rule sits with the concept it governs rather than with the system that happened to produce the column.",
+ "rows": [
+  {
+   "Name": "Auftragsmenge gr\u00f6\u00dfer Null",
+   "Artifact Type": "rule",
+   "Category": "Manufacturing Lakehouse >> Fertigung",
+   "Description": "Jeder freigegebene Fertigungsauftrag muss eine Auftragsmenge (order_quantity) gr\u00f6\u00dfer als 0 f\u00fchren. Gemessen: 1.107 von 5.552 Auftr\u00e4gen (19,9 %) haben order_quantity = 0. F\u00fcr diese Auftr\u00e4ge sind Auftragserf\u00fcllungsgrad und Ausschussquote mathematisch undefiniert \u2014 jede Division l\u00e4uft ins Leere oder liefert NULL. Pr\u00fcfung: count(*) where order_quantity <= 0 muss 0 sein (Schwelle bis zur SAP-Bereinigung: <= 1 %). Bis dahin gilt verbindlich: alle Quotenkennzahlen in Silver und Gold sind mit order_quantity > 0 zu filtern, und die Anzahl der dadurch ausgeschlossenen Auftr\u00e4ge ist in jedem Bericht auszuweisen."
+  },
+  {
+   "Name": "Auftragserf\u00fcllungsgrad plausibel",
+   "Artifact Type": "rule",
+   "Category": "Manufacturing Lakehouse >> Kennzahlen & Analytik",
+   "Description": "Der Auftragserf\u00fcllungsgrad (order_completion_pct = WarenEingangsMenge / AuftragsMenge) muss im Bereich 0 bis 1,10 liegen; bis zu 10 % \u00dcbermenge sind produktions\u00fcblich. Gemessen: 35,2 % der Auftr\u00e4ge liegen \u00fcber 1,0, p99 = 1756,0 und max = 13570,0 \u2014 der Wareneingang \u00fcbersteigt die Auftragsmenge um den Faktor 13.570. Werte \u00fcber 1,10 sind Buchungsfehler und aus jedem Durchschnitt auszuschlie\u00dfen (avg_order_completion_pct in gold_production_quality_kpi). Die Kennzahl darf nicht als Ausbeute oder Yield bezeichnet werden \u2014 sie ist ein Wareneingangs-Verh\u00e4ltnis und nach oben nicht begrenzt."
+  },
+  {
+   "Name": "Ausschussquote plausibel",
+   "Artifact Type": "rule",
+   "Category": "Manufacturing Lakehouse >> Fertigung",
+   "Description": "Jede Ausschussquote muss im Bereich 0 bis 1 liegen (0 bis 100 %). Betroffen: scrap_rate_planned, scrap_rate_unplanned, scrap_rate_operation, avg_planned_scrap_rate, avg_unplanned_scrap_rate. Gemessen \u00fcber die 4.445 Auftr\u00e4ge mit order_quantity > 0: scrap_rate_planned \u00fcberschreitet 1,0 in 24,0 % der F\u00e4lle (p50 = 0,1256, p99 = 99,0, max = 540,0); scrap_rate_operation in 0,4 % (max 85,0); scrap_rate_unplanned in 0,5 % (max 14,0). Eine Quote von 540 bedeutet 54.000 % Ausschuss und ist ein Mengen- oder Einheitenfehler in SAP. Pr\u00fcfung je Quotenspalte: Anteil der Werte > 1 muss unter 1 % liegen. Diese Regel ersetzt die Datenklasse MFG Scrap Rate \u2014 CPD 5.3 kennt keinen numerischen Bereichsklassifikator, ein Wertebereich geh\u00f6rt in eine Regel, nicht in eine Datenklasse."
+  },
+  {
+   "Name": "Ausschussarten getrennt ausweisen",
+   "Artifact Type": "rule",
+   "Category": "Manufacturing Lakehouse >> Fertigung",
+   "Description": "Ungeplanter Ausschuss auf Auftragskopfebene (unplanned_scrap_qty) und r\u00fcckgemeldete Ausschussmenge auf Vorgangsebene (AusschussGesamtRueckgemeldet) sind zwei getrennte B\u00fccher auf unterschiedlicher Granularit\u00e4t und d\u00fcrfen weder addiert noch als Rollup voneinander definiert werden. Gemessen: der gesamte Auftragsbestand f\u00fchrt 4.718 Einheiten ungeplanten Ausschuss, w\u00e4hrend allein der Arbeitsplatz I-SMART 334.952 Einheiten Vorgangsausschuss r\u00fcckmeldet \u2014 Faktor 71 zwischen den beiden Gr\u00f6\u00dfen. Jede Ausschusskennzahl muss ihre Ebene im Namen tragen (Auftrag oder Vorgang). Zus\u00e4tzlich: Mengen d\u00fcrfen nur innerhalb einer Mengeneinheit summiert werden (ST, KG, LE, SA)."
+  },
+  {
+   "Name": "Vorgangsausschuss ohne Aussagekraft",
+   "Artifact Type": "rule",
+   "Category": "Manufacturing Lakehouse >> Fertigung",
+   "Description": "Die Spalte AusschussmengeZumVorgang (scrap_qty_for_operation) darf in keiner Kennzahl verwendet werden. Gemessen: konstant 0 \u00fcber alle 66.496 Vorgangszeilen (distinct = 1, 0 % NULL) \u2014 die Spalte tr\u00e4gt keinerlei Information. Pr\u00fcfung vor jeder Verwendung: count(distinct scrap_qty_for_operation) muss > 1 sein. Die Spalte ist als deprecated zu kennzeichnen und im Quellsystem zu untersuchen; das tats\u00e4chliche Ausschusssignal auf Vorgangsebene liegt in AusschussGesamtRueckgemeldet (402 verschiedene Werte, 0 bis 531)."
+  },
+  {
+   "Name": "Planungshorizont Fertigungsauftrag",
+   "Artifact Type": "rule",
+   "Category": "Manufacturing Lakehouse >> Fertigung",
+   "Description": "Die geplante Durchlaufzeit (geplanterEndTermin minus ErfassungsDatum) darf 365 Tage nicht \u00fcberschreiten. Gemessen: 44,5 % der Auftr\u00e4ge liegen dar\u00fcber, p95 = 902 Tage, w\u00e4hrend der Median bei 0 Tagen liegt \u2014 die Verteilung ist zweigeteilt, nicht schief. Der sp\u00e4teste geplante Endtermin ist der 14.02.2029 bei einer letzten Auftragserfassung am 11.05.2026, also fast drei Jahre Vorlauf. Auftr\u00e4ge jenseits des Horizonts gelten als Planungsfehler und sind aus Durchlaufzeit-Statistiken auszuschlie\u00dfen; die Anzahl ist auszuweisen. Pr\u00fcfung: Anteil mit Horizont > 365 Tage muss unter 5 % liegen."
+  },
+  {
+   "Name": "Terminfolge Fertigungsauftrag",
+   "Artifact Type": "rule",
+   "Category": "Manufacturing Lakehouse >> Fertigung",
+   "Description": "Die Termine eines Fertigungsauftrags m\u00fcssen in der fachlich richtigen Reihenfolge stehen: geplanterStartTermin >= ErfassungsDatum, geplanterEndTermin >= geplanterStartTermin, und bei vorhandener R\u00fcckmeldung letzteRueckMeldung >= ersteRueckMeldung. Gemessen: bei 8,3 % der Auftr\u00e4ge liegt der geplante Starttermin vor dem Erfassungsdatum \u2014 der Auftrag startet, bevor er angelegt wurde. Analog auf Vorgangsebene: SpaetesteTerminierteDurchfuehrEnde >= SpaetesterTerminierterDurchfuehrStart und IstEndeVorgang >= IstStartVorgang, jeweils nur zu pr\u00fcfen, wenn beide Werte gef\u00fcllt sind. Verst\u00f6\u00dfe werden als WARN-Befund erfasst und blockieren die Zeile nicht."
+  },
+  {
+   "Name": "R\u00fcckmeldequote Arbeitsvorg\u00e4nge",
+   "Artifact Type": "rule",
+   "Category": "Manufacturing Lakehouse >> Fertigung",
+   "Description": "Termintreue und Durchlaufzeit d\u00fcrfen nur ver\u00f6ffentlicht werden, wenn die R\u00fcckmeldequote der zugrundeliegenden Grundgesamtheit mindestens 60 % betr\u00e4gt, und jede solche Kennzahl muss n und R\u00fcckmeldequote mit ausweisen. Gemessen: nur 39,1 % der 66.496 Vorg\u00e4nge tragen ein IstEndeVorgang (60,9 % NULL), IstStartVorgang ist zu 61,2 % NULL. Auf Auftragsebene ist letzteRueckMeldung zu 68,3 % NULL und technischesAbschlussdatum zu 73,7 % NULL. Jede Termintreue-Aussage beruht damit heute auf unter einem Drittel des Auftragsbuchs; ohne ausgewiesene Abdeckung ist sie irref\u00fchrend."
+  },
+  {
+   "Name": "Arbeitsplatz nur mit Werk auswerten",
+   "Artifact Type": "rule",
+   "Category": "Manufacturing Lakehouse >> Fertigung",
+   "Description": "Der Arbeitsplatz (work_center) ist nur in Kombination mit dem Werk (plant_id) eindeutig. Gemessen: 700 der 812 Arbeitsplatzschl\u00fcssel kommen in mehr als einem Werk vor. Jede Aggregation, jeder Join und jeder Bericht auf Arbeitsplatzebene muss plant_id als Teil des Schl\u00fcssels f\u00fchren; eine werks\u00fcbergreifende Summe je Arbeitsplatzcode vermischt physisch verschiedene Maschinen. Der Arbeitsplatz darf nicht als Attribut oder Bestandteil des Werks modelliert werden. Zus\u00e4tzlich: 6,0 % der Vorg\u00e4nge tragen keinen Arbeitsplatz und sind in arbeitsplatzbezogenen Auswertungen als eigene Position auszuweisen."
+  },
+  {
+   "Name": "Bearbeitungsdauer nicht negativ",
+   "Artifact Type": "rule",
+   "Category": "Manufacturing Lakehouse >> Qualit\u00e4t",
+   "Description": "Bei abgeschlossenen Reklamationen muss complaint_closed_date >= complaint_created_date gelten, die Bearbeitungsdauer (resolution_days) also >= 0 sein. Gemessen: 323 von 1.236 abgeschlossenen Reklamationen mit beiden Datumsfeldern (26,1 %) haben eine negative Bearbeitungsdauer, Minimum -30 Tage, p25 = -1 Tag \u2014 jede vierte geschlossene Reklamation wurde rechnerisch vor ihrer Anlage beendet. Folgefehler: die CASE-Logik f\u00fcr resolution_tier in gold_complaint_analysis kennt keinen Negativ-Zweig, diese 323 Zeilen landen still im Bucket FAST (<=3 days) und besch\u00f6nigen die Bearbeitungsstatistik. Bis zur Quellkorrektur: negative Werte aus Median und Durchschnitt ausschlie\u00dfen und einen Zweig INVALID in resolution_tier erg\u00e4nzen."
+  },
+  {
+   "Name": "Abschlussdatum bei abgeschlossener Reklamation",
+   "Artifact Type": "rule",
+   "Category": "Manufacturing Lakehouse >> Qualit\u00e4t",
+   "Description": "Eine Reklamation mit complaint_status = 'Abgeschlossen' muss ein gef\u00fclltes complaint_closed_date (REK_BEENDET_AM) tragen. Gemessen: 1.260 Reklamationen sind als abgeschlossen gekennzeichnet, aber nur 1.236 besitzen ein auswertbares Abschlussdatum \u2014 24 abgeschlossene F\u00e4lle (1,9 % der geschlossenen) haben keins. REK_BEENDET_AM ist zu 46,9 % NULL bei einem Anteil offener Reklamationen von 45,9 %; die Differenz ist genau diese L\u00fccke. Pr\u00fcfung: count(*) where complaint_status = 'Abgeschlossen' and complaint_closed_date is null muss 0 sein. Diese F\u00e4lle fehlen sonst unbemerkt in jeder Bearbeitungsdauer-Auswertung."
+  },
+  {
+   "Name": "Reklamation als Vorgang z\u00e4hlen",
+   "Artifact Type": "rule",
+   "Category": "Manufacturing Lakehouse >> Qualit\u00e4t",
+   "Description": "Das Reklamationsvolumen ist als count(distinct complaint_number) zu ermitteln, niemals als Zeilenzahl. Gemessen: 2.329 Reklamationszeilen verteilen sich auf nur 670 verschiedene REK_VORGANG_NR \u2014 im Schnitt 3,48 Positionen je Vorgang. Eine Z\u00e4hlung \u00fcber Zeilen \u00fcberzeichnet das Reklamationsaufkommen um 248 %. Betroffen sind alle Qualit\u00e4tskennzahlen: Reklamationsquote (heute 25,3 % der Auftr\u00e4ge), Reklamationen je Standort, je Fehlerart, je Abteilung und der Wochenverlauf. Jede ver\u00f6ffentlichte Reklamationszahl muss angeben, ob sie Vorg\u00e4nge oder Positionen z\u00e4hlt."
+  },
+  {
+   "Name": "QM-Verantwortung zugeordnet",
+   "Artifact Type": "rule",
+   "Category": "Manufacturing Lakehouse >> Qualit\u00e4t",
+   "Description": "Jede Reklamation muss eine verantwortliche QM-Abteilung (quality_manager_department, ABTEILUNG_QMANAGER) tragen. Gemessen: 6,4 % NULL, also 149 von 2.329 Reklamationspositionen ohne Eigent\u00fcmer. Da es insgesamt nur 6 QM-Abteilungen gibt (AAAUB-CG, AAAUB-DCE, AAAUF-CD, AAAUF-EH, AAAUT-BFD, AAAUT-GC), ist das keine Abdeckungsl\u00fccke im Stammdatenmodell, sondern fehlende Buchungsdisziplin in Babtec. Ohne QM-Abteilung ist kein Eskalationsweg und keine Zust\u00e4ndigkeit bestimmbar. Schwelle: NULL-Anteil <= 1 %. Die erstellende Abteilung (creating_department, 39 Einheiten) ist zu 0 % NULL und daher nicht betroffen."
+  },
+  {
+   "Name": "Fehlerart definiert und sauber kodiert",
+   "Artifact Type": "rule",
+   "Category": "Manufacturing Lakehouse >> Qualit\u00e4t",
+   "Description": "Die Fehlerart (failure_mode_description, FH_BEZ) muss einen fachlich definierten Wert tragen und frei von Steuerzeichen sein. Gemessen: 46 Reklamationen (2,0 %) tragen den Platzhalter 'Bitte Fehler definieren' und sind damit unklassifiziert; der Wert 'IR\\x96False Alarms' enth\u00e4lt ein rohes 0x96-Steuerbyte aus einer fehlerhaften Windows-1252-Konvertierung; 'Beschichtung (inkl. Abplatzungen, Farbabweichung,.' ist mitten im Satz abgeschnitten. Bei 70 Fehlerarten, von denen die Top 3 (Funktion 38,2 %, Pr\u00fcfdurchf\u00fchrung 22,7 %, Montage 4,2 %) bereits 65,1 % aller Reklamationen tragen, verzerrt jeder unklassifizierte Fall die Pareto-Analyse sp\u00fcrbar. Schwellen: Platzhalter-Anteil <= 0,5 %, null Steuerzeichen, keine abgeschnittenen Werte."
+  },
+  {
+   "Name": "Betriebszustand normalisiert",
+   "Artifact Type": "rule",
+   "Category": "Manufacturing Lakehouse >> Anlagen & Maschinenzustand",
+   "Description": "Der Betriebszustand (operating_state_short) muss vor jeder Kategorisierung getrimmt und in Gro\u00dfbuchstaben normalisiert werden. Gemessen: 127 von 1.000 Rohzeilen (12,7 %) tragen die Form 'STOPPED ' mit angeh\u00e4ngtem Leerzeichen. Raw und Bronze \u00fcbernehmen das Leerzeichen unver\u00e4ndert; erst silver_opcua_component_states trimmt. Ungetrimmt ist 'STOPPED ' ein 35. eigenst\u00e4ndiger Zustand, f\u00e4llt aus der DOWNTIME-Zuordnung heraus und landet in OTHER \u2014 allein dieser eine Tippfehler verschiebt 3.599,7 Minuten Stillstand in die unklassifizierte Restkategorie. Pr\u00fcfung: count(*) where operating_state_short <> trim(operating_state_short) muss ab Bronze 0 sein."
+  },
+  {
+   "Name": "Zustandskategorie vollst\u00e4ndig zugeordnet",
+   "Artifact Type": "rule",
+   "Category": "Manufacturing Lakehouse >> Anlagen & Maschinenzustand",
+   "Description": "Jeder der 34 beobachteten Betriebszust\u00e4nde muss der Kategorie PRODUCTIVE oder DOWNTIME zugeordnet sein; die Restkategorie OTHER darf h\u00f6chstens 10 % der erfassten Maschinenminuten aufnehmen. Gemessen: die aktuelle CASE-Logik in silver_opcua_component_states ordnet nur 10 Zust\u00e4nde zu \u2014 9.839,3 von 21.289,0 Minuten (46,2 %) fallen in OTHER, gegen\u00fcber 29,9 % PRODUCTIVE und 23,9 % DOWNTIME. Die Verf\u00fcgbarkeit (availability_pct = produktive Minuten / Gesamtminuten) unterzeichnet die tats\u00e4chliche Maschinenlaufzeit damit um bis zu 46 Prozentpunkte. Nicht zugeordnet sind unter anderem RESET (1.415,0 min), MANUAL (1.393,7 min), WAITING (1.046,6 min), IDLE (862,0 min), RESETPROG (517,3 min), JOG, MDI, BASEPOSITION, EINRICHTEN, GRUNDSTELLUNG, NACHARBEIT, SETUP und READY. Die Zuordnung ist mit der Instandhaltung fachlich abzustimmen und als Referenzdatensatz zu pflegen, nicht im SQL hartzukodieren."
+  },
+  {
+   "Name": "Mindeststichprobe Verf\u00fcgbarkeitskennzahl",
+   "Artifact Type": "rule",
+   "Category": "Manufacturing Lakehouse >> Anlagen & Maschinenzustand",
+   "Description": "Eine Verf\u00fcgbarkeitskennzahl je Maschine darf nur ver\u00f6ffentlicht werden, wenn mindestens 10 Zustandsintervalle und mindestens 60 erfasste Minuten f\u00fcr diese Maschine vorliegen. Gemessen: 1.000 Intervalle verteilen sich auf 975 verschiedene component_type_name \u2014 1,03 Intervalle je Komponente, Median-Intervalldauer 2,45 Minuten, Gesamterfassung 354,8 Stunden. gold_machine_availability liefert damit faktisch n = 1 je Maschine und ist auf Maschinengranularit\u00e4t keine belastbare OEE-Aussage. Bis der Komponentenschl\u00fcssel korrigiert ist \u2014 component_type_name enth\u00e4lt heute firmenartige Zeichenketten wie 'Adams LLC' oder 'Aguirre-Villa' statt Maschinen- oder Anlagenkennzeichen \u2014 darf Verf\u00fcgbarkeit ausschlie\u00dflich aggregiert \u00fcber alle Komponenten berichtet werden."
+  },
+  {
+   "Name": "Datensparsamkeit Personalschl\u00fcssel",
+   "Artifact Type": "rule",
+   "Category": "Manufacturing Lakehouse >> Data Governance",
+   "Description": "Die Personalschl\u00fcssel planner_id (Disponent, 842 verschiedene Werte, 1,7 % NULL), production_controller_id (FertigungsSteuerer, 387 Werte, 12,7 % NULL) und VerantwortlicherZumArbeitsplatz (486 Werte, 12,4 % NULL, nur in Raw und Bronze vorhanden) sind pseudonyme Personenschl\u00fcssel, die \u00fcber die SAP-Benutzerstammdaten einer nat\u00fcrlichen Person zugeordnet werden k\u00f6nnen und damit personenbezogene Daten im Sinne von Erw\u00e4gungsgrund 26 DSGVO sind. Sie d\u00fcrfen in keinem Gold-Mart erscheinen und in keiner ver\u00f6ffentlichten Auswertung mit R\u00fcckmeldemengen (GutmengeGesamtRueckgemeldet, AusschussGesamtRueckgemeldet) oder Ist-Zeitstempeln (IstStartVorgang, IstEndeVorgang) verkn\u00fcpft werden \u2014 diese Kombination ist Leistungs- und Verhaltenskontrolle nach \u00a7 26 BDSG und nach \u00a7 87 Abs. 1 Nr. 6 BetrVG mitbestimmungspflichtig. Aktueller Stand ist konform: kein Gold-Modell f\u00fchrt einen Personalschl\u00fcssel. Pr\u00fcfung: null Personalschl\u00fcssel-Spalten in dbt_lh_04_gold. Die technische Durchsetzung in Raw, Bronze und Silver erfolgt \u00fcber die Datenschutzregel 'Maskierung Personalschluessel Fertigung'."
+  },
+  {
+   "Name": "Freitext vor Analytik pr\u00fcfen",
+   "Artifact Type": "rule",
+   "Category": "Manufacturing Lakehouse >> Data Governance",
+   "Description": "Der Reklamationsgrund (complaint_reason, REKA_GRUND) ist unstrukturierter Freitext \u2014 894 verschiedene Werte, 15 bis 214 Zeichen, 1,3 % NULL \u2014 in den ein Sachbearbeiter erfahrungsgem\u00e4\u00df Kunden-, Lieferanten- oder Mitarbeiternamen eintr\u00e4gt. Kein Regex und keine Datenklasse erkennt das zuverl\u00e4ssig. Das Feld darf ohne dokumentierte Sichtpr\u00fcfung weder in einer Katalog-Vorschau noch in einem Gold-Mart erscheinen. Gleiches Risiko auf niedrigerer Stufe: operation_description (7.371 verschiedene Werte), Kurzbezeichnung (688) und ART_BEZ1 (185). Technische Durchsetzung \u00fcber die Datenschutzregel 'Sperrung Freitext Reklamationsgrund'. Zus\u00e4tzlicher Datenqualit\u00e4tsbefund: ART_BEZ1 und Kurzbezeichnung tragen bei jedem Wert ein f\u00fchrendes Leerzeichen, das Silver nicht entfernt."
+  },
+  {
+   "Name": "Maskierung Personalschluessel Fertigung",
+   "Artifact Type": "data_protection_rule",
+   "Category": "",
+   "Description": "Maskiert die pseudonymen Personalschl\u00fcssel der Fertigungsplanung und -steuerung in allen governierten Katalogassets. Rechtsgrundlage: Art. 4 Nr. 1 DSGVO in Verbindung mit Erw\u00e4gungsgrund 26 (pseudonyme Schl\u00fcssel bleiben personenbezogen, solange die Zuordnung \u00fcber SAP-Stammdaten m\u00f6glich ist), \u00a7 26 BDSG und die Mitbestimmung nach \u00a7 87 Abs. 1 Nr. 6 BetrVG. Betroffene Spalten: Disponent / planner_id (842 verschiedene Werte \u00fcber 5.552 Auftr\u00e4ge), FertigungsSteuerer / production_controller_id (387 Werte) und VerantwortlicherZumArbeitsplatz (486 Werte \u00fcber 66.496 Vorgangszeilen, nur Raw und Bronze). Setzt die Governance-Regel 'Datensparsamkeit Personalschl\u00fcssel' technisch durch.",
+   "DPR Criteria": "Data class | contains any | [MFG Personalschluessel Disponent, MFG Personalschluessel Fertigungssteuerer, MFG Personalschluessel Arbeitsplatzverantwortlicher]",
+   "DPR Action": "Obfuscate columns",
+   "DPR Action Rationale": "Obfuscate erh\u00e4lt Format und referenzielle Integrit\u00e4t: ein Integer-Schl\u00fcssel bleibt ein Integer (Presto-Typ unver\u00e4ndert) und die Frage 'wie viele verschiedene Disponenten' bleibt korrekt beantwortbar, w\u00e4hrend die einzelne Person nicht rekonstruierbar ist. Redact w\u00fcrde jede Aggregation zerst\u00f6ren, Substitute liefert einen Hash und bricht den Integer-Typ in Presto.",
+   "DPR Target File": "governance/ikc/06_data_protection_rules.json",
+   "DPR Name Constraint": "Nur Buchstaben, Ziffern und Leerzeichen \u2014 dieser Cluster lehnt '-', ':', '(' und ')' im DPR-Namen mit HTTP 400 WDPPS9019E ab. Daher 'ue' statt '\u00fc' und 'ss' statt '\u00df'.",
+   "DPR Prerequisite": "Die drei referenzierten Datenklassen existieren noch nicht in 04_data_classes.csv und m\u00fcssen angelegt, publiziert und \u00fcber Metadata Enrichment (mit Profiling) zugewiesen sein, sonst greift die Regel auf keiner Spalte."
+  },
+  {
+   "Name": "Sperrung Freitext Reklamationsgrund",
+   "Artifact Type": "data_protection_rule",
+   "Category": "",
+   "Description": "Schw\u00e4rzt das Freitextfeld Reklamationsgrund in allen governierten Katalogassets. Dies ist eine Leckage-Regel, keine best\u00e4tigte PII-Feststellung: im vorliegenden Datenbestand enth\u00e4lt REKA_GRUND deutschsprachige Flie\u00dftexte ohne Namen (894 verschiedene Werte, 15 bis 214 Zeichen, 1,3 % NULL), im Echtbetrieb tr\u00e4gt ein Reklamationsnarrativ jedoch regelm\u00e4\u00dfig den Namen des Bearbeiters, des Kundenkontakts oder des Auditors. Kein Musterklassifikator kann das erkennen, deshalb wird das Feld generell gesperrt und nur nach dokumentierter Sichtpr\u00fcfung freigegeben. Setzt die Governance-Regel 'Freitext vor Analytik pr\u00fcfen' technisch durch.",
+   "DPR Criteria": "Data class | contains any | [MFG Reklamationsgrund Freitext]",
+   "DPR Action": "Redact columns",
+   "DPR Action Rationale": "Bei unstrukturiertem Text gibt es kein Format, dessen Erhalt einen analytischen Nutzen h\u00e4tte; Obfuscate w\u00fcrde nur plausibel aussehenden Ersatztext erzeugen und falsche Sicherheit vermitteln. Redact ist die einzige belastbare Methode f\u00fcr Freitext.",
+   "DPR Target File": "governance/ikc/06_data_protection_rules.json",
+   "DPR Name Constraint": "Nur Buchstaben, Ziffern und Leerzeichen (HTTP 400 WDPPS9019E bei Satzzeichen).",
+   "DPR Prerequisite": "Setzt die spaltennamen-basierte Datenklasse 'MFG Reklamationsgrund Freitext' voraus (ColumnNameFilter ^(?i)(?:reka_grund|complaint_reason)$, kein Wertklassifikator, LogicalDataType string) \u2014 existiert noch nicht."
+  }
+ ],
+ "relationships": [
+  {
+   "from": "Auftragsmenge gr\u00f6\u00dfer Null",
+   "type": "governs_term",
+   "to": "Manufacturing Lakehouse >> Fertigung >> Auftragsmenge",
+   "note": "Die Regel begr\u00fcndet den in der Termdefinition genannten Filter order_quantity > 0."
+  },
+  {
+   "from": "Auftragserf\u00fcllungsgrad plausibel",
+   "type": "governs_term",
+   "to": "Manufacturing Lakehouse >> Kennzahlen & Analytik >> Auftragserf\u00fcllungsgrad",
+   "note": "Die Regel liefert die Obergrenze 1,10 und das Verbot der Bezeichnung Ausbeute/Yield."
+  },
+  {
+   "from": "Ausschussquote plausibel",
+   "type": "governs_term",
+   "to": "Manufacturing Lakehouse >> Fertigung >> Ausschussquote",
+   "note": "Ersetzt die Datenklasse MFG Scrap Rate \u2014 ein numerischer Bereich ist in CPD 5.3 nicht als Datenklasse ausdr\u00fcckbar."
+  },
+  {
+   "from": "Ausschussarten getrennt ausweisen",
+   "type": "governs_term",
+   "to": "Manufacturing Lakehouse >> Fertigung >> Ungeplanter Ausschuss",
+   "note": "Nicht-Additivit\u00e4t gegen\u00fcber der Vorgangs-Ausschussmenge."
+  },
+  {
+   "from": "Ausschussarten getrennt ausweisen",
+   "type": "governs_term",
+   "to": "Manufacturing Lakehouse >> Fertigung >> R\u00fcckgemeldete Ausschussmenge",
+   "note": "Gegenst\u00fcck derselben Nicht-Additivit\u00e4tsregel auf Vorgangsebene."
+  },
+  {
+   "from": "R\u00fcckmeldequote Arbeitsvorg\u00e4nge",
+   "type": "governs_term",
+   "to": "Manufacturing Lakehouse >> Fertigung >> R\u00fcckmeldung",
+   "note": "R\u00fcckmeldung ist das Gate f\u00fcr Termintreue und Durchlaufzeit; die Regel setzt die Mindestabdeckung."
+  },
+  {
+   "from": "Arbeitsplatz nur mit Werk auswerten",
+   "type": "governs_term",
+   "to": "Manufacturing Lakehouse >> Fertigung >> Arbeitsplatz",
+   "note": "Begr\u00fcndet, warum Arbeitsplatz nicht als Teil des Werks modelliert werden darf."
+  },
+  {
+   "from": "Bearbeitungsdauer nicht negativ",
+   "type": "governs_term",
+   "to": "Manufacturing Lakehouse >> Qualit\u00e4t >> Bearbeitungsdauer",
+   "note": "Definiert den G\u00fcltigkeitsbereich der Kennzahl und den fehlenden Negativ-Zweig in resolution_tier."
+  },
+  {
+   "from": "Reklamation als Vorgang z\u00e4hlen",
+   "type": "governs_term",
+   "to": "Manufacturing Lakehouse >> Organisation & Stammdaten >> Reklamationsnummer",
+   "note": "Reklamationsnummer ist eine Vorgangs-, keine Zeilenkennung."
+  },
+  {
+   "from": "Fehlerart definiert und sauber kodiert",
+   "type": "governs_term",
+   "to": "Manufacturing Lakehouse >> Qualit\u00e4t >> Fehlerart",
+   "note": "Platzhalter- und Kodierungsanforderung an die Fehlerart-Referenzdaten."
+  },
+  {
+   "from": "Betriebszustand normalisiert",
+   "type": "governs_data_class",
+   "to": "MFG Betriebszustand",
+   "note": "Die Datenklasse muss die Variante mit angeh\u00e4ngtem Leerzeichen mit abdecken, solange Bronze nicht trimmt."
+  },
+  {
+   "from": "Zustandskategorie vollst\u00e4ndig zugeordnet",
+   "type": "governs_data_class",
+   "to": "MFG Zustandskategorie",
+   "note": "Die drei Werte PRODUCTIVE/DOWNTIME/OTHER sind erst dann aussagekr\u00e4ftig, wenn OTHER unter 10 % liegt."
+  },
+  {
+   "from": "Datensparsamkeit Personalschl\u00fcssel",
+   "type": "enforced_by",
+   "to": "Maskierung Personalschluessel Fertigung",
+   "note": "Die Governance-Regel beschreibt, die Datenschutzregel setzt durch \u2014 Governance-Regeln sind laut IBM ausdr\u00fccklich nicht erzwingbar."
+  },
+  {
+   "from": "Freitext vor Analytik pr\u00fcfen",
+   "type": "enforced_by",
+   "to": "Sperrung Freitext Reklamationsgrund",
+   "note": "Gleiche Aufteilung: Beschreibung als rule, Durchsetzung als data protection rule."
+  },
+  {
+   "from": "Maskierung Personalschluessel Fertigung",
+   "type": "depends_on_data_class",
+   "to": "MFG Personalschluessel Disponent",
+   "note": "Kriterium greift nur, wenn die Datenklasse existiert, publiziert und per Enrichment zugewiesen ist."
+  },
+  {
+   "from": "Maskierung Personalschluessel Fertigung",
+   "type": "depends_on_data_class",
+   "to": "MFG Personalschluessel Fertigungssteuerer",
+   "note": "Wie oben."
+  },
+  {
+   "from": "Maskierung Personalschluessel Fertigung",
+   "type": "depends_on_data_class",
+   "to": "MFG Personalschluessel Arbeitsplatzverantwortlicher",
+   "note": "Nur Raw/Bronze \u2014 silver_sap_operations f\u00fchrt die Spalte nicht, die Regel muss auf Bronze-Ebene greifen."
+  },
+  {
+   "from": "Sperrung Freitext Reklamationsgrund",
+   "type": "depends_on_data_class",
+   "to": "MFG Reklamationsgrund Freitext",
+   "note": "Spaltennamen-basierte Klasse ohne Wertklassifikator."
+  },
+  {
+   "from": "Maskierung Personalschluessel Fertigung",
+   "type": "alternative_key",
+   "to": "Klassifikation Personenbezogen",
+   "note": "Ein auf Classification statt Data class basierendes Kriterium w\u00e4re wartungs\u00e4rmer, setzt aber voraus, dass 'classification assignment' in den Enrichment-Standardeinstellungen aktiviert ist \u2014 auf diesem Cluster nicht verifiziert."
+  }
+ ],
+ "excluded": [
+  "Keine Datenschutzregel auf plant_id / Werk. Sechs Standortcodes (1000\u20136020), 0 % NULL, kein Personenbezug \u2014 und zugleich der Join-Schl\u00fcssel zwischen silver_sap_production_orders, silver_sap_operations und allen Gold-Marts. Eine Maskierung w\u00fcrde jede Aggregation zerst\u00f6ren und niemanden sch\u00fctzen.",
+  "Keine Datenschutzregel auf work_center, creating_department, quality_manager_department, ABTEILUNG_ERSTELLER_CoC oder complaint_location. Alles Organisations- oder Anlagenkennzeichen. Trotz des irref\u00fchrenden Feldnamens REKLAMATION_BENUTZER_STANDORT sind die vier Werte Angerm\u00fcnde, Querfurt, Scheinfeld und Wismar Standortnamen, verteilt \u00fcber 2.329 Zeilen \u2014 ein Singling-out ist ausgeschlossen. Die kleinste Gruppe, ABTEILUNG_QMANAGER, hat 6 Werte \u00fcber 2.329 Zeilen.",
+  "Keine Personenerkennungs-Datenklasse auf component_type_name. 975 verschiedene Werte \u00fcber 1.000 Zeilen, firmenartig geformt ('Adams LLC', 'Aguilar, Mccoy and Cortez') \u2014 Faker-Firmennamen als Platzhalter f\u00fcr Maschinenhersteller. Erw\u00e4gungsgrund 14 DSGVO nimmt juristische Personen ausdr\u00fccklich aus. Eine Namenserkennung hier w\u00fcrde ein falsches PII-Signal \u00fcber die gesamte OPC-UA-Tabelle erzeugen. Stattdessen adressiert als Datenqualit\u00e4tsbefund in der Regel 'Mindeststichprobe Verf\u00fcgbarkeitskennzahl'.",
+  "Keine Klassifikation 'Sensitive Personal Information' und keine darauf gest\u00fctzte Regel. Diese IBM-Klassifikation entspricht den besonderen Kategorien nach Art. 9 DSGVO (Gesundheit, Biometrie, Gewerkschaftszugeh\u00f6rigkeit, Religion, Ethnie). In den 62 Rohspalten existiert nichts davon. Eine Art.-9-Behauptung w\u00e4re eine Erfindung.",
+  "Keine 'Deny access'-Regel. Die drei Personalschl\u00fcssel sind f\u00fcr Kapazit\u00e4ts- und Auslastungsanalysen fachlich n\u00f6tig; Obfuscate erh\u00e4lt die Auswertbarkeit bei vollem Schutz. Ein Zugriffsverbot w\u00e4re unverh\u00e4ltnism\u00e4\u00dfig und w\u00fcrde nur dazu f\u00fchren, dass die Daten am Katalog vorbei genutzt werden.",
+  "Keine Filter-rows-Regel. Es gibt in diesem Datenbestand keine zeilenweise Berechtigungsdimension \u2014 keine Kunden-, Mandanten- oder Vertragsgrenze. Werk w\u00e4re der einzige Kandidat, und eine werksbezogene Sichteinschr\u00e4nkung ist eine organisatorische Entscheidung des Betriebs, keine aus den Daten ableitbare Regel.",
+  "Keine Regel zur Artikelnummer-Sentinel 99999999. Betrifft 10 von 2.329 Zeilen (0,4 %) und ist damit unterhalb jeder sinnvollen Schwelle; der Hinweis geh\u00f6rt in die Termdefinition Artikelnummer, nicht in eine eigene Regel.",
+  "Keine Regel zur Pr\u00fcflos-Sentinel 0 (1.300 von 5.552 Auftr\u00e4gen, 23,4 %). Das ist kein Defekt, sondern die fachlich korrekte Kodierung f\u00fcr 'kein Pr\u00fcflos angelegt'. Eine Regel w\u00fcrde einen Normalfall zum Versto\u00df erkl\u00e4ren.",
+  "Keine Regel auf autoIncID / row_id. raw_sap_production_orders.autoIncID hat 3.497 verschiedene Werte \u00fcber 5.552 Zeilen (2.055 Duplikate) und ist damit kein Schl\u00fcssel \u2014 aber es ist eine Quellsystem-Ladespalte ohne fachliche Bedeutung, die ohnehin nicht in Silver \u00fcbernommen wird. Eine Eindeutigkeitsregel darauf h\u00e4tte keinen Adressaten.",
+  "Keine Regel zu den hohen NULL-Anteilen der Datumsfelder als Selbstzweck. Acht der neun DQ-Register-Eintr\u00e4ge sind hochnullige Datumsspalten (technischesAbschlussdatum 73,7 %, letzteRueckMeldung 68,3 %, TagesDatum 63,0 %, IstStartVorgang 61,2 %, IstEndeVorgang 60,9 %, REK_BEENDET_AM 46,9 %, ersteRueckMeldung 33,6 %, Lieferdatum 27,4 %). Diese NULLs sind \u00fcberwiegend fachlich korrekt \u2014 ein noch nicht abgeschlossener Auftrag hat kein Abschlussdatum. Statt einer Vollst\u00e4ndigkeitsregel je Spalte ist die Konsequenz in zwei Wirkungsregeln geb\u00fcndelt: 'R\u00fcckmeldequote Arbeitsvorg\u00e4nge' (Mindestabdeckung f\u00fcr Termin-KPIs) und 'Abschlussdatum bei abgeschlossener Reklamation' (nur die 24 fachlich unzul\u00e4ssigen F\u00e4lle).",
+  "Keine Regel als Ersatz f\u00fcr die vier bestehenden 06_rules.csv-Eintr\u00e4ge im Wortlaut. 'Unplanned Scrap Rate Threshold' setzte ein 10-%-Ziel ohne Messgrundlage; eine Zielvorgabe ist erst sinnvoll, wenn die Plausibilit\u00e4tsgrenze eingehalten wird \u2014 die Quelle verletzt sie in 24,0 % der F\u00e4lle. Die Zielschwelle geh\u00f6rt nach der Bereinigung als Data-Quality-SLA-Regel nachgezogen, nicht heute als Governance-Regel behauptet."
+ ]
+}

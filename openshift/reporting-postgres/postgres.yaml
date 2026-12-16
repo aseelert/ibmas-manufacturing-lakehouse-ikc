@@ -1,0 +1,75 @@
+# Plain single-pod PostgreSQL for CPD Reporting — no operator.
+# Namespace: cpd-postgres (separate from cpd-instance). Applied by
+# scripts/governance/deploy_reporting_postgres.sh, which also creates the Secret
+# `reporting-postgres` (keys: username, password, database) — never put it here.
+#
+# Image: the sclorg build is made for OpenShift's random-UID `restricted` SCC;
+# the Docker Hub `postgres` image is not (it needs a fixed uid and fails to start).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cpd-postgres
+  labels:
+    app.kubernetes.io/part-of: ibmas-lakehouse-demo
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: reporting-postgres-data
+  namespace: cpd-postgres
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 5Gi          # default StorageClass (managed-nfs-storage here)
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: reporting-postgres
+  namespace: cpd-postgres
+  labels: {app: reporting-postgres}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}      # one RWO volume: never two pods at once
+  selector:
+    matchLabels: {app: reporting-postgres}
+  template:
+    metadata:
+      labels: {app: reporting-postgres}
+    spec:
+      containers:
+        - name: postgres
+          image: quay.io/sclorg/postgresql-18-c9s:20261014
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRESQL_USER
+              valueFrom: {secretKeyRef: {name: reporting-postgres, key: username}}
+            - name: POSTGRESQL_PASSWORD
+              valueFrom: {secretKeyRef: {name: reporting-postgres, key: password}}
+            - name: POSTGRESQL_DATABASE
+              valueFrom: {secretKeyRef: {name: reporting-postgres, key: database}}
+          resources:
+            requests: {cpu: 250m, memory: 512Mi}
+            limits: {cpu: "1", memory: 1Gi}
+          readinessProbe:
+            exec:
+              command: ["/bin/sh", "-c", "pg_isready -U \"$POSTGRESQL_USER\" -d \"$POSTGRESQL_DATABASE\" -h 127.0.0.1"]
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/pgsql/data}
+      volumes:
+        - name: data
+          persistentVolumeClaim: {claimName: reporting-postgres-data}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: reporting-postgres
+  namespace: cpd-postgres
+spec:
+  selector: {app: reporting-postgres}
+  ports:
+    - {name: postgres, port: 5432, targetPort: 5432}

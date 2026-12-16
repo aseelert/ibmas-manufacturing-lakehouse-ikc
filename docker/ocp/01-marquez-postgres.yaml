@@ -1,0 +1,84 @@
+---
+# ─────────────────────────────────────────────────────────────────────────────
+# Marquez namespace + its PostgreSQL (plain single pod, no operator).
+#
+# Marquez lives in its OWN namespace (__NAMESPACE__, default lakehouse-marquez), never in the CPD
+# namespace: the EDB operator of CPD only watches cpd-operators/cpd-instance, and a reset must be able
+# to delete this namespace without touching anything of CPD. The owner label below is what
+# install-marquez-ocp.sh and `bin/demo reset` check before they apply into / delete the namespace.
+# Do not apply this file by hand: install-marquez-ocp.sh renders __NAMESPACE__ and creates the Secret
+# `marquez-db-secret` (keys marquez-db-user / marquez-db-password) the pod and the Helm chart both read.
+#
+# Image: the sclorg build is made for OpenShift's random-UID `restricted` SCC (same as reporting-postgres).
+# Sizing: 1 pod, 5Gi - Marquez metadata is small.
+# Service name `marquez-postgres-rw` is what 02-marquez-values-ocp.yaml points the chart at.
+# ─────────────────────────────────────────────────────────────────────────────
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: __NAMESPACE__
+  labels:
+    app.kubernetes.io/part-of: ibmas-lakehouse-demo
+    app.kubernetes.io/name: marquez
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: marquez-postgres-data
+  namespace: __NAMESPACE__
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 5Gi          # default StorageClass of the cluster
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: marquez-postgres
+  namespace: __NAMESPACE__
+  labels: {app: marquez-postgres, app.kubernetes.io/name: marquez, app.kubernetes.io/component: database}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}      # one RWO volume: never two pods at once
+  selector:
+    matchLabels: {app: marquez-postgres}
+  template:
+    metadata:
+      labels: {app: marquez-postgres}
+    spec:
+      containers:
+        - name: postgres
+          image: quay.io/sclorg/postgresql-16-c9s:20261125
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRESQL_USER
+              valueFrom: {secretKeyRef: {name: marquez-db-secret, key: marquez-db-user}}
+            - name: POSTGRESQL_PASSWORD
+              valueFrom: {secretKeyRef: {name: marquez-db-secret, key: marquez-db-password}}
+            - name: POSTGRESQL_DATABASE
+              value: marquez
+          resources:
+            requests: {cpu: 250m, memory: 512Mi}
+            limits: {cpu: "1", memory: 1Gi}
+          readinessProbe:
+            exec:
+              command: ["/bin/sh", "-c", "pg_isready -U \"$POSTGRESQL_USER\" -d marquez -h 127.0.0.1"]
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/pgsql/data}
+      volumes:
+        - name: data
+          persistentVolumeClaim: {claimName: marquez-postgres-data}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: marquez-postgres-rw
+  namespace: __NAMESPACE__
+spec:
+  selector: {app: marquez-postgres}
+  ports:
+    - {name: postgres, port: 5432, targetPort: 5432}

@@ -1,0 +1,86 @@
+{
+  "mcpServers": {
+    "ibm-watsonx-data-intelligence-chemnitz": {
+      "command": "/ABSOLUTE/PATH/TO/REPO/.venv/bin/uvx",
+      "args": [
+        "ibm-watsonx-data-intelligence-mcp-server",
+        "--transport",
+        "stdio"
+      ],
+      "env": {
+        "DI_ENV_MODE": "CPD",
+        "DI_SERVICE_URL": "https://cpd-cpd-instance.apps.cluster.example.com",
+        "DI_APIKEY": "REPLACE-WITH-API-KEY",
+        "DI_USERNAME": "cpadmin",
+        "DI_CONTEXT": "cpd",
+        "LOG_FILE_PATH": "/tmp/ibm-watsonx-data-intelligence-mcp-server-chemnitz.log",
+        "SSL_CONFIG_MODE": "custom_ca_bundle",
+        "SSL_CONFIG_CA_BUNDLE_PATH": "/ABSOLUTE/PATH/TO/REPO/certs/watsonxdata-ca.pem"
+      },
+      "alwaysAllow": [],
+      "disabled": false
+    },
+    "ibm-watsonx-data-lakehouse-chemnitz": {
+      "command": "/ABSOLUTE/PATH/TO/REPO/scripts/mcp/launch-mcp",
+      "args": [
+        "ibm-watsonx-data-lakehouse"
+      ],
+      "env": {},
+      "alwaysAllow": [],
+      "disabled": false
+    },
+    "ibm-watsonx-data-intelligence-toronto": {
+      "command": "/ABSOLUTE/PATH/TO/REPO/.venv/bin/uvx",
+      "args": [
+        "ibm-watsonx-data-intelligence-mcp-server",
+        "--transport",
+        "stdio"
+      ],
+      "env": {
+        "DI_ENV_MODE": "SAAS",
+        "DI_SERVICE_URL": "https://api.ca-tor.dai.cloud.ibm.com",
+        "DI_APIKEY": "REPLACE-WITH-API-KEY",
+        "DI_USERNAME": "REPLACE-WITH-IBM-CLOUD-USER",
+        "DI_CONTEXT": "saas",
+        "LOG_FILE_PATH": "/tmp/ibm-watsonx-data-intelligence-mcp-server-toronto.log"
+      },
+      "alwaysAllow": [],
+      "disabled": false
+    },
+    "ibm-watsonx-data-intelligence-dach": {
+      "command": "/ABSOLUTE/PATH/TO/REPO/.venv/bin/uvx",
+      "args": [
+        "ibm-watsonx-data-intelligence-mcp-server",
+        "--transport",
+        "stdio"
+      ],
+      "env": {
+        "DI_ENV_MODE": "CPD",
+        "DI_CONTEXT": "cpd",
+        "DI_SERVICE_URL": "https://REPLACE-WITH-DACH-TECHZONE-CPD-HOST",
+        "DI_USERNAME": "REPLACE-WITH-DACH-CPD-USERNAME",
+        "DI_APIKEY": "REPLACE-WITH-DACH-CPD-API-KEY",
+        "SSL_CONFIG_MODE": "custom_ca_bundle",
+        "SSL_CONFIG_CA_BUNDLE_PATH": "REPLACE-WITH-DACH-CA-BUNDLE-PATH",
+        "LOG_FILE_PATH": "/tmp/ibm-watsonx-data-intelligence-mcp-server-dach.log"
+      },
+      "alwaysAllow": [],
+      "disabled": false
+    },
+    "ibm-watsonx-data-lakehouse-toronto": {
+      "command": "/ABSOLUTE/PATH/TO/REPO/.venv/bin/uvx",
+      "args": [
+        "ibm-watsonxdata-mcp-server",
+        "--transport",
+        "stdio"
+      ],
+      "env": {
+        "WATSONX_DATA_BASE_URL": "https://ca-tor.lakehouse.cloud.ibm.com/lakehouse/api",
+        "WATSONX_DATA_API_KEY": "REPLACE-WITH-IBM-CLOUD-IAM-API-KEY",
+        "WATSONX_DATA_INSTANCE_ID": "crn:v1:bluemix:public:lakehouse:REPLACE"
+      },
+      "alwaysAllow": [],
+      "disabled": true
+    }
+  }
+}

@@ -1,0 +1,23 @@
+# Core dbt stack
+dbt-core>=1.12,<2.0
+dbt-watsonx-presto==0.1.2
+presto-python-client==0.8.4
+
+# Utilities
+python-dotenv>=1.2,<2.0
+requests>=2.34,<3.0
+boto3>=1.43,<2.0
+truststore>=0.10; python_version >= "3.10"
+
+# OpenLineage dbt integration — after every successful dbt run/build,
+# scripts/setup/dbt_env.sh calls scripts/lineage/emit_openlineage.py, which sends
+# lineage events to IBM Manta and/or Marquez (whichever URL is set in .env).
+# openlineage-common 1.54.0 resolves watsonx_presto natively (OpenLineage #4969 presto,
+# #4978 watsonx_presto; verified by inspecting the 1.54.0 wheel's dbt processor, not yet
+# against the live cluster [unverified]). emit_openlineage.py::patch_openlineage() detects
+# that and skips its runtime patch, so the patch is now dead code on this floor and can be
+# deleted once nothing needs older versions.
+# NOTE: the dbt-ol CLI wrapper is NOT used by this repo.
+openlineage-dbt>=1.54,<2.0
+
+uv>=0.13,<1.0

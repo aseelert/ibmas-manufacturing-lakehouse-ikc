@@ -1,0 +1,354 @@
+version: 2
+
+models:
+
+  - name: silver_sap_production_orders
+    description: >
+      Cleaned and enriched SAP production orders. All columns are properly typed
+      (DATE, INTEGER, DOUBLE) and renamed to English snake_case. Derived fields
+      include planned duration, delivery delay, scrap rates, and order completion
+      percentage. Partitioned by month(order_registration_date). 5,552 rows.
+    columns:
+      - name: order_row_id
+        description: >
+          Auto-incremented surrogate key from SAP export. Not unique in source —
+          the same order number can appear with multiple row IDs (SAP export
+          artifact). order_number (AuftragsNummer) is the real natural PK.
+        tests:
+          - not_null
+      - name: plant_id
+        description: SAP plant code (integer). Values 1000, 2000, 3000, 4000, 5000, 6020.
+        tests:
+          - not_null
+      - name: order_number
+        description: Production order number — natural primary key. Format sdv-id-*.
+        tests:
+          - not_null
+          - unique
+      - name: order_registration_date
+        description: Date the production order was registered in SAP.
+      - name: planned_start_date
+        description: Planned start date for the production order.
+      - name: planned_end_date
+        description: Planned end date / scheduled completion date.
+      - name: first_feedback_date
+        description: Date of the first production feedback confirmation.
+      - name: last_feedback_date
+        description: Date of the last production feedback confirmation.
+      - name: technical_completion_date
+        description: Technical completion date when the order was formally closed.
+      - name: order_quantity
+        description: Total planned order quantity. 1,107 orders have value 0.
+      - name: goods_receipt_quantity
+        description: Actual quantity delivered to the warehouse.
+      - name: planned_scrap_qty
+        description: Planned scrap quantity budgeted at order creation.
+        tests:
+          - not_null
+      - name: unplanned_scrap_qty
+        description: Unplanned scrap quantity incurred during production.
+        tests:
+          - not_null
+      - name: unit_of_measure
+        description: Base unit of measure (ST, KG, LE, SA).
+      - name: order_type
+        description: SAP order type (PP01, BP01, BP02, BP03, RP02).
+      - name: planner_id
+        description: Material planner / MRP controller ID.
+      - name: production_controller_id
+        description: Production controller / shop floor dispatcher ID.
+      - name: inspection_lot
+        description: Quality inspection lot number linked to the order.
+      - name: order_duration_planned_days
+        description: Calendar days between planned start and planned end date.
+      - name: delivery_delay_days
+        description: >
+          Days between planned end date and last feedback date.
+          Positive = late, negative = early delivery.
+      - name: scrap_rate_planned
+        description: Planned scrap as a fraction of order quantity. Null when order_quantity = 0.
+        tests:
+          - not_null:
+              config:
+                where: "order_quantity > 0"
+      - name: scrap_rate_unplanned
+        description: Unplanned scrap as a fraction of order quantity. Null when order_quantity = 0.
+        tests:
+          - not_null:
+              config:
+                where: "order_quantity > 0"
+      - name: order_completion_pct
+        description: Goods receipt quantity as a fraction of order quantity. Null when order_quantity = 0.
+      - name: _transformed_at
+        description: Timestamp when this row was written to the silver table.
+        tests:
+          - not_null
+
+      - name: _ingested_at
+        description: >
+          Timestamp when this row was loaded into the bronze table, carried
+          forward unchanged so a silver row can still be traced to its ingestion.
+        tests:
+          - not_null
+      - name: _source_file
+        description: >
+          Source file path from which this row was originally ingested, carried
+          forward from bronze.
+        tests:
+          - not_null
+      - name: _ingest_batch_id
+        description: >
+          Date-formatted batch identifier (YYYYMMDD) of the ingestion run that
+          first loaded this row, carried forward from bronze.
+        tests:
+          - not_null
+  - name: silver_sap_operations
+    description: >
+      Cleaned and typed SAP operation steps with English column names. Derived fields
+      include scheduled/actual durations in hours and operation status flags.
+      Partitioned by month(scheduled_start_date) — note 38.6% non-null in that column.
+      66,496 rows.
+    columns:
+      - name: operation_row_id
+        description: Auto-incremented surrogate key from SAP export.
+        tests:
+          - not_null
+          - unique
+      - name: plant_id
+        description: Plant number matching silver_sap_production_orders.plant_id.
+        tests:
+          - not_null
+      - name: order_number
+        description: Foreign key to silver_sap_production_orders.order_number.
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('silver_sap_production_orders')
+                field: order_number
+      - name: operation_number
+        description: Operation step number within the order (1 to 9100).
+        tests:
+          - not_null
+      - name: work_center
+        description: Work center / machine group. 6.5% null (unassigned steps).
+      - name: operation_quantity
+        description: Planned quantity for this operation step.
+      - name: confirmed_good_qty
+        description: Total confirmed good quantity for this step.
+      - name: scrap_qty_for_operation
+        description: Step-level scrap quantity (always 0 in source data — audit column).
+      - name: total_scrap_confirmed
+        description: Total confirmed scrap quantity for this step.
+      - name: operation_uom
+        description: Unit of measure for this operation step.
+      - name: operation_description
+        description: Short description of the operation (e.g. Montage, Prüfung).
+      - name: scheduled_start_date
+        description: Scheduled start timestamp. 38.6% non-null.
+      - name: scheduled_end_date
+        description: Scheduled end timestamp.
+      - name: actual_start_date
+        description: Actual start timestamp. 61% null for not-yet-started operations.
+      - name: actual_end_date
+        description: Actual end timestamp.
+      - name: operation_duration_scheduled_hrs
+        description: Scheduled duration in hours (end minus start). Null when dates missing.
+      - name: operation_duration_actual_hrs
+        description: Actual duration in hours. Null when actual dates not recorded.
+      - name: is_operation_started
+        description: True when the operation has an actual start timestamp.
+        tests:
+          - not_null
+      - name: is_operation_completed
+        description: True when the operation has an actual end timestamp.
+        tests:
+          - not_null
+      - name: scrap_rate_operation
+        description: Total scrap confirmed / operation quantity at step level.
+      - name: _transformed_at
+        description: Timestamp when this row was written to the silver table.
+        tests:
+          - not_null
+
+      - name: _ingested_at
+        description: >
+          Timestamp when this row was loaded into the bronze table, carried
+          forward unchanged so a silver row can still be traced to its ingestion.
+        tests:
+          - not_null
+      - name: _source_file
+        description: >
+          Source file path from which this row was originally ingested, carried
+          forward from bronze.
+        tests:
+          - not_null
+      - name: _ingest_batch_id
+        description: >
+          Date-formatted batch identifier (YYYYMMDD) of the ingestion run that
+          first loaded this row, carried forward from bronze.
+        tests:
+          - not_null
+  - name: silver_babtec_complaints
+    description: >
+      Cleaned and typed Babtec quality complaints with English column names. Derived
+      fields include resolution_days, is_open flag, and time dimensions. Partitioned
+      by month(complaint_created_date). 2,329 rows, 47% open.
+    columns:
+      - name: complaint_row_id
+        description: Auto-incremented surrogate key from Babtec export.
+        tests:
+          - not_null
+          - unique
+      - name: complaint_number
+        description: >
+          Complaint number (REK-YYYY-NNNNN). NOT unique — one complaint can have
+          multiple line items (one per failure mode). Group by complaint_number
+          for complaint-level analysis; use complaint_row_id as row PK.
+        tests:
+          - not_null
+      - name: order_number
+        description: Foreign key to silver_sap_production_orders.order_number.
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('silver_sap_production_orders')
+                field: order_number
+      - name: complaint_created_date
+        description: Date the complaint was created.
+        tests:
+          - not_null
+      - name: complaint_closed_date
+        description: Date the complaint was closed. NULL for open complaints (47%).
+      - name: complaint_category
+        description: Complaint category (Fertigung or Logistik).
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['Fertigung', 'Logistik']
+      - name: complaint_status
+        description: Current status (Abgeschlossen or In Bearbeitung).
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['Abgeschlossen', 'In Bearbeitung']
+      - name: article_number
+        description: Article / part number affected by the complaint.
+      - name: failure_mode_code
+        description: Failure mode code from the Babtec catalogue.
+      - name: failure_mode_description
+        description: Failure mode description text.
+      - name: creating_department
+        description: Department that raised the complaint.
+      - name: quality_manager_department
+        description: Quality manager department responsible for resolution.
+      - name: complaint_location
+        description: Plant location (Querfurt 74%, Scheinfeld, Wismar, Angermünde).
+      - name: complaint_reason_text
+        description: Free-text root cause / reason description.
+      - name: resolution_days
+        description: Calendar days from creation to closure. Null for open complaints.
+      - name: is_open
+        description: True when the complaint has no close date.
+        tests:
+          - not_null
+      - name: complaint_year
+        description: Year of complaint creation for trend analysis.
+      - name: complaint_month
+        description: Year-month string (YYYY-MM) for monthly grouping.
+      - name: _transformed_at
+        description: Timestamp when this row was written to the silver table.
+        tests:
+          - not_null
+
+      - name: _ingested_at
+        description: >
+          Timestamp when this row was loaded into the bronze table, carried
+          forward unchanged so a silver row can still be traced to its ingestion.
+        tests:
+          - not_null
+      - name: _source_file
+        description: >
+          Source file path from which this row was originally ingested, carried
+          forward from bronze.
+        tests:
+          - not_null
+      - name: _ingest_batch_id
+        description: >
+          Date-formatted batch identifier (YYYYMMDD) of the ingestion run that
+          first loaded this row, carried forward from bronze.
+        tests:
+          - not_null
+  - name: silver_opcua_component_states
+    description: >
+      Cleaned and typed OPC-UA machine/component state intervals. Trailing spaces
+      on operating_state_short are trimmed. Derived fields include state duration in
+      minutes, state category (PRODUCTIVE/DOWNTIME/OTHER), and boolean flags.
+      Partitioned by month(state_start_ts) — 18 months, avoids 333 tiny daily files on 4 GB Presto. 1,000 rows.
+    columns:
+      - name: state_row_id
+        description: Row index of the source CSV (row_id); the merge key of the Kafka path, kept in all three paths so their silver tables have the same columns.
+      - name: component_name
+        description: Machine or component name from the OPC-UA node hierarchy.
+        tests:
+          - not_null
+      - name: state_start_ts
+        description: Timestamp when the component entered this operating state.
+        tests:
+          - not_null
+      - name: state_end_ts
+        description: Timestamp when the component left this operating state.
+        tests:
+          - not_null
+      - name: operating_state_short
+        description: Trimmed short state code (RUNNING, STOPPED, IDLE, etc.).
+        tests:
+          - not_null
+      - name: operating_state_description
+        description: Full description of the operating state.
+      - name: state_duration_minutes
+        description: Duration of this state interval in minutes (end minus start).
+      - name: state_category
+        description: >
+          Classified category: PRODUCTIVE (RUNNING/AUTOMATIC/etc.),
+          DOWNTIME (STOPPED/ABORTED/etc.), or OTHER.
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['PRODUCTIVE', 'DOWNTIME', 'OTHER']
+      - name: is_productive
+        description: True when state_category is PRODUCTIVE.
+        tests:
+          - not_null
+      - name: is_downtime
+        description: True when state_category is DOWNTIME.
+        tests:
+          - not_null
+      - name: state_date
+        description: Calendar date of the state interval start (for daily aggregation).
+      - name: state_month
+        description: Year-month string (YYYY-MM) for monthly aggregation.
+      - name: _transformed_at
+        description: Timestamp when this row was written to the silver table.
+        tests:
+          - not_null
+      - name: _ingested_at
+        description: >
+          Timestamp when this row was loaded into the bronze table, carried
+          forward unchanged so a silver row can still be traced to its ingestion.
+        tests:
+          - not_null
+      - name: _source_file
+        description: >
+          Source file path from which this row was originally ingested, carried
+          forward from bronze.
+        tests:
+          - not_null
+      - name: _ingest_batch_id
+        description: >
+          Date-formatted batch identifier (YYYYMMDD) of the ingestion run that
+          first loaded this row, carried forward from bronze.
+        tests:
+          - not_null

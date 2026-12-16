@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="title desc">
+  <title id="title">Marquez and IBM Manta lineage comparison</title>
+  <desc id="desc">A comparison diagram showing how Marquez and IBM Manta Data Lineage consume OpenLineage events for different purposes.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#365f7f"/>
+    </marker>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#0f172a" flood-opacity="0.14"/>
+    </filter>
+  </defs>
+  <rect width="1600" height="900" fill="#f8fafc"/>
+  <text x="80" y="86" font-family="Inter, Arial, sans-serif" font-size="46" font-weight="700" fill="#182333">Open Source First, Enterprise Governance Next</text>
+  <text x="82" y="124" font-family="Inter, Arial, sans-serif" font-size="22" fill="#536171">The same OpenLineage event stream can serve two complementary audiences.</text>
+
+  <g font-family="Inter, Arial, sans-serif" filter="url(#shadow)">
+    <rect x="580" y="190" width="440" height="126" rx="14" fill="#ffffff" stroke="#c8d4df"/>
+    <text x="632" y="242" font-size="28" font-weight="700" fill="#172033">dbt run on Presto</text>
+    <text x="632" y="279" font-size="19" fill="#556575">Compiled SQL writes Iceberg tables</text>
+
+    <rect x="560" y="395" width="480" height="126" rx="14" fill="#ffffff" stroke="#c8d4df"/>
+    <text x="608" y="447" font-size="28" font-weight="700" fill="#172033">OpenLineage event contract</text>
+    <text x="608" y="484" font-size="19" fill="#556575">START, COMPLETE, inputs, outputs, run metadata</text>
+
+    <rect x="120" y="638" width="550" height="152" rx="14" fill="#122237" stroke="#2a4661"/>
+    <text x="165" y="690" font-size="30" font-weight="700" fill="#ffffff">Marquez</text>
+    <text x="165" y="730" font-size="20" fill="#d7e7f3">Great for local development, open source DataOps,</text>
+    <text x="165" y="760" font-size="20" fill="#d7e7f3">run history, job graphs, and quick feedback.</text>
+
+    <rect x="930" y="638" width="550" height="152" rx="14" fill="#132d24" stroke="#315d4c"/>
+    <text x="975" y="690" font-size="30" font-weight="700" fill="#ffffff">IBM Manta Data Lineage</text>
+    <text x="975" y="730" font-size="20" fill="#d6eadf">Best when lineage must resolve to governed assets,</text>
+    <text x="975" y="760" font-size="20" fill="#d6eadf">business terms, impact analysis, and IKC workflows.</text>
+  </g>
+
+  <g fill="none" stroke="#365f7f" stroke-width="4" marker-end="url(#arrow)">
+    <path d="M 800 316 L 800 385"/>
+    <path d="M 740 521 C 720 595 520 590 420 628"/>
+    <path d="M 860 521 C 880 595 1080 590 1180 628"/>
+  </g>
+
+  <g font-family="Inter, Arial, sans-serif">
+    <rect x="160" y="196" width="260" height="70" rx="12" fill="#e9f4fb" stroke="#bdd7ea"/>
+    <text x="188" y="239" font-size="20" fill="#24455f">One modeling codebase</text>
+    <path d="M 420 231 L 570 245" fill="none" stroke="#9ebbd0" stroke-width="3" marker-end="url(#arrow)"/>
+
+    <rect x="1180" y="196" width="260" height="70" rx="12" fill="#ecf6ef" stroke="#b9dbc5"/>
+    <text x="1208" y="239" font-size="20" fill="#2f5940">One governed lakehouse</text>
+    <path d="M 1180 231 L 1030 245" fill="none" stroke="#9bbda8" stroke-width="3" marker-end="url(#arrow)"/>
+  </g>
+</svg>

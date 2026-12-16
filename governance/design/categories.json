@@ -1,0 +1,176 @@
+{
+ "rationale": "DECISION 1 \u2014 the SHAPE of the current category tree is right; the CUT is wrong. Keep root + 6 children, two levels, no third level. Replace the six source-system/layer children with six business-domain children.\n\nWhy the current cut fails, on measured evidence:\n(a) A term has exactly ONE primary category, but the estate's most important concepts span source systems. Auftragsnummer is the single join spine (100% FK coverage from 66,496 operations and all 2,329 complaint lines onto 5,552 orders). Werk (6 codes), Basismengeneinheit (ST/KG/LE/SA) and Auftragsart (5 codes) are the identical code lists in both the order header and the operation tables. Under \"SAP Production Orders\" vs \"SAP Operations\" these shared concepts must be duplicated or arbitrarily assigned, and their cross-use reads as coincidence rather than as the structure of the business.\n(b) The current level mixes two incompatible axes: four source systems (\"SAP Production Orders\", \"SAP Operations\", \"Babtec Complaints\", \"Component State\") plus one medallion layer (\"Gold Analytics\"). Source system and storage layer are different questions and neither is a governance boundary.\n(c) Source system is a FACET, not a hierarchy. A term can legitimately originate in two systems (Auftragsnummer: SAP PP + Babtec), so it can never be a single primary category \u2014 but it is free and multi-valued as a Tag. Move that axis to tags (sap-pp, sap-pp-vorgang, babtec, opc-ua) and lineage stays where it belongs, in the catalog assets and OpenLineage, not duplicated in the glossary.\n(d) A category in IKC is ownership, namespace and permission scope \u2014 not semantics. The right test for a category boundary is \"does a different group of people approve changes here?\" Source system fails that test (the Fertigungssteuerung owns order AND operation terms). Business domain passes it.\n\nDECISION 2 \u2014 NO third level, and here is what would change my mind. The model carries ~52 terms across 6 domains, ~9 per domain, which is well inside what a searchable, filterable list handles. Every added level lengthens every relationship value in every CSV (`Manufacturing Lakehouse >> Fertigung >> Auftrag >> Auftragsnummer`) and mis-typed paths are the number one cause of GIM00015E on this cluster. Crucially, the hierarchy people reach for \u2014 Fertigungsauftrag contains Arbeitsvorgang; Ausschuss splits into geplant/ungeplant; Menge splits into Auftrags-/Wareneingangs-/Gut-/Ausschussmenge \u2014 is CONCEPTUAL, and IKC has purpose-built artifacts for it: Part of Terms and Type of Terms, which the category tree cannot express anyway because categories carry no semantics. Putting conceptual structure into the category tree spends the expensive mechanism (ownership) on a job the free mechanism (relationships) does better. Revisit a third level only if term count passes roughly 150, or if per-plant stewardship appears (e.g. Werk 4000 approving its own terms) \u2014 that would be a real ownership split.\n\nDECISION 3 \u2014 Kennzahlen is a category on OWNERSHIP grounds, not layer grounds. Ausschussquote, Termintreue and Verf\u00fcgbarkeit are not \"gold-layer columns\"; they are measures whose definition is a management decision (Werkscontrolling/Werkleitung), with a different approval lifecycle from the shop-floor fields they are computed from. That is a genuine stewardship boundary. Discovery is handled by Secondary Categories, which surface a KPI inside Fertigung or Qualit\u00e4t without moving ownership.\n\nDECISION 4 \u2014 domain placement follows business meaning, not source table. Ausschussmenge and Ausschussgesamtrueckgemeldet arrive from SAP PP but are quality outcomes, so they sit in Qualit\u00e4t. This is the clearest single case where the domain cut beats the source cut. Conversely, an entity's identifier stays with its entity (Auftragsnummer in Fertigung, not exiled to Stammdaten) because cross-category relationships are fully supported and are the documented normal case \u2014 the full '>>' path exists precisely so links can cross trees.\n\nDECISION 5 on classifications \u2014 REUSE regulatory built-ins, DEFINE the internal scale yourself. IBM ships Personal Information, Personally Identifiable Information, Sensitive Personal Information and Confidential. \"Personal Information\" is a regulatory label with a fixed legal meaning that IBM tooling and any auditor already recognises; recreating it in German gains nothing and loses interoperability, and having two labels for one concept guarantees that some columns get one and some the other, so any data protection rule keyed on Classification silently misses half its targets. So the three pseudonymous person keys (Disponent/planner_id 842 distinct, FertigungsSteuerer/production_controller_id 387 distinct, VerantwortlicherZumArbeitsplatz 486 distinct) carry the BUILT-IN \"Personal Information\" and I do not create a German twin. By contrast, what counts as \"confidential in this lakehouse\" is a governance policy decision and only functions as an ordered scale, so Intern/Vertraulich are authored here as one coherent German vocabulary and the built-in \"Confidential\" is deliberately left unused \u2014 mixing a custom tier with a built-in tier from another vocabulary breaks the ordering.\n\nThe two remaining custom classifications each say something no built-in says. \"Mitbestimmungspflichtig\" captures the constraint that actually binds in a German plant: joining a person key to R\u00fcckmeldemengen and Ist-Start/Ist-Ende timestamps produces Leistungs- und Verhaltenskontrolle, triggering \u00a726 BDSG and the works council's co-determination right under \u00a787 Abs. 1 Nr. 6 BetrVG. That is an orthogonal axis, not a tier \u2014 which is exactly why classifications are multi-valued per column. \"Freitext mit Personenbezugsrisiko\" states the honest position on REKA_GRUND (894 distinct German sentences, 15\u2013214 chars), KurztextZumVorgang (7,371 distinct), Kurzbezeichnung and ART_BEZ1: no confirmed personal data in this synthetic set, but a real Babtec complaint narrative routinely names an operator or an auditor, so the columns are a handled risk rather than an asserted fact.\n\nASSIGNMENT RULE that makes the set operable: every governed column carries exactly ONE tier (Intern or Vertraulich) plus zero or more regulatory/risk labels (Personal Information, Mitbestimmungspflichtig, Freitext mit Personenbezugsrisiko). Without that rule a multi-valued label set degenerates into noise.\n\nPII DISCIPLINE \u2014 the failure mode here is over-classification, not under-classification, and I have held the line the research draws. Only the three person keys are personal data (Recital 26: pseudonymous keys resolvable via SAP HR are personal data). Everything else stays organisational: Werk (6 codes, 1000\u20136020), REKLAMATION_BENUTZER_STANDORT (4 plant towns, Angerm\u00fcnde/Querfurt/Scheinfeld/Wismar \u2014 \"BENUTZER\" in the field name is misleading), ABTEILUNG_QMANAGER (6 org codes over 2,329 rows), ABTEILUNG_ERSTELLER (39), ABTEILUNG_ERSTELLER_CoC (14), Arbeitsplatz (812 asset codes), component_type_name (975 Faker COMPANY names standing in for machine manufacturers \u2014 GDPR Recital 14 excludes legal persons).\n\nFORMAT NOTES for whoever writes the files: the two row sets have different headers and belong in two files (01_categories.csv, 03_classifications.csv); use the \"Artifact Type\" value to split. Descriptions contain commas, so every Description cell must be double-quoted. The root category row has an empty Category cell; each child's Category cell is its PARENT's path, matching the file that already imports cleanly on this cluster. The Parent Classification column is retained for header compatibility but every value is empty (see excluded). One pre-flight check is required before generating dependent CSVs: import the category file alone and read the names back via the MCP list tool to confirm the umlaut in \"Qualit\u00e4t\" survives the UTF-8 round trip \u2014 that string is repeated in the Category cell of roughly fifteen terms and in every cross-reference to them, so a broken umlaut breaks the whole domain rather than one value. Documented ASCII fallback if it fails: rename the category to \"QM\", which is what a Manufacturing quality department is actually called in conversation.",
+ "rows": [
+  {
+   "Name": "Manufacturing Lakehouse",
+   "Artifact Type": "category",
+   "Category": "",
+   "Description": "Oberste Kategorie f\u00fcr das Manufacturing Lakehouse. Reiner Container: enth\u00e4lt selbst keine Begriffe, sondern nur die sechs fachlichen Unterkategorien. Top-level container for the Manufacturing Lakehouse glossary; holds no terms of its own."
+  },
+  {
+   "Name": "Fertigung",
+   "Artifact Type": "category",
+   "Category": "Manufacturing Lakehouse",
+   "Description": "Fertigungsdurchf\u00fchrung: Fertigungsauftrag, Arbeitsvorgang, Auftrags- und R\u00fcckmeldemengen, Plan- und Ist-Termine. Fachliche Verantwortung: Fertigungssteuerung. Abgrenzung: Stamm- und Schl\u00fcsseldaten wie Werk, Arbeitsplatz oder Auftragsart liegen in Stammdaten und Organisation, verdichtete Kennzahlen in Kennzahlen. Production execution from SAP PP order headers and routing steps."
+  },
+  {
+   "Name": "Qualit\u00e4t",
+   "Artifact Type": "category",
+   "Category": "Manufacturing Lakehouse",
+   "Description": "Qualit\u00e4tsmanagement: Reklamation, Fehlerart, Ausschuss und Pr\u00fcflos. Fachliche Verantwortung: Qualit\u00e4tsmanagement (QM). Abgrenzung: Ausschussmengen geh\u00f6ren hierher, obwohl sie aus SAP PP stammen, weil sie ein Qualit\u00e4tsergebnis sind; die daraus abgeleiteten Quoten liegen in Kennzahlen. Achtung: Ausschuss auf Auftragsebene und r\u00fcckgemeldeter Ausschuss auf Vorgangsebene sind zwei nicht addierbare B\u00fccher. Quality management across Babtec complaints and SAP scrap."
+  },
+  {
+   "Name": "Anlagen und Maschinen",
+   "Artifact Type": "category",
+   "Category": "Manufacturing Lakehouse",
+   "Description": "Maschinen- und Anlagenzust\u00e4nde aus der OPC-UA-Erfassung: Maschinenkomponente, Betriebszustand, Zustandskategorie und Zustandsintervall. Fachliche Verantwortung: Instandhaltung und Anlagentechnik. Abgrenzung: Diese Dom\u00e4ne ist datenseitig eine Insel \u2014 es existiert kein Schl\u00fcssel zu Fertigungsauftrag oder Arbeitsplatz. Es darf keine Beziehung zu diesen Begriffen behauptet werden. Machine operating states; self-contained, no key links it to SAP."
+  },
+  {
+   "Name": "Stammdaten und Organisation",
+   "Artifact Type": "category",
+   "Category": "Manufacturing Lakehouse",
+   "Description": "Gemeinsam genutzte Stamm- und Organisationsdaten: Werk, Arbeitsplatz, Artikelnummer, Mengeneinheit, Auftragsart, Abteilung, Reklamationsstandort sowie die Planungsrollen Disponent und Fertigungssteuerer. Fachliche Verantwortung: Stammdatenpflege. Abgrenzung: Hier stehen Codelisten und Organisationseinheiten, die mehr als eine Dom\u00e4ne bedienen; Belegschl\u00fcssel bleiben bei ihrem Objekt. Shared master data and code lists used by more than one domain."
+  },
+  {
+   "Name": "Kennzahlen",
+   "Artifact Type": "category",
+   "Category": "Manufacturing Lakehouse",
+   "Description": "Berichtete Kennzahlen f\u00fcr Werk- und Qualit\u00e4tsleitung: Ausschussquote, Auftragserf\u00fcllungsgrad, Termintreue, Durchlaufzeit, Bearbeitungsdauer, Reklamationsquote und Verf\u00fcgbarkeit. Fachliche Verantwortung: Werkscontrolling und Werkleitung, weil die Definition einer Kennzahl eine Managemententscheidung ist. Abgrenzung: Die Rohfelder, aus denen gerechnet wird, bleiben in ihrer Fachdom\u00e4ne; \u00fcber Sekund\u00e4rkategorien erscheinen die Kennzahlen zus\u00e4tzlich in Fertigung und Qualit\u00e4t. Management-reported measures, owned by controlling rather than by the shop floor."
+  },
+  {
+   "Name": "Data Governance",
+   "Artifact Type": "category",
+   "Category": "Manufacturing Lakehouse",
+   "Description": "Governance-Artefakte f\u00fcr die lakehouse databest\u00e4nde: Klassifizierungen, Governance-Regeln und Richtlinien. Fachliche Verantwortung: Data Governance Office und Datenschutzbeauftragter. Abgrenzung: keine fachlichen Begriffe. Governance artifacts only; no business terms."
+  },
+  {
+   "Name": "Intern",
+   "Artifact Type": "classification",
+   "Category": "Manufacturing Lakehouse >> Data Governance",
+   "Description": "Vertraulichkeitsstufe 1 (Basis). Interne Betriebsdaten, innerhalb der manufacturing group frei verwendbar, nicht zur Weitergabe an Dritte. Standardstufe f\u00fcr Auftrags- und Vorgangsnummern, Mengen, Termine, Mengeneinheiten, Werks- und Arbeitsplatzschl\u00fcssel sowie Maschinenzustandscodes. Die Vergabe von Intern bedeutet ausdr\u00fccklich gepr\u00fcft und unkritisch und ist damit vom Zustand noch nicht klassifiziert zu unterscheiden. Baseline internal operational data.",
+   "Parent Classification": ""
+  },
+  {
+   "Name": "Vertraulich",
+   "Artifact Type": "classification",
+   "Category": "Manufacturing Lakehouse >> Data Governance",
+   "Description": "Vertraulichkeitsstufe 2 (erh\u00f6ht). Wettbewerbsrelevante Fertigungs- und Qualit\u00e4tsdaten: Ausschussquoten, Auftragserf\u00fcllungsgrad, Termintreue, Verf\u00fcgbarkeit, Reklamationsquoten, Fehlerarten, Abteilungsschl\u00fcssel sowie Komponenten- und Lieferantenbezeichnungen. Zugriff nur f\u00fcr berechtigte Fach- und F\u00fchrungskr\u00e4fte. Diese Stufe ersetzt die IBM-Standardklassifizierung Confidential, damit nur eine Vertraulichkeitsskala im Modell existiert. Elevated: competitively sensitive manufacturing and quality data.",
+   "Parent Classification": ""
+  },
+  {
+   "Name": "Mitbestimmungspflichtig",
+   "Artifact Type": "classification",
+   "Category": "Manufacturing Lakehouse >> Data Governance",
+   "Description": "Besch\u00e4ftigtendaten nach \u00a7 26 BDSG, deren Verarbeitung nach \u00a7 87 Abs. 1 Nr. 6 BetrVG der Mitbestimmung des Betriebsrats unterliegt. Betrifft die Personalschl\u00fcssel Disponent, Fertigungssteuerer und Verantwortlicher zum Arbeitsplatz, sobald sie mit R\u00fcckmeldemengen oder Ist-Start- und Ist-Ende-Zeitpunkten verkn\u00fcpft werden, da hieraus eine Leistungs- und Verhaltenskontrolle m\u00f6glich wird. Eigenst\u00e4ndige Achse neben der Vertraulichkeitsstufe, nicht deren Bestandteil. Employee data subject to works-council co-determination; no IBM built-in expresses this.",
+   "Parent Classification": ""
+  },
+  {
+   "Name": "Freitext mit Personenbezugsrisiko",
+   "Artifact Type": "classification",
+   "Category": "Manufacturing Lakehouse >> Data Governance",
+   "Description": "Unstrukturierte Freitextfelder ohne best\u00e4tigten Personenbezug, in denen jedoch Namen von Mitarbeitern, Kunden oder Pr\u00fcfern eingetragen werden k\u00f6nnen. Betrifft Reklamationsgrund (REKA_GRUND), Kurztext zum Vorgang, Kurzbezeichnung und Artikelbezeichnung. Kennzeichnet ein behandeltes Risiko, keine festgestellte Tatsache: vor Freigabe an Analytik zu pr\u00fcfen oder zu maskieren. Free-text leakage risk, deliberately stated as a risk rather than asserted as personal data.",
+   "Parent Classification": ""
+  }
+ ],
+ "relationships": [
+  {
+   "from": "Manufacturing Lakehouse",
+   "type": "parent_category_of",
+   "to": "Fertigung",
+   "note": "Category tree level 2. Category cell on the child row carries the parent path."
+  },
+  {
+   "from": "Manufacturing Lakehouse",
+   "type": "parent_category_of",
+   "to": "Qualit\u00e4t",
+   "note": "Umlaut in the name is repeated in the Category cell of every term in this domain \u2014 verify the UTF-8 round trip before generating dependent CSVs; ASCII fallback name is QM."
+  },
+  {
+   "from": "Manufacturing Lakehouse",
+   "type": "parent_category_of",
+   "to": "Anlagen und Maschinen",
+   "note": "Self-contained domain; no term in it may be related to Fertigung terms."
+  },
+  {
+   "from": "Manufacturing Lakehouse",
+   "type": "parent_category_of",
+   "to": "Stammdaten und Organisation",
+   "note": "Holds the code lists shared by Fertigung and Qualit\u00e4t (Werk, Basismengeneinheit, Auftragsart)."
+  },
+  {
+   "from": "Manufacturing Lakehouse",
+   "type": "parent_category_of",
+   "to": "Kennzahlen",
+   "note": "Split from the domains on ownership (Werkscontrolling), not on medallion layer."
+  },
+  {
+   "from": "Manufacturing Lakehouse",
+   "type": "parent_category_of",
+   "to": "Data Governance",
+   "note": "Home category of all four classifications and of the governance rules."
+  },
+  {
+   "from": "Kennzahlen",
+   "type": "secondary_category_target_of",
+   "to": "Fertigung",
+   "note": "KPIs such as Termintreue and Durchlaufzeit should list Fertigung as a Secondary Category so they surface in the domain without moving ownership."
+  },
+  {
+   "from": "Kennzahlen",
+   "type": "secondary_category_target_of",
+   "to": "Qualit\u00e4t",
+   "note": "Same mechanism for Ausschussquote and Reklamationsquote."
+  },
+  {
+   "from": "Intern",
+   "type": "excluded_by",
+   "to": "Vertraulich",
+   "note": "Ordered, mutually exclusive scale. Exactly one of the two on every governed column; never both."
+  },
+  {
+   "from": "Personal Information (IBM built-in)",
+   "type": "assigned_to",
+   "to": "Disponent / planner_id, FertigungsSteuerer / production_controller_id, VerantwortlicherZumArbeitsplatz",
+   "note": "Built-in reused rather than duplicated in German. These are the only three structured columns that are personal data (pseudonymous keys, GDPR Recital 26)."
+  },
+  {
+   "from": "Mitbestimmungspflichtig",
+   "type": "co_assigned_with",
+   "to": "Personal Information (IBM built-in)",
+   "note": "Orthogonal axis on the same three person keys, plus the confirmation quantity and Ist-Start/Ist-Ende timestamp columns they can be joined to."
+  },
+  {
+   "from": "Freitext mit Personenbezugsrisiko",
+   "type": "assigned_to",
+   "to": "REKA_GRUND / complaint_reason, KurztextZumVorgang / operation_description, Kurzbezeichnung, ART_BEZ1",
+   "note": "Risk label, not an assertion of personal content; drives a Redact rule because free text has no format worth preserving."
+  },
+  {
+   "from": "Vertraulich",
+   "type": "assigned_to",
+   "to": "scrap_rate_unplanned, scrap_rate_planned, availability_pct, on_time_delivery_pct, complaint counts, FH_MC / FH_BEZ, ABTEILUNG_* codes, component_type_name",
+   "note": "component_type_name holds supplier/manufacturer names \u2014 legal persons, excluded from GDPR by Recital 14, so Vertraulich and never a personal classification."
+  },
+  {
+   "from": "Intern",
+   "type": "assigned_to",
+   "to": "order_number, operation_number, work_center, plant_id, article_number, inspection_lot, all quantities, all dates, unit_of_measure, operating_state_short",
+   "note": "plant_id must additionally be excluded from any masking rule: it is the cross-source join key and a six-value site code."
+  }
+ ],
+ "excluded": [
+  "A third category level (e.g. Fertigung >> Auftrag >> Auftragsnummer). At ~52 terms across 6 domains (~9 each) it buys no navigability, it lengthens every relationship path in every CSV \u2014 the leading cause of GIM00015E on this cluster \u2014 and the hierarchy people actually want (Arbeitsvorgang within Fertigungsauftrag; geplanter/ungeplanter Ausschuss under Ausschuss) is properly expressed by Part of Terms and Type of Terms, which the category tree cannot express anyway. Revisit past ~150 terms or if per-plant stewardship appears.",
+  "The four source-system categories (SAP Production Orders, SAP Operations, Babtec Complaints, Component State). A term has one primary category, but Auftragsnummer spans all three SAP/Babtec sources (100% FK coverage) and Werk, Basismengeneinheit and Auftragsart are the identical code lists in two of them \u2014 the source cut forces duplication or arbitrary placement. Source system is a many-to-many facet: it moves to Tags (sap-pp, sap-pp-vorgang, babtec, opc-ua), which are multi-valued and free.",
+  "The 'Gold Analytics' category as such. Naming a category after a medallion layer mixes a storage-technology axis into a level that is otherwise about the business, and layer is already visible on the asset. Replaced by 'Kennzahlen', justified on ownership (Werkscontrolling owns a KPI definition) rather than on where the data physically sits.",
+  "A German twin of the built-in 'Personal Information' (the research's proposed 'Personenbezogen'). Regulatory labels have fixed external meaning and IBM tooling and auditors already recognise the built-in; two names for one concept guarantees split assignment and silently halves the reach of any data protection rule keyed on Classification.",
+  "The built-in 'Confidential'. Deliberately unused so that the internal sensitivity scale has exactly one vocabulary \u2014 an ordered scale breaks the moment a custom tier and a built-in tier from another vocabulary sit side by side. What counts as confidential in this lakehouse is a governance policy decision, unlike a regulatory label, so it is authored here as 'Vertraulich'.",
+  "'Sensitive Personal Information'. It denotes GDPR Art. 9 special categories \u2014 health, biometrics, trade-union membership, ethnicity, religion. None of the 62 profiled raw columns contains anything of the kind. Applying it would be plainly wrong and would devalue the label where it matters.",
+  "'Personally Identifiable Information'. Overstates the data: nothing in the estate identifies a natural person directly. The three person keys are pseudonymous integers that resolve only through an SAP HR join, which is precisely the Recital 26 case that 'Personal Information' covers.",
+  "A third tier 'Streng vertraulich'. Nothing in the estate warrants it \u2014 no pricing, no customer contracts, no drawings, no IP. Inventing an unused top tier trains stewards to ignore the scale.",
+  "All values in the Parent Classification column (kept as a header for compatibility, every cell empty). IBM documents a parent property for data classes, policies and reference data sets but not for classifications, so a hierarchy authored there is most likely accepted and ignored. It is moot in any case: data protection rule criteria match classification names by equals / contains any / does not contain any and never traverse a hierarchy, so a parent classification would not imply its children even if the column worked.",
+  "A 'Nicht maskieren' / allow-list classification to protect plant_id and the join keys. Non-functional by design: the enforcement precedence is Deny > Mask > Allow, so an Allow rule keyed on such a label cannot override a masking rule that also matches. The protection must instead be written into the masking rule's own criteria, which must exclude plant_id explicitly \u2014 it is the cross-source join key and a six-value site code, so masking it would break every rollup while protecting nobody.",
+  "Any personal classification on Werk / plant_id, REKLAMATION_BENUTZER_STANDORT (4 plant towns \u2014 'BENUTZER' in the field name is misleading), ABTEILUNG_ERSTELLER (39 org codes), ABTEILUNG_QMANAGER (6 codes over 2,329 rows), ABTEILUNG_ERSTELLER_CoC (14), Arbeitsplatz (812 asset codes) and component_type_name (975 company names for machine manufacturers; GDPR Recital 14 excludes legal persons). All are organisational or asset identifiers with no singling-out capability \u2014 Vertraulich or Intern at most.",
+  "A separate category for governance rules or data protection rules. Governance rules already live under Data Governance, and data protection rules do not follow the standard category/steward model at all, so a category for them would be empty scaffolding.",
+  "The '&' character in category names (the research proposed 'Organisation & Stammdaten' and 'Anlagen & Maschinenzustand'). Written out as 'und' to keep every path segment plain and to avoid entity-escaping surprises in the XML and REST paths that repeat these strings."
+ ]
+}

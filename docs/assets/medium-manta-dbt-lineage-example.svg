@@ -1,0 +1,152 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="540" viewBox="0 0 1600 540" role="img" aria-labelledby="title desc">
+  <title id="title">Sanitized IBM Manta dbt lineage example</title>
+  <desc id="desc">A sanitized IBM Manta Data Lineage canvas showing dbt OpenLineage tasks connecting raw, bronze, silver, and gold Iceberg tables with column-level lineage into a Gold KPI table.</desc>
+  <defs>
+    <pattern id="dots" width="12" height="12" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#e8eef5"/>
+    </pattern>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#222"/>
+    </marker>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0f172a" flood-opacity="0.12"/>
+    </filter>
+  </defs>
+
+  <rect width="1600" height="540" fill="#ffffff"/>
+  <rect x="0" y="0" width="1600" height="36" fill="#1f1f1f"/>
+  <text x="30" y="23" font-family="IBM Plex Sans, Arial, sans-serif" font-size="13" font-weight="700" fill="#f4f4f4">IBM Cloud Pak for Data</text>
+  <rect x="590" y="0" width="450" height="36" fill="#2a2a2a"/>
+  <text x="624" y="23" font-family="IBM Plex Sans, Arial, sans-serif" font-size="13" fill="#999">Search</text>
+  <text x="12" y="61" font-family="IBM Plex Sans, Arial, sans-serif" font-size="13" fill="#0f62fe">Data lineage</text>
+  <text x="86" y="61" font-family="IBM Plex Sans, Arial, sans-serif" font-size="13" fill="#525252">/ gold_operational_kpis</text>
+  <rect x="0" y="72" width="1600" height="468" fill="url(#dots)"/>
+  <rect x="1398" y="72" width="202" height="468" fill="#fafafa" stroke="#d0d7de"/>
+
+  <g font-family="IBM Plex Sans, Arial, sans-serif">
+    <text x="1414" y="100" font-size="13" font-weight="700" fill="#393939">Asset metadata</text>
+    <text x="1414" y="132" font-size="17" fill="#393939">silver_orders</text>
+    <text x="1414" y="154" font-size="12" fill="#6f6f6f">Table</text>
+    <text x="1414" y="188" font-size="12" font-weight="700" fill="#393939">Description</text>
+    <text x="1414" y="210" font-size="12" fill="#6f6f6f">Curated Silver order table</text>
+    <text x="1414" y="244" font-size="12" font-weight="700" fill="#393939">Path</text>
+    <text x="1414" y="266" font-size="11" fill="#525252">presto://&lt;host&gt;:443/</text>
+    <text x="1414" y="283" font-size="11" fill="#525252">iceberg_data/lakehouse_silver</text>
+    <text x="1414" y="300" font-size="11" fill="#525252">/silver_orders</text>
+    <text x="1414" y="338" font-size="12" font-weight="700" fill="#393939">Governance context</text>
+    <text x="1414" y="360" font-size="12" fill="#6f6f6f">Quality and SLA available</text>
+  </g>
+
+  <g fill="none" stroke="#1f1f1f" stroke-width="1.6" marker-end="url(#arrow)">
+    <path d="M248 218 C292 218 286 230 328 230"/>
+    <path d="M248 281 C292 281 286 260 328 260"/>
+    <path d="M430 247 C470 247 460 210 498 210"/>
+    <path d="M430 247 C470 247 460 288 498 288"/>
+    <path d="M676 210 C716 210 710 245 748 245"/>
+    <path d="M676 288 C716 288 710 245 748 245"/>
+    <path d="M880 245 C930 245 920 204 976 204"/>
+    <path d="M880 245 C930 245 920 285 976 285"/>
+    <path d="M1144 244 C1198 244 1190 244 1232 244"/>
+  </g>
+  <g fill="none" stroke="#1f1f1f" stroke-width="1.1" marker-end="url(#arrow)">
+    <path d="M1144 244 C1198 244 1198 322 1232 322"/>
+    <path d="M1144 244 C1198 244 1198 344 1232 344"/>
+    <path d="M1144 244 C1198 244 1198 366 1232 366"/>
+    <path d="M1144 244 C1198 244 1198 388 1232 388"/>
+    <path d="M1144 244 C1198 244 1198 410 1232 410"/>
+  </g>
+
+  <g font-family="IBM Plex Sans, Arial, sans-serif" filter="url(#soft)">
+    <g>
+      <rect x="114" y="196" width="136" height="50" fill="#fff" stroke="#0f62fe"/>
+      <rect x="108" y="188" width="148" height="132" fill="none" stroke="#78a9ff"/>
+      <text x="118" y="184" font-size="9" fill="#6f6f6f">lakehouse_raw · Presto</text>
+      <rect x="126" y="211" width="14" height="14" fill="#1192e8"/>
+      <text x="146" y="220" font-size="11" font-weight="700" fill="#262626">raw_orders</text>
+      <text x="146" y="235" font-size="10" fill="#6f6f6f">Table · Presto</text>
+      <text x="126" y="257" font-size="10" fill="#0f62fe">8 children</text>
+      <rect x="114" y="260" width="136" height="50" fill="#fff" stroke="#0f62fe"/>
+      <rect x="126" y="275" width="14" height="14" fill="#1192e8"/>
+      <text x="146" y="284" font-size="11" font-weight="700" fill="#262626">raw_line_items</text>
+      <text x="146" y="299" font-size="10" fill="#6f6f6f">Table · Presto</text>
+    </g>
+
+    <g>
+      <rect x="328" y="222" width="104" height="50" fill="#fff" stroke="#0f62fe"/>
+      <rect x="320" y="198" width="148" height="122" fill="#e8f3ff" fill-opacity="0.65" stroke="#78a9ff"/>
+      <text x="326" y="194" font-size="9" fill="#6f6f6f">dbt-run-lakehouse · OpenLineage</text>
+      <rect x="340" y="237" width="14" height="14" fill="#0f62fe"/>
+      <text x="360" y="246" font-size="10" font-weight="700" fill="#262626">bronze_orders</text>
+      <text x="360" y="260" font-size="9" fill="#6f6f6f">OpenLineage task</text>
+      <text x="340" y="286" font-size="10" fill="#0f62fe">1 child</text>
+    </g>
+
+    <g>
+      <rect x="502" y="184" width="136" height="50" fill="#fff" stroke="#0f62fe"/>
+      <rect x="492" y="172" width="148" height="168" fill="none" stroke="#78a9ff"/>
+      <text x="498" y="168" font-size="9" fill="#6f6f6f">lakehouse_bronze · Presto</text>
+      <rect x="514" y="199" width="14" height="14" fill="#1192e8"/>
+      <text x="534" y="208" font-size="11" font-weight="700" fill="#262626">bronze_orders</text>
+      <text x="534" y="223" font-size="10" fill="#6f6f6f">Table · Presto</text>
+      <text x="514" y="247" font-size="10" fill="#0f62fe">21 children</text>
+      <rect x="502" y="262" width="136" height="50" fill="#fff" stroke="#0f62fe"/>
+      <rect x="514" y="277" width="14" height="14" fill="#1192e8"/>
+      <text x="534" y="286" font-size="11" font-weight="700" fill="#262626">bronze_line_items</text>
+      <text x="534" y="301" font-size="10" fill="#6f6f6f">Table · Presto</text>
+    </g>
+
+    <g>
+      <rect x="748" y="218" width="106" height="54" fill="#fff" stroke="#0f62fe"/>
+      <rect x="736" y="196" width="150" height="124" fill="#e8f3ff" fill-opacity="0.65" stroke="#78a9ff"/>
+      <text x="742" y="192" font-size="9" fill="#6f6f6f">dbt-run-lakehouse · OpenLineage</text>
+      <rect x="762" y="235" width="14" height="14" fill="#0f62fe"/>
+      <text x="782" y="244" font-size="10" font-weight="700" fill="#262626">silver_orders</text>
+      <text x="782" y="258" font-size="9" fill="#6f6f6f">OpenLineage task</text>
+      <text x="762" y="286" font-size="10" fill="#0f62fe">1 child</text>
+    </g>
+
+    <g>
+      <rect x="980" y="178" width="136" height="50" fill="#fff" stroke="#0f62fe" opacity="0.46"/>
+      <rect x="970" y="168" width="150" height="172" fill="none" stroke="#78a9ff"/>
+      <text x="976" y="164" font-size="9" fill="#6f6f6f">lakehouse_silver · Presto</text>
+      <rect x="992" y="194" width="14" height="14" fill="#1192e8" opacity="0.46"/>
+      <text x="1012" y="203" font-size="11" font-weight="700" fill="#6f6f6f">silver_customers</text>
+      <rect x="980" y="260" width="136" height="50" fill="#dbeafe" stroke="#0f62fe"/>
+      <rect x="992" y="275" width="14" height="14" fill="#1192e8"/>
+      <text x="1012" y="284" font-size="11" font-weight="700" fill="#262626">silver_orders</text>
+      <text x="1012" y="299" font-size="10" fill="#6f6f6f">Table · Presto</text>
+      <text x="992" y="324" font-size="10" fill="#0f62fe">27 children</text>
+    </g>
+
+    <g>
+      <rect x="1116" y="220" width="108" height="50" fill="#fff" stroke="#0f62fe"/>
+      <text x="1120" y="216" font-size="9" fill="#6f6f6f">dbt-run-lakehouse · OpenLineage</text>
+      <rect x="1128" y="235" width="14" height="14" fill="#0f62fe"/>
+      <text x="1148" y="244" font-size="10" font-weight="700" fill="#262626">gold_kpi_job</text>
+      <text x="1148" y="258" font-size="9" fill="#6f6f6f">OpenLineage task</text>
+    </g>
+
+    <g>
+      <rect x="1248" y="194" width="138" height="224" fill="#e8f3ff" fill-opacity="0.65" stroke="#78a9ff"/>
+      <text x="1254" y="190" font-size="9" fill="#6f6f6f">lakehouse_gold · Presto</text>
+      <rect x="1260" y="212" width="14" height="14" fill="#1192e8"/>
+      <text x="1280" y="221" font-size="11" font-weight="700" fill="#262626">gold_operational_kpis</text>
+      <text x="1280" y="236" font-size="10" fill="#6f6f6f">Table · Presto</text>
+      <text x="1260" y="258" font-size="10" fill="#0f62fe">28 children</text>
+      <g font-size="9" fill="#262626">
+        <rect x="1260" y="284" width="112" height="17" fill="#fff" stroke="#393939"/>
+        <text x="1266" y="296">order_id</text>
+        <rect x="1260" y="306" width="112" height="17" fill="#fff" stroke="#393939"/>
+        <text x="1266" y="318">planned_start</text>
+        <rect x="1260" y="328" width="112" height="17" fill="#fff" stroke="#393939"/>
+        <text x="1266" y="340">registered_date</text>
+        <rect x="1260" y="350" width="112" height="17" fill="#fff" stroke="#393939"/>
+        <text x="1266" y="362">scrap_rate</text>
+        <rect x="1260" y="372" width="112" height="17" fill="#fff" stroke="#393939"/>
+        <text x="1266" y="384">quality_owner</text>
+        <rect x="1260" y="394" width="112" height="17" fill="#fff" stroke="#393939"/>
+        <text x="1266" y="406">sla_status</text>
+      </g>
+    </g>
+  </g>
+</svg>

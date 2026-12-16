@@ -1,0 +1,51 @@
+# -----------------------------------------------------------------------------
+#  metadata-ingestion.yaml — discover Medallion tables from Presto
+#
+#  Location  : docker/openmetadata/ingestion/metadata-ingestion.yaml
+#  Repository: https://github.com/aseelert/ibmas-manufacturing-lakehouse-ikc
+#
+#  Placeholders replaced at runtime by run-ingestion.sh:
+#    __JWT_TOKEN__    OM ingestion-bot JWT
+#    __WXD_HOST__     WXD_HOST from .env
+#    __WXD_PORT__     WXD_PORT from .env (443)
+#    __WXD_USER__     WXD_USER from .env
+#    __WXD_API_KEY__  WXD_API_KEY from .env
+#    __WXD_CATALOG__  WXD_CATALOG from .env (iceberg_data)
+#    __WXD_CA_PEM__   absolute path to watsonxdata-ca.pem
+#    __BRONZE__       bronze schema name (e.g. dbt_lh_02_bronze)
+#    __SILVER__       silver schema name
+#    __GOLD__         gold schema name
+#    __RAW__          raw schema name
+# -----------------------------------------------------------------------------
+source:
+  type: presto
+  serviceName: lakehouse-watsonxdata-presto
+  serviceConnection:
+    config:
+      type: Presto
+      hostPort: __WXD_HOST__:__WXD_PORT__
+      catalog: __WXD_CATALOG__
+      username: __WXD_USER__
+      password: __WXD_API_KEY__
+      connectionArguments:
+        protocol: https
+        requests_kwargs:
+          verify: __WXD_CA_PEM__
+  sourceConfig:
+    config:
+      type: DatabaseMetadata
+      markDeletedTables: false
+      includeTables: true
+      includeViews: true
+      schemaFilterPattern:
+        includes:
+          - "__SCHEMA_REGEX__"
+sink:
+  type: metadata-rest
+  config: {}
+workflowConfig:
+  openMetadataServerConfig:
+    hostPort: http://openmetadata-server:8585/api
+    authProvider: openmetadata
+    securityConfig:
+      jwtToken: __JWT_TOKEN__

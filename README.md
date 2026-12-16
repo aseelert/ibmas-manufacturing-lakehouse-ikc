@@ -2,13 +2,13 @@
 
 **Manufacturing Lakehouse — dbt + IBM Knowledge Catalog demo**
 
+Documentation, with a step by step guide and screenshots: <https://aseelert.github.io/ibmas-manufacturing-lakehouse-ikc/>
+
 This project demonstrates how to:
 1. **Ingest** industrial/manufacturing CSV/Excel data into IBM watsonx.data via cpdctl native ingestion
 2. **Transform** that data through a Bronze → Silver → Gold medallion pipeline using dbt + Presto/Iceberg
 3. **Govern** the resulting data assets by authoring and importing business terms, data classes, classifications and rules into IBM Knowledge Catalog (IKC / watsonx.data Intelligence)
 4. **Enrich** table metadata automatically using IKC metadata enrichment so columns are classified without manual tagging
-
-📖 **Documentation:** <https://aseelert.github.io/ibmas-manufacturing-lakehouse-ikc/>
 
 ## Two repositories, one family
 

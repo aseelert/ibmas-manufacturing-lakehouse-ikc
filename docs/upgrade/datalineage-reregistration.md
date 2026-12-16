@@ -64,16 +64,9 @@ cpd-cli manage apply-cr \
 
 ## Dependency chain
 
-```text
-datalineage
- ├─ opencontent_opensearch
- ├─ ccs
- ├─ wkc                   ← must be present (migrated to IKC Premium)
- ├─ analyticsengine
- ├─ opencontent_fdb
- ├─ ibm_neo4j
- └─ datastage_ent         ← lineage scanners depend on DataStage connectivity
-```
+These are the components the lineage service needs first:
+
+--8<-- "docs/snippets/datalineage-dependencies.html"
 
 ---
 

@@ -2,7 +2,7 @@
 """Options reference generator: one file, docs/options.yml, describes every option of a project. This script turns it into
 
   - the generated section of docs/configure.md (and README.md when listed): the .env file, presets, one table per group
-    with Required, Default, Example, meaning and RELATIONS, and a diagram of how the options relate;
+    with Required, Default, Example, meaning and RELATIONS, and a short table of what each switch pulls in;
   - docs/assets/options.json, which the option configurator of the kit reads.
 
     python3 <skill>/scripts/options-doc.py [repo]            # write the files
@@ -269,9 +269,17 @@ def section(root, data, prefix, configurator):
             out.append(f"| `{name}` | {'**required**' if o['required'] else 'optional'} | {'*your value*' if o['redacted'] else code(o['default'])} | "
                        f"{code(o['example']) if o['example'] else '`true`'} | {cell(meaning(o))} | {cell(relations(o))} |")
         out.append("")
-    m = mermaid(opts)
-    if m:
-        out += ["### How the options relate", "", "An arrow means *needs* or *creates*; a dotted line means *not together*.", "", m, ""]
+    sw = [o for o in opts if (o["type"] == "toggle" or o["as"] == "flag") and (o["requires"] or o["needs"] or o["creates"] or o["conflicts"])]
+    if sw:
+        out += ["### What switching a part on pulls in", "",
+                "A short list of the switches that need something, create something by themselves, or cannot be combined with another one. "
+                "The configurator above does the same for you.", "",
+                "| Switch | Needs | Creates for you | Not together with |", "|---|---|---|---|"]
+        for o in sw:
+            name = o["flag"] if o["as"] == "flag" else o["name"]
+            needs = ", ".join([f"`{x}`" for x in o["requires"]] + o["needs"])
+            out.append(f"| `{name}` | {cell(needs) or '-'} | {cell('; '.join(o['creates'])) or '-'} | {cell(', '.join(f'`{x}`' for x in o['conflicts'])) or '-'} |")
+        out.append("")
     text = "\n".join(out)
     links = product_links(root, text)
     return text + ("\n\n" + links if links else "")

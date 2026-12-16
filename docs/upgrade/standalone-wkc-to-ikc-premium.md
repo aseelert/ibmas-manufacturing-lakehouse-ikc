@@ -106,20 +106,9 @@ cpd-cli manage apply-cr \
 IKC Premium has a large dependency set — these must all be available before or
 during the install (resolved automatically by `install-components`):
 
-```text
-ikc_premium
- ├─ opencontent_opensearch
- ├─ ccs
- ├─ wkc                   ← existing standalone WKC is migrated
- ├─ analyticsengine
- ├─ opencontent_fdb
- ├─ ibm_neo4j             ← new: knowledge graph backend
- ├─ datastage_ent         ← existing DataStage
- ├─ datarefinery
- ├─ watsonx_ai_ifm
- ├─ ibm_redis_cp
- └─ ikc_standard          ← base IKC layer (installed as a sub-dependency)
-```
+The dependency tree looks like this:
+
+--8<-- "docs/snippets/ikc-premium-dependencies.html"
 
 ---
 

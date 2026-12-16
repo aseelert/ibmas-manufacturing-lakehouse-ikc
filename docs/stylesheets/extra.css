@@ -345,7 +345,7 @@ body { background: var(--cf-bg); font-family: "Inter", -apple-system, BlinkMacSy
 [data-md-color-scheme="slate"] .ln .ln-flink rect { fill: #262046; stroke: #8b7bff; }
 [data-md-color-scheme="slate"] .ln .ln-t { fill: #f2f2f5; }
 [data-md-color-scheme="slate"] .ln .ln-s, [data-md-color-scheme="slate"] .ln .ln-h, [data-md-color-scheme="slate"] .ln .ln-l { fill: #b4b3c0; }
-.md-typeset figure.ln-figure { display: block; width: 100%; max-width: none; }
+.md-typeset figure.ln-figure { display: block; width: 100%; max-width: none; overflow-x: auto; }
 .md-typeset .ln-figure figcaption { font-style: normal; }
 
 /* file name bar above a code block, as a tab */

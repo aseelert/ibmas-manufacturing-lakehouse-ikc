@@ -231,7 +231,7 @@ still run. Every part can be kept.
 **Never removed** (listed as "Not removed by reset", each with how to remove it): the MinIO
 objects under `s3://$WXD_SPARK_ASSET_BUCKET/$WXD_SPARK_ASSET_PREFIX/` (uploaded CSVs + [Spark](https://spark.apache.org/docs/latest/)
 app), running Spark applications (stop them first — they can recreate the Spark schemas),
-Manta lineage, the `ibmas-demo-reporting` group and <cpd-admin-user>'s added roles, and a DataStage
+Manta lineage, the `ibmas-demo-reporting` group and the CPD admin user's added roles, and a DataStage
 project other than `WXD_CPD_PROJECT` (its flows go with `datastage-demo --drop`).
 
 **Note when [IKC](https://www.ibm.com/docs/en/software-hub/5.3.x?topic=services-knowledge-catalog) is dropped but CPD is kept** (`--keep-cpd`): the kept metadata enrichment
@@ -847,14 +847,14 @@ collected problems: exit 4).
 
 `bin/demo reporting-db [options]` (`scripts/governance/provision_reporting_pg.py`) —
 PostgreSQL 18 in namespace `cpd-postgres`, a CPD connection + DSD, the reporting roles for
-<cpd-admin-user>, and the IKC reporting data-mart registration. It is the `reporting` stage of
+the CPD admin user, and the IKC reporting data-mart registration. It is the `reporting` stage of
 `run-all`, **on by default**. Details: [Reporting database](../operations/reporting-database.md).
 
 | Option | Meaning |
 |---|---|
 | `--dry-run` | Print the writes instead of doing them — read-only: no run lock, no `last-status.json`, no oc login (also with `--drop`) |
 | `--skip-deploy` | The database already exists (refused while no password is set) |
-| `--skip-roles`, `--roles-only` | Leave <cpd-admin-user>'s roles alone / only grant them |
+| `--skip-roles`, `--roles-only` | Leave the CPD admin user's roles alone / only grant them |
 | `--skip-register`, `--register-only` | No IKC reporting registration / only that |
 | `--reset` | Reset the reporting registration first (after a FAILED sync) |
 | `--strict` | Pass a failed step on as the exit code (run-all passes it and records `warn`) |
@@ -871,7 +871,7 @@ The zone schema is `WXD_REPORTING_PG_ZONE_SCHEMA` (default `manufacturing`). The
 `WXD_CPD_PG_CONNECTION` / `WXD_CPD_PG_DSD` (a fresh `.env` gets
 `<DEMO_NAME>-reporting-pg-con` / `-dsd` from setup; unset they are
 `ibmas-reporting-postgres-con` / `-dsd`). `--drop` keeps the `ibmas-demo-reporting` group and
-the roles added to <cpd-admin-user> and prints where to remove them. Without `--strict`,
+the roles added to the CPD admin user and prints where to remove them. Without `--strict`,
 `bin/demo reporting-db` exits 0 even when a step failed.
 
 ### `mcp-check`

@@ -78,16 +78,7 @@ Every stated link has an edge: none is missing.
 
 ## File Structure
 
-```text
-governance/ikc/
-├── 01_categories.csv        # Category hierarchy
-├── 02_business_terms.csv    # Business term definitions (base pass)
-├── 02b_term_relationships.csv # Related / Type of / Part of / Synonyms (second pass)
-├── 03_classifications.csv   # Classification tags
-├── 04_data_classes.csv      # Pattern-matching data classes
-├── 06_rules.csv             # Governance rules
-└── README.md                # Import instructions
-```
+--8<-- "docs/snippets/ikc-file-structure.html"
 
 ## Import Order (Critical)
 
@@ -159,23 +150,9 @@ Data classes use XML regex patterns:
 A few scripts, in this order. Only `provision_ikc.py` talks to the cluster, and it does so
 entirely over the REST API — there is no UI step and nothing is uploaded by hand.
 
-```text
-governance/design/*.json          original design inputs (HISTORIC and PARTIAL: 18 of 96 classes, 75 of 100 terms)
-        │
-        │  scripts/governance/build_artifacts.py        validate only (--check)
-        │     was the generator; the CSVs are now edited directly, so it refuses to
-        │     overwrite them (--force-overwrite would drop what exists only in the CSVs)
-        ▼
-governance/ikc/*.csv              the artifact set — the source of truth, committed and reviewable
-        │
-        │  scripts/governance/validate_dataclasses.py   GATE       (offline)
-        │     every value regex against the real seed values, every column-name
-        │     regex against all 217 medallion columns, plus an over-match pass
-        ▼
-        │  scripts/governance/provision_ikc.py          PROVISION  (REST API)
-        ▼
-                    IBM Knowledge Catalog
-```
+`build_artifacts.py` was the generator. The CSVs are now edited directly, so it only validates (`--check`) and refuses to overwrite them (`--force-overwrite` would drop what exists only in the CSVs). `validate_dataclasses.py` checks every value regex against the real seed values and every column-name regex against all 217 medallion columns, plus an over-match pass.
+
+--8<-- "docs/snippets/ikc-build-chain.html"
 
 ```bash
 # governance/ikc/*.csv are edited directly; build_artifacts.py only validates the old design

@@ -23,10 +23,9 @@ From the recorded step durations (`docs/reference/durations.md`):
 `upload` alone is too short to be worth overlapping. The useful overlap is the
 whole data chain against governance.
 
-```text
-setup ─┬─ upload → ingest → dbt ──┬─ catalog
-       └─ governance ─────────────┘
-```
+The stages overlap like this:
+
+--8<-- "docs/snippets/parallel-run-stages.html"
 
 Serial: about 1,665 s before `catalog` (685 s data chain + 980 s governance). Overlapped:
 about 980 s (the slower branch), saving roughly **11 minutes** per full run. `catalog` stays last and

@@ -1,29 +1,135 @@
 # Manufacturing Lakehouse
 
-Imagine a factory that keeps its data in four different places: production orders and shop-floor steps in SAP, quality complaints in a quality system, and machine states from the machines themselves. Each system answers its own questions, but nobody can easily ask the combined one: *which plants scrap the most, and do complaints follow late orders?* This project builds the answer, end to end, on **IBM watsonx.data**, and it runs against your own IBM Cloud Pak for Data (CPD) cluster.
+**Four messy factory files go in; clean, governed tables, dashboards and a data catalog come out, on your own IBM watsonx.data cluster (part of IBM Cloud Pak for Data), and a first run takes about 13 minutes.**
 
-You start with four source files. One command, `bin/demo run-all`, loads them and cleans them in three steps (the **Bronze**, **Silver** and **Gold** layers of a "medallion" design), and leaves you with three ready-made tables on production quality, complaints and machine availability. Then you can look at them in dashboards (switch on `--enable-docker`), and you can see in a data catalog (switch on `--enable-governance`) what every column means, because **IBM Knowledge Catalog (IKC)** labels the columns with business terms. This is a lab and demo project, not a production template.
+Imagine a factory that keeps its data in four places: production orders and shop-floor steps in SAP, quality complaints in a quality system, and machine states from the machines themselves. Each system answers its own questions, but nobody can easily ask the combined one: *which plants scrap the most, and do complaints follow late orders?* This demo builds that answer end to end. You will see the raw files, the cleaned tables, the dashboards on top, and a catalog that explains every column in business words. It is interesting because the governance (terms, data classes, lineage) travels with the data instead of being added afterwards. It is a lab and demo project, not a production template.
 
-What makes it interesting: you can build the same three tables **three ways**, with dbt, with Spark, or through Kafka, side by side, and compare them. And the demo carries the governance with it: terms, data classes and lineage come with the data, not as an afterthought.
+!!! abstract "In one minute"
+    * **In:** four source files with 5,552 production orders, 66,496 operations, 2,329 complaints and 1,000 machine states.
+    * **Out:** three ready tables (production quality, complaints, machine availability) in three clean layers called Bronze, Silver and Gold, plus five Metabase dashboards per path.
+    * **Governed:** IBM Knowledge Catalog labels the columns with business terms (100 of them) and shows where the data came from.
+    * **Time:** about 13 minutes of run time with the defaults; governance adds well over an hour on a first run.
 
-!!! note "What dbt does here"
-    dbt in this repository **only transforms**: it builds Bronze, Silver and Gold from tables that already exist. It does **not** load the raw data. The raw tables are loaded by `cpdctl` (the IBM Cloud Pak for Data command line), which submits one Spark ingestion job per table. Seeds are switched off in `01-dbt/dbt_project.yml` on purpose.
+## What you will see
 
-You do not need to know dbt, Spark, Kafka, Iceberg or IBM Knowledge Catalog to start. The next pages take you from nothing to a finished run, step by step, and explain each name when it first appears.
+Four things, each one click away. You do not have to run anything to look at them.
+
+<div class="grid cards" markdown>
+
+-   **Raw files in**
+
+    ---
+
+    Four exports from SAP, a quality system and the machines. Dates are text, names are German, some rows break simple rules.
+
+    [See the data](consume/source-data-profile.md)
+
+-   **Bronze, Silver, Gold out**
+
+    ---
+
+    One command cleans the files in three steps and leaves three Gold tables you can query with plain SQL.
+
+    [See the flow](#the-flow-at-a-glance)
+
+-   **Dashboards**
+
+    ---
+
+    Five Metabase dashboards per path: complaints and quality, production and plants, machine states, pipeline health, and a Bronze to Gold story.
+
+    [See the dashboards](consume/metabase.md)
+
+-   **Governed columns**
+
+    ---
+
+    Business terms, data classes and lineage, so every column says what it means and where it came from.
+
+    [See the governance](governance/ikc.md)
+
+</div>
+
+The same three tables can be built **three ways**, with dbt, with Spark or through Kafka, side by side, so you can compare them.
 
 ## Choose your path
 
-Pick the line that matches what you want to do right now. You do not need to install anything to just look.
+Pick the card that matches what you want to do right now. The times are estimates; you do not need to install anything to just look.
 
-| You want to... | Time | Start here |
-|---|---|---|
-| See what this is, without installing anything | 5 minutes | Read this page, then look at the results in [Check that it works](verify.md) |
-| Run it yourself, with the defaults | about 13 minutes of run time | [What you need](requirements.md), then the [Quick start](quickstart.md) |
-| Switch on governance, Docker, Spark or Kafka, or change a setting | 10 minutes | [Configure](configure.md) |
-| Understand how it works, step by step | 30 minutes | [Step 1: The data](consume/source-data-profile.md) starts the guided walkthrough; [What each path does](#what-each-path-does) is the short version |
-| Present it to a customer | 15 minutes | The story above, the picture [below](#the-flow-at-a-glance) and the dashboards in [Check that it works](verify.md#check-metabase) |
-| Run it next to the retail demo | 10 minutes | [Running both demos](parallel-demos.md) |
-| Fix an error | as needed | [Troubleshooting](troubleshooting.md) |
+<div class="grid cards" markdown>
+
+-   **Just look** (5 minutes)
+
+    ---
+
+    See what this is, without installing anything.
+
+    [Check that it works](verify.md)
+
+-   **Run it** (about 13 minutes of run time)
+
+    ---
+
+    Run it yourself with the defaults.
+
+    [What you need](requirements.md), then the [Quick start](quickstart.md)
+
+-   **Change a setting** (10 minutes)
+
+    ---
+
+    Switch on governance, Docker, Spark or Kafka.
+
+    [Configure](configure.md)
+
+-   **Understand it step by step** (30 minutes)
+
+    ---
+
+    The guided walkthrough starts with the data.
+
+    [Step 1: The data](consume/source-data-profile.md)
+
+-   **Present it to a customer** (15 minutes)
+
+    ---
+
+    Tell the story above, show the picture below and the dashboards.
+
+    [The dashboards](verify.md#check-metabase)
+
+-   **Run it next to the retail demo** (10 minutes)
+
+    ---
+
+    Use one cluster for both demos.
+
+    [Running both demos](parallel-demos.md)
+
+-   **Fix an error** (as needed)
+
+    ---
+
+    Find your symptom and its fix.
+
+    [Troubleshooting](troubleshooting.md)
+
+</div>
+
+You do not need to know dbt, Spark, Kafka, Iceberg or IBM Knowledge Catalog to start. The next pages take you from nothing to a finished run, and explain each name when it first appears.
+
+## The flow at a glance
+
+Read the picture from left to right: the data starts as four source files and ends in Metabase and IBM Knowledge Catalog. Click a box to jump to the explanation; the table under the picture says the same in words. The colours are the layers: light grey for raw, brown for Bronze, grey-blue for Silver, yellow for Gold. Purple boxes are the Kafka topics and the tools you open; the dashed box is the loader.
+
+--8<-- "docs/snippets/overview-flow.html"
+
+--8<-- "docs/snippets/overview-flow-steps.md"
+
+The three paths write to different schemas (`dbt_lh_*`, `spark_lh_*`, `kafka_lh_*`) with the same table names, so you can run and compare them side by side. The Kafka path has no raw layer: Kafka Connect writes Bronze directly.
+
+!!! note "What dbt does here"
+    dbt in this repository **only transforms**: it builds Bronze, Silver and Gold from tables that already exist. It does **not** load the raw data. The raw tables are loaded by `cpdctl` (the IBM Cloud Pak for Data command line), which submits one Spark ingestion job per table. Seeds are switched off in `01-dbt/dbt_project.yml` on purpose.
 
 ## What you get
 
@@ -74,16 +180,6 @@ Short briefings on every product in this project, for readers who meet them for 
 | **PostgreSQL** | A widely used open source relational database. | Application database of Marquez and Metabase, and the reporting data mart in the cluster. | [PostgreSQL docs](https://www.postgresql.org/docs/18/) |
 | **Red Hat OpenShift** | A Kubernetes platform; IBM Cloud Pak for Data runs on it. | The platform under the cluster. You log in with the oc command line. | [Red Hat OpenShift docs](https://docs.redhat.com/en/documentation/openshift_container_platform) |
 <!-- products:end -->
-
-## The flow at a glance
-
-Read the picture from left to right: the data starts as four source files and ends in Metabase and IBM Knowledge Catalog. Click a box to jump to the explanation; the table under the picture says the same in words. The colours are the layers: light grey for raw, brown for Bronze, grey-blue for Silver, yellow for Gold. Purple boxes are the Kafka topics and the tools you open; the dashed box is the loader.
-
---8<-- "docs/snippets/overview-flow.html"
-
---8<-- "docs/snippets/overview-flow-steps.md"
-
-The three paths write to different schemas (`dbt_lh_*`, `spark_lh_*`, `kafka_lh_*`) with the same table names, so you can run and compare them side by side. The Kafka path has no raw layer: Kafka Connect writes Bronze directly.
 
 ## What each path does { #what-each-path-does }
 

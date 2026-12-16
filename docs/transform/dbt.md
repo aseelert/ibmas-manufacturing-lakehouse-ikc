@@ -37,23 +37,7 @@ bin/demo dbt docs generate
 
 ## Model Structure
 
-```text
-01-dbt/models/
-├── bronze/                    # Raw copy, add audit columns
-│   ├── bronze_sources.yml     # Source definitions
-│   ├── bronze_sap_production_orders.sql
-│   ├── bronze_sap_operations.sql
-│   ├── bronze_babtec_complaints.sql
-│   └── bronze_opcua_component_states.sql
-├── silver/                    # Business logic, derived columns
-│   ├── silver_sap_production_orders.sql
-│   ├── silver_babtec_complaints.sql
-│   └── silver_opcua_component_states.sql
-└── gold/                      # Aggregated KPIs, marts
-    ├── gold_production_quality_kpi.sql
-    ├── gold_complaint_analysis.sql
-    └── gold_machine_availability.sql
-```
+--8<-- "docs/snippets/dbt-model-structure.html"
 
 ## Bronze Layer
 

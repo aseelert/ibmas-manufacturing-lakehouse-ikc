@@ -160,11 +160,11 @@ sequenceDiagram
 
     note over SH: PASS 1 — Service Register (optional / non-fatal)
     SH->>PRESTO: metadata ingest -c metadata-ingestion.yaml
-    PRESTO-->>OM: register "lakehouse-watsonxdata-presto" DatabaseService\n(SHOW COLUMNS will 502 — expected; service entry created)
+    PRESTO-->>OM: register "lakehouse-watsonxdata-presto" DatabaseService<br/>(SHOW COLUMNS will 502 - expected, service entry created)
 
     note over SH: PASS 2 — dbt Auto-Ingest ← CANONICAL
-    SH->>OM: metadata ingest -c dbt-ingestion.yaml\n(source.type: dbt)
-    OM->>OM: read catalog.json → create Database + Schema + Table entities\nread manifest.json → attach descriptions + tags + lineage
+    SH->>OM: metadata ingest -c dbt-ingestion.yaml<br/>(source.type: dbt)
+    OM->>OM: read catalog.json → create Database + Schema + Table entities<br/>read manifest.json → attach descriptions + tags + lineage
 
     note over SH: PASS 3 — BI Lineage (non-fatal, skipped if Metabase unreachable)
     SH->>MB: metadata ingest -c metabase-ingestion.yaml
@@ -199,15 +199,7 @@ After `run-ingestion.sh` completes, OpenMetadata has:
 - dbt tags: `bronze`, `silver`, `gold`, `babtec`, `sap`, `quality`, `opcua`, `oee`
 - Column-level lineage:
 
-```text
-bronze_babtec_complaints.FAUF
-  └→ silver_babtec_complaints.order_number
-       └→ gold_complaint_analysis.order_number
-
-bronze_opcua_component_states.operating_state_short
-  └→ silver_opcua_component_states.operating_state_short
-       └→ gold_machine_availability (via silver aggregation)
-```
+--8<-- "docs/snippets/om-column-lineage.html"
 
 ### OpenMetadata configuration files
 

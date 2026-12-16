@@ -593,9 +593,9 @@ chain) → raw — or two disconnected islands. Script:
     **Verified live:** `get_lineage_graph` called on the output dataset node
     returns these direct edges:
 
-    ```text
-    bronze_babtec_complaints (Table) → iceberg_data.dbt_lh_03_silver.silver_complaints_status_summary (OpenLineage Data Set) → silver_complaints_status_summary (Table)
-    ```
+The two edges are:
+
+    --8<-- "docs/snippets/lineage-datastage-dataset-chain.html"
 
     and the full chain from raw through all four medallion layers is traversable
     in one graph, including the DataStage job as the bridge between
@@ -655,11 +655,9 @@ demo)"**, in the **Medallion Manufacturing Lakehouse** project (resolved by name
 at runtime, never a hardcoded asset id — see "Script design" below), is three
 real stages, not a single SQL pushdown:
 
-```text
-src_bronze_complaints  →  Xfm_silver_complaints_status_summary  →  tgt_silver_complaints_status_summary
-(lakehouse, SQL read +      (CTransformerStage — a real DataStage           (lakehouse, table_action=replace)
- GROUP BY rek_status)        transform stage, not another SQL query)
-```
+The three stages are:
+
+--8<-- "docs/snippets/datastage-demo-stages.html"
 
 The source node reads `iceberg_data.dbt_lh_02_bronze.bronze_babtec_complaints`
 through the existing **Medallion Lakehouse - watsonx.data** connection with a
@@ -763,55 +761,19 @@ every full run for.
     format, and its own source of truth.  They share a single Manta graph
     backend but nothing else.
 
-```text
-┌─────────────────────────────────────────────────────────────────────────┐
-│ PATH 1 — Presto/dbt: metadata MDI + OpenLineage push                   │
-│                                                                          │
-│  bin/demo catalog      bin/demo dbt run                                 │
-│  provision_cpd_catalog.py  emit_openlineage.py                          │
-│                                                                          │
-│  MDI: import_type="metadata"                                             │
-│       scope: /iceberg_data/dbt_lh_03_silver                            │
-│              /iceberg_data/dbt_lh_04_gold                              │
-│       → creates catalog Table assets only (no lineage)                  │
-│                                                                          │
-│  Lineage: OpenLineage START/COMPLETE events → Manta scanner-service     │
-│           presto:// namespace → Presto DSD (<dsd-id>)                   │
-│           → Table nodes in lineage graph + edges bronze→silver→gold     │
-└─────────────────────────────────────────────────────────────────────────┘
+The three paths are drawn one after the other.
 
-┌─────────────────────────────────────────────────────────────────────────┐
-│ PATH 2 — DataStage OpenLineage push (runtime workaround)                │
-│                                                                          │
-│  bin/demo datastage-demo  (auto after every verified flow run)          │
-│  emit_datastage_lineage.py                                               │
-│                                                                          │
-│  No MDI — directly POSTs OpenLineage START/COMPLETE events to Manta     │
-│  presto:// namespace → Presto DSD (same as Path 1)                      │
-│  → bronze_babtec_complaints → [OpenLineage Job] → silver_complaints_status_summary
-│                                                                          │
-│  Node type: OpenLineage Job (not a DataStage-typed node)                │
-│  Source: the flow run itself (runtime), not flow design metadata        │
-└─────────────────────────────────────────────────────────────────────────┘
+**Path 1: Presto and dbt.** A metadata import creates the catalog Table assets (no lineage). The lineage itself comes from OpenLineage events pushed by `emit_openlineage.py`.
 
-┌─────────────────────────────────────────────────────────────────────────┐
-│ PATH 3 — DataStage native Manta pull (design-time)                      │
-│                                                                          │
-│  bin/demo datastage-native-scan  (manta_data_lineage_scan.py)           │
-│  IBM CPD 5.3 docs: https://www.ibm.com/docs/en/cloud-paks/cp-data/5.3.x│
-│    ?topic=import-datastage-cloud-pak-data-lineage-configuration         │
-│                                                                          │
-│  MDI: import_type="lineage", unified_lineage=true                       │
-│       connector: IBM DataStage for CPD (0c03e1d5-…)                     │
-│       DSD: DataStage DSD (<dsd-id>) — CPD gateway + internal svc        │
-│       scope.paths: ["Medallion Manufacturing Lakehouse/<flow-name>"]        │
-│       ← project/flow regex format, NOT a Presto catalog path            │
-│       → DataStage-typed lineage nodes from flow definitions + job logs  │
-│                                                                          │
-│  Source: DataStage flow *design* + job run logs (no flow run needed     │
-│          for design-time; job-run logs enrich with actual columns)      │
-└─────────────────────────────────────────────────────────────────────────┘
-```
+--8<-- "docs/snippets/lineage-path1.html"
+
+**Path 2: DataStage OpenLineage push (runtime workaround).** There is no metadata import. The script posts the events straight to Manta.
+
+--8<-- "docs/snippets/lineage-path2.html"
+
+**Path 3: DataStage native Manta pull (design time).** The scope is a project and flow path, not a Presto catalog path. The IBM documentation for this is [DataStage lineage configuration](https://www.ibm.com/docs/en/cloud-paks/cp-data/5.3.x?topic=import-datastage-cloud-pak-data-lineage-configuration).
+
+--8<-- "docs/snippets/lineage-path3.html"
 
 **The critical scope format difference** — getting this wrong produces silent failure:
 
@@ -892,34 +854,20 @@ Presto-style MDI).  Run without `--force-recreate` to re-use existing artefacts.
 
 #### Path 2 detail — DataStage OpenLineage push (active workaround)
 
-```text
-DataStage job execution
-        │
-        │  emit_datastage_lineage.py — PUSH
-        │  OpenLineage START + COMPLETE events
-        │  presto:// namespace so datasets stitch to real Table nodes
-        ▼
-IBM Manta scanner-service
-  POST /gov_lineage/v2/lineage_events/openlineage
-        ▼
-Lineage graph (runtime-oriented)
-   job node + table-level input/output edges
-   column-level via ColumnLineageDatasetFacet (emitted in payload)
-```
+--8<-- "docs/snippets/lineage-path2-detail.html"
 
 This is the **active workaround** via `emit_datastage_lineage.py`.
 It runs automatically after every verified DataStage run (`bin/demo
 datastage-demo`).  The flow appears as an `OpenLineage Job` node (not a
 DataStage-typed node) but the input/output edges are correct:
 
-```text
-bronze_babtec_complaints (Table)
-    → Medallion Lakehouse - Silver Complaints Status Summary (DataStage demo) (OpenLineage Job)
-    → silver_complaints_status_summary (Table)
-```
+The edges look like this:
 
-View the combined graph (DataStage + dbt):
-[https://cpd-cpd-instance.apps.cluster.example.com/lineage?assetsIds=<lineage-id-1>%2C<lineage-id-2>](https://cpd-cpd-instance.apps.cluster.example.com/lineage?assetsIds=<lineage-id-1>%2C<lineage-id-2>)
+--8<-- "docs/snippets/lineage-datastage-job-chain.html"
+
+View the combined graph (DataStage + dbt) at this address, with your two lineage asset ids in place of the placeholders:
+
+`https://cpd-cpd-instance.apps.cluster.example.com/lineage?assetsIds=<lineage-id-1>%2C<lineage-id-2>`
 
 #### Comparison — all three paths
 
@@ -1130,11 +1078,9 @@ The combined DataStage + dbt lineage graph **is active today** via the
 OpenLineage push workaround — `bin/demo datastage-demo` runs the flow and
 automatically emits the lineage events, producing:
 
-```text
-raw_babtec_complaints → bronze_babtec_complaints → [DataStage Job] → silver_complaints_status_summary
-                                           ↑ also feeds ↓
-                              silver_babtec_complaints → gold_complaint_analysis
-```
+The picture shows the graph as it is today. The DataStage job reads the bronze table. The same bronze table also feeds the dbt silver and gold tables:
+
+--8<-- "docs/snippets/datastage-combined-graph.html"
 
 The **native** Manta DataStage scanner (pull/design-time, column-level
 transformation lineage without needing a flow run) is registered but blocked

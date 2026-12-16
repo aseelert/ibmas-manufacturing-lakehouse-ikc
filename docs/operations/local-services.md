@@ -71,13 +71,9 @@ Every long-running service that something else waits on has a
 ordering uses the long form with `condition: service_healthy` (or, for the
 one-shot migration job, `condition: service_completed_successfully`):
 
-```text
-marquez-db  ──health──▶  marquez-api  ──health──▶  marquez-web
-metabase-db ──health──▶  metabase     ──health──▶  metabase-provision
-om-mysql ──┐
-om-elasticsearch ──┼──health──▶  om-execute-migrate-all (completed) ──▶ openmetadata-server ──health──▶ om-ingestion
-                    ┘
-```
+Read the picture from left to right; each arrow waits for the label on it:
+
+--8<-- "docs/snippets/local-services-startup.html"
 
 `marquez-web` deliberately has **no** healthcheck: nothing in the stack
 waits on it, and its image ships neither `curl` nor `wget`, so a probe

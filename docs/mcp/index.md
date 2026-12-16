@@ -67,18 +67,13 @@ Fix the MCP config to match it, never the reverse.
 
 ## Where things live
 
-```text
-scripts/mcp/
-├── launch-mcp                    # sources .env, exports DI_*, execs the server
-├── install-intelligence-venv     # one-shot .venv-intelligence build + 3 patches
-├── watsonxdata-validator-mcp.py  # the lakehouse server (this repo's own code)
-└── README.md                     # short operator note; this section is the reference
+The server scripts live in one folder:
 
-.mcp.json                         # Claude Code  ← repo ROOT (gitignored; .example tracked)
-.bob/mcp.json                     # Bob                     (gitignored; .example tracked)
-.claude/.mcp.json                 # read by nothing — Claude Code uses .mcp.json
-.codex/config.toml                # Codex
-```
+--8<-- "docs/snippets/mcp-scripts-folder.html"
+
+The client config files sit at the repo root and in hidden folders:
+
+--8<-- "docs/snippets/mcp-config-files.html"
 
 Each client reads its own path and only its own. `bin/demo mcp-check` prints the
 owning client next to each file, because a config in the wrong place is silent:

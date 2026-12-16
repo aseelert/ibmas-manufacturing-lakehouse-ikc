@@ -727,61 +727,18 @@ These are words and flags of the start command, not lines in `.env`. The base co
 | `--skip-preflight` | optional | none | `true` | Skips the readiness check before the run (also `--no-preflight`). **On:** The run starts without the preflight check. **Off:** Preflight runs first and stops the run on a hard problem. |  |
 | `--yes` | optional | none | `true` | Answers the questions of the run with yes (also `-y`). **On:** No questions are asked. **Off:** The run asks when it needs a decision. |  |
 
-### How the options relate
+### What switching a part on pulls in
 
-An arrow means *needs* or *creates*; a dotted line means *not together*.
+A short list of the switches that need something, create something by themselves, or cannot be combined with another one. The configurator above does the same for you.
 
-```mermaid
-graph LR
-  WXD_OPENSHIFT_API["WXD_OPENSHIFT_API"] -->|creates| c1(["`.state/kubeconfig` (private, mode 0600)"])
-  WXD_OPENSHIFT_API["WXD_OPENSHIFT_API"] -->|creates| c2(["`.state/ocp-ca.<api-host>.pem` (the pinned CA of the API server)"])
-  WXD_OC_USER["WXD_OC_USER"] -->|needs| WXD_OC_PASSWORD["WXD_OC_PASSWORD"]
-  WXD_API_KEY["WXD_API_KEY"] -->|creates| c3(["a CPD API key for the admin user, only when none works (never minted by `bin/demo token` on its own)"])
-  WXD_SSL_VERIFY["WXD_SSL_VERIFY"] -->|creates| c4(["`certs/watsonxdata-ca.pem` (written by setup)"])
-  WXD_SCHEMA["WXD_SCHEMA"] -->|creates| c5(["schemas `<prefix>_01_raw`, `<prefix>_02_bronze`, `<prefix>_03_silver`, `<prefix>_04_gold`"])
-  WXD_INGEST_SCHEMA["WXD_INGEST_SCHEMA"] -->|creates| c6(["the four raw Iceberg tables, loaded by cpdctl Spark jobs"])
-  WXD_CPDCTL_USER["WXD_CPDCTL_USER"] -->|needs| WXD_CPDCTL_PROFILE["WXD_CPDCTL_PROFILE"]
-  WXD_SPARK_SCHEMA["WXD_SPARK_SCHEMA"] -->|creates| c7(["schemas `<prefix>_01_raw` to `<prefix>_04_gold`"])
-  WXD_SPARK_APPLICATIONS_ENDPOINT["WXD_SPARK_APPLICATIONS_ENDPOINT"] -->|needs| WXD_INSTANCE_ID["WXD_INSTANCE_ID"]
-  WXD_SPARK_ASSET_PREFIX["WXD_SPARK_ASSET_PREFIX"] -->|creates| c8(["objects under `s3a://<bucket>/<prefix>/` (CSV files in `raw/`, the job in `app/`)"])
-  WXD_KAFKA_SCHEMA["WXD_KAFKA_SCHEMA"] -->|creates| c9(["schema `kafka_lh_02_bronze` with `bronze_<source>` tables"])
-  WXD_KAFKA_MERGE_SCHEMA["WXD_KAFKA_MERGE_SCHEMA"] -->|creates| c10(["schemas `<prefix>_03_silver` and `<prefix>_04_gold` (written by the Spark merge)"])
-  KAFKA_TOPIC_PARTITIONS["KAFKA_TOPIC_PARTITIONS"] -->|creates| c11(["four data topics `mfg.raw.<entity>` (topics are never created automatically by the broker)"])
-  DEMO_NAME["DEMO_NAME"] -->|creates| c12(["the owner marker `[owner:<DEMO_NAME>]` in the description of every CPD object"])
-  WXD_CPD_PROJECT["WXD_CPD_PROJECT"] -->|creates| c13(["CPD project (also the DataStage project by default)"])
-  WXD_CPD_CATALOG["WXD_CPD_CATALOG"] -->|creates| c14(["CPD catalog, only with `catalog --publish`"])
-  WXD_CPD_CONNECTION["WXD_CPD_CONNECTION"] -->|creates| c15(["CPD platform connection"])
-  WXD_CPD_DSD["WXD_CPD_DSD"] -->|creates| c16(["Presto data source definition (also by `catalog --dsd-only`)"])
-  WXD_CPD_MDI_DBT["WXD_CPD_MDI_DBT"] -->|creates| c17(["metadata import for the dbt use case"])
-  WXD_CPD_MDE_DBT["WXD_CPD_MDE_DBT"] -->|creates| c18(["metadata enrichment for the dbt use case"])
-  WXD_CPD_MDI_SPARK["WXD_CPD_MDI_SPARK"] -->|creates| c19(["metadata import for the Spark use case"])
-  WXD_CPD_MDE_SPARK["WXD_CPD_MDE_SPARK"] -->|creates| c20(["metadata enrichment for the Spark use case"])
-  WXD_CPD_MDI_KAFKA["WXD_CPD_MDI_KAFKA"] -->|creates| c21(["metadata import for the Kafka use case"])
-  WXD_CPD_MDE_KAFKA["WXD_CPD_MDE_KAFKA"] -->|creates| c22(["metadata enrichment for the Kafka use case"])
-  WXD_CPD_PG_CONNECTION["WXD_CPD_PG_CONNECTION"] -->|creates| c23(["CPD connection to the reporting PostgreSQL"])
-  WXD_CPD_PG_DSD["WXD_CPD_PG_DSD"] -->|creates| c24(["data source definition for the reporting PostgreSQL"])
-  WXD_REPORTING_PG_PASSWORD["WXD_REPORTING_PG_PASSWORD"] -->|creates| c25(["a random password in `.env` when empty"])
-  OPENLINEAGE_NAMESPACE["OPENLINEAGE_NAMESPACE"] -.-|not together| OPENLINEAGE_SPARK_NAMESPACE["OPENLINEAGE_SPARK_NAMESPACE"]
-  OPENLINEAGE_SPARK_COMPOSITE["OPENLINEAGE_SPARK_COMPOSITE"] -.-|not together| OPENLINEAGE_SPARK_PRIMARY["OPENLINEAGE_SPARK_PRIMARY"]
-  OPENLINEAGE_MANTA_ENDPOINT["OPENLINEAGE_MANTA_ENDPOINT"] -->|needs| OPENLINEAGE_MANTA_URL["OPENLINEAGE_MANTA_URL"]
-  MB_SETUP_PASSWORD["MB_SETUP_PASSWORD"] -->|creates| c26(["a random password in `.env` on the first start of a new stack"])
-  MB_USE_CASES["MB_USE_CASES"] -->|needs| __enable_docker["--enable-docker"]
-  OM_AUTO_INGEST["OM_AUTO_INGEST"] -->|needs| __enable_docker["--enable-docker"]
-  OM_FERNET_KEY["OM_FERNET_KEY"] -->|creates| c27(["a key in `.env`, once per machine"])
-  run_all_spark["run-all spark"] -->|creates| c28(["schemas `spark_lh_01_raw` to `spark_lh_04_gold`"])
-  run_all_spark["run-all spark"] -->|creates| c29(["the Spark application and CSV files in MinIO"])
-  run_all_kafka["run-all kafka"] -->|needs| __enable_docker["--enable-docker"]
-  run_all_kafka["run-all kafka"] -->|creates| c30(["compose project `ibmas-lakehouse-demo-kafka-addon` (Kafka, Schema Registry, Connect, kafbat UI)"])
-  run_all_kafka["run-all kafka"] -->|creates| c31(["volume `mfg-kafka-data`"])
-  run_all_kafka["run-all kafka"] -->|creates| c32(["topics `mfg.raw.<entity>` (4)"])
-  run_all_kafka["run-all kafka"] -->|creates| c33(["schemas `kafka_lh_02_bronze`, `kafka_lh_03_silver`, `kafka_lh_04_gold`"])
-  run_all_kafka["run-all kafka"] -.-|not together| run_all_spark["run-all spark"]
-  __enable_governance["--enable-governance"] -->|creates| c34(["categories, terms, classifications, data classes and rules in IKC"])
-  __enable_governance["--enable-governance"] -->|creates| c35(["CPD project, platform connection, metadata imports and enrichments, Presto data source definition"])
-  __enable_governance["--enable-governance"] -->|creates| c36(["in-cluster PostgreSQL (namespace `cpd-postgres`, deployment `reporting-postgres`, 5 Gi volume) and the group `ibmas-demo-reporting`"])
-  __enable_docker["--enable-docker"] -->|creates| c37(["compose project `ibmas-lakehouse-demo` and its network `ibmas-lakehouse-demo_lakehouse`"])
-  __enable_docker["--enable-docker"] -->|creates| c38(["volumes `marquez-db-data`, `metabase-db-data`, `om-mysql-data`, `om-es-data`, `om-ingestion-*`"])
-```
+| Switch | Needs | Creates for you | Not together with |
+|---|---|---|---|
+| `WXD_OBJECT_STORE_AUTO_PORT_FORWARD` | a valid `oc` login in `.state/kubeconfig` | - | - |
+| `OPENLINEAGE_SPARK_COMPOSITE` | - | - | `OPENLINEAGE_SPARK_PRIMARY` |
+| `spark` | a Spark engine registered in watsonx.data, `WXD_SPARK_APPLICATIONS_ENDPOINT` and `WXD_INSTANCE_ID` (setup fills them) | schemas `spark_lh_01_raw` to `spark_lh_04_gold`; the Spark application and CSV files in MinIO | `run-all kafka` |
+| `kafka` | `--enable-docker`, the Docker network `ibmas-lakehouse-demo_lakehouse` of the first project (the Kafka stack joins it), a route to the MDS REST service and to MinIO that your computer can resolve, about 160 MB download of the Iceberg sink plugin on first start | compose project `ibmas-lakehouse-demo-kafka-addon` (Kafka, Schema Registry, Connect, kafbat UI); volume `mfg-kafka-data`; topics `mfg.raw.<entity>` (4); schemas `kafka_lh_02_bronze`, `kafka_lh_03_silver`, `kafka_lh_04_gold` | `run-all spark` |
+| `--enable-governance` | IBM Knowledge Catalog with a governance tenant that is READY, a CPD user with the rights `author_governance_artifacts` and `manage_governance_workflow`, the watsonx.data Presto engine | categories, terms, classifications, data classes and rules in IKC; CPD project, platform connection, metadata imports and enrichments, Presto data source definition; in-cluster PostgreSQL (namespace `cpd-postgres`, deployment `reporting-postgres`, 5 Gi volume) and the group `ibmas-demo-reporting` | - |
+| `--enable-docker` | Docker (OrbStack) or Podman with `compose`, free local ports 5020, 5022, 3002, 3003, 8595, 8596, 8097, 9230 and 9330 | compose project `ibmas-lakehouse-demo` and its network `ibmas-lakehouse-demo_lakehouse`; volumes `marquez-db-data`, `metabase-db-data`, `om-mysql-data`, `om-es-data`, `om-ingestion-*` | - |
 
 
 **Product documentation:** [IBM watsonx.data](https://www.ibm.com/docs/en/watsonx/watsonxdata), [Presto](https://www.ibm.com/docs/en/watsonx/watsonxdata), [Apache Spark](https://spark.apache.org/docs/latest/), [Apache Iceberg](https://iceberg.apache.org/docs/latest/), [MinIO](https://min.io/docs/minio/linux/index.html), [dbt](https://docs.getdbt.com/), [cpdctl](https://github.com/IBM/cpdctl), [Apache Kafka](https://kafka.apache.org/documentation/), [Schema Registry](https://docs.confluent.io/platform/current/schema-registry/index.html), [Kafka Connect](https://iceberg.apache.org/docs/latest/kafka-connect/), [IBM Knowledge Catalog](https://www.ibm.com/docs/en/software-hub/5.3.x?topic=services-knowledge-catalog), [IBM Manta Data Lineage](https://www.ibm.com/docs/en/manta-data-lineage), [OpenLineage](https://openlineage.io/docs/), [Marquez](https://marquezproject.ai/docs/quickstart), [OpenMetadata](https://docs.open-metadata.org/), [Metabase](https://www.metabase.com/docs/latest/), [Kafka UI](https://github.com/kafbat/kafka-ui), [PostgreSQL](https://www.postgresql.org/docs/18/), [Red Hat OpenShift](https://docs.redhat.com/en/documentation/openshift_container_platform).

@@ -1,13 +1,15 @@
 # Metabase Dashboards
 
-Business intelligence dashboards for Medallion manufacturing data.
+Step 8 of 9: Report on it. A lakehouse earns its keep when someone looks at the result. This step opens five ready-made dashboards in [Metabase](https://www.metabase.com/docs/latest/): scrap rates, on-time delivery, complaints and machine availability, all drawn from the gold tables you built. You will see what each board shows and how it is created from code, so it is the same on every machine. You need the local services from the [Quick start](../quickstart.md); the last step shows how to ask your own questions.
+
+The settings used on this page live in `.env`; the complete file is in the [Full .env example](../configure.md#full-env-example).
 
 ## Overview
 
-Metabase connects to watsonx.data Presto and provides self-service analytics on the Gold marts. Dashboards are professional, human-readable visualizations without technical jargon.
+Metabase connects to [watsonx.data](https://www.ibm.com/docs/en/watsonx/watsonxdata) Presto and provides self-service analytics on the Gold marts. Dashboards are professional, human-readable visualizations without technical jargon.
 
 **Access**: [localhost:3003](http://localhost:3003)  
-**Credentials**: `admin@admin.com` and the password `bin/demo docker up` wrote to `.env` as `MB_SETUP_PASSWORD` (a Metabase created by an older version keeps `admin12345`)
+**Credentials**: `admin@admin.com` and the password `bin/demo docker up` wrote to `.env` as `MB_SETUP_PASSWORD` (a Metabase created earlier keeps its own password)
 
 ## Available Dashboards
 
@@ -20,9 +22,9 @@ reworded, and the known defects are guarded in the card SQL.
 
 ### Every board explains itself
 
-![Medallion — Production and Plants, with its explanatory panel above the charts](../assets/metabase-dashboard.png)
+![Metabase Production dashboard: scrap rate trend, on-time delivery, order volume by plant, order type donut with 5,552 orders](../assets/metabase-production-dashboard.png)
 
-The panel above is the first thing on the board, before any chart.
+On the real boards, an explanatory panel sits above the charts (the screenshot shows the charts only).
 
 Each dashboard opens with a full-width markdown panel that states what the board shows, how to
 read it, and where it is not to be trusted. A chart title says *what* is plotted; the panel says
@@ -167,7 +169,7 @@ ORDER BY reporting_month DESC, plant
 !!! danger "One view per query"
     This watsonx.data Presto deployment fails any query that resolves **two Presto views**:
 
-    ```
+    ```text
     Multiple entries with same key: AccessControlInfo{...}
     ```
 
@@ -244,3 +246,9 @@ Default admin account has full access. For production:
 
 - [SQL Queries Reference](queries.md) — Query examples for all tables
 - [Gold Layer Documentation](../transform/models.md#gold-layer) — Table schemas
+
+Product documentation: [dbt](https://docs.getdbt.com/).
+
+---
+
+Back: [See the lineage](../lineage/openlineage.md) · Next: [Ask your own questions](queries.md)

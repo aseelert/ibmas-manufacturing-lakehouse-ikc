@@ -1,0 +1,165 @@
+# Pictures for scripts/lineage.py. Write docs/snippets/<name>.html, include with --8<-- "docs/snippets/<name>.html".
+pictures:
+  - out: docs/snippets/overview-flow.html
+    title: "The flow from the CSV files through the dbt, Spark and Kafka paths to Metabase and IBM Knowledge Catalog"
+    steps_table: true
+    columns:
+      - {id: src, title: SOURCE}
+      - {id: load, title: LOAD}
+      - {id: raw, title: RAW}
+      - {id: bronze, title: BRONZE}
+      - {id: silver, title: SILVER}
+      - {id: gold, title: GOLD}
+      - {id: use, title: USE}
+    nodes:
+      - {id: csv, col: src, row: 1, title: 4 source files, sub: "3 CSV + 1 Excel", kind: src, what: "The four source files in data/input: three CSV files and one Excel file. Setup converts them to CSV; `bin/demo upload` copies them to MinIO.", href: "#path-load", more: "The shared first leg"}
+      - {id: cpdctl, col: load, row: 0, title: cpdctl on Spark, sub: "bin/demo ingest", kind: "off", what: "Loads each CSV into an Iceberg raw table with a Spark ingestion job on the cluster. dbt never loads raw data.", href: "#path-load", more: "The shared first leg"}
+      - {id: kafkaload, col: load, row: 2, title: Kafka topics, sub: "mfg.raw.*, Avro", kind: flink, what: "A producer sends every CSV row to one of four Kafka topics as Avro.", href: "#path-kafka", more: "The Kafka path"}
+      - {id: draw, col: raw, row: 0, title: dbt_lh_01_raw, sub: loaded by cpdctl, kind: src, what: "Four raw tables for the dbt path, loaded by cpdctl.", href: "#path-dbt", more: "The dbt path"}
+      - {id: sraw, col: raw, row: 1, title: spark_lh_01_raw, sub: loaded by cpdctl, kind: src, what: "Four raw tables for the Spark path, loaded by cpdctl from the same CSV files.", href: "#path-spark", more: "The Spark path"}
+      - {id: dbr, col: bronze, row: 0, title: dbt_lh_02_bronze, sub: dbt on Presto, kind: bronze, what: "dbt adds three metadata columns to each raw table, on Presto.", href: "#step-1", more: "What each path does"}
+      - {id: sbr, col: bronze, row: 1, title: spark_lh_02_bronze, sub: Spark job, kind: bronze, what: "The PySpark job writes the Bronze tables.", href: "#step-2", more: "What each path does"}
+      - {id: kbr, col: bronze, row: 2, title: kafka_lh_02_bronze, sub: Connect sink, kind: bronze, what: "The Kafka Connect Iceberg sink writes Bronze directly. This path has no raw layer.", href: "#step-3", more: "What each path does"}
+      - {id: dsi, col: silver, row: 0, title: dbt_lh_03_silver, sub: dbt on Presto, kind: silver, what: "dbt cleans, types and enriches the data: derived delays, scrap rates, month partitions.", href: "#step-4", more: "What each path does"}
+      - {id: ssi, col: silver, row: 1, title: spark_lh_03_silver, sub: Spark job, kind: silver, what: "The same Silver logic, written in PySpark.", href: "#path-spark", more: "The Spark path"}
+      - {id: ksi, col: silver, row: 2, title: kafka_lh_03_silver, sub: Spark MERGE, kind: silver, what: "A Spark MERGE job builds Silver incrementally from the Bronze tables.", href: "#step-6", more: "What each path does"}
+      - {id: dgo, col: gold, row: 0, title: dbt_lh_04_gold, sub: 3 tables or views, kind: gold, what: "Three Gold marts: a quality KPI table and two views.", href: "#step-5", more: "What each path does"}
+      - {id: sgo, col: gold, row: 1, title: spark_lh_04_gold, sub: 3 tables, kind: gold, what: "The same three Gold marts, all as tables.", href: "#path-spark", more: "The Spark path"}
+      - {id: kgo, col: gold, row: 2, title: kafka_lh_04_gold, sub: 3 tables, kind: gold, what: "The same three Gold marts, built by the MERGE job.", href: "#path-kafka", more: "The Kafka path"}
+      - {id: mb, col: use, row: 0, title: Metabase, sub: "5 dashboards per path", kind: flink, what: "Five dashboards per path read the Gold, Silver and Bronze tables through Presto.", href: "verify.md#check-metabase", more: "Check Metabase"}
+      - {id: ikc, col: use, row: 2, title: IBM Knowledge Catalog, sub: terms, classes, lineage, kind: flink, what: "IBM Knowledge Catalog puts business terms and data classes on columns. Switch it on with --enable-governance.", href: "verify.md#check-ikc", more: "Check IBM Knowledge Catalog"}
+    edges:
+      - {from: csv, to: cpdctl, label: upload to MinIO}
+      - {from: csv, to: kafkaload, label: producer}
+      - {from: cpdctl, to: draw}
+      - {from: cpdctl, to: sraw, label: "--target spark"}
+      - {from: draw, to: dbr, badge: "1", href: "#step-1"}
+      - {from: sraw, to: sbr, badge: "2", href: "#step-2"}
+      - {from: kafkaload, to: kbr, badge: "3", href: "#step-3"}
+      - {from: dbr, to: dsi}
+      - {from: sbr, to: ssi}
+      - {from: kbr, to: ksi}
+      - {from: dsi, to: dgo}
+      - {from: ssi, to: sgo}
+      - {from: ksi, to: kgo}
+      - {from: dgo, to: mb}
+      - {from: sgo, to: mb, style: dim}
+      - {from: kgo, to: mb, style: dim}
+      - {from: dgo, to: ikc, style: dim}
+      - {from: sgo, to: ikc, style: dim}
+      - {from: kgo, to: ikc, style: dim}
+    legend: "step number: how that path builds its bronze tables, explained under <a href=\"#what-each-path-does\">What each path does</a>"
+
+  - out: docs/snippets/medallion-dbt.html
+    title: "dbt path: from the four raw tables to the three gold tables"
+    columns:
+      - {id: raw, title: "RAW · dbt_lh_01_raw"}
+      - {id: bronze, title: "BRONZE · dbt_lh_02_bronze"}
+      - {id: silver, title: "SILVER · dbt_lh_03_silver"}
+      - {id: gold, title: "GOLD · dbt_lh_04_gold"}
+    nodes:
+      - {id: r1, col: raw, title: sap_production_orders, sub: "raw_", kind: src}
+      - {id: r2, col: raw, title: sap_operations, sub: "raw_", kind: src}
+      - {id: r3, col: raw, title: babtec_complaints, sub: "raw_", kind: src}
+      - {id: r4, col: raw, title: opcua_component_states, sub: "raw_", kind: src}
+      - {id: b1, col: bronze, title: sap_production_orders, sub: "bronze_", kind: bronze}
+      - {id: b2, col: bronze, title: sap_operations, sub: "bronze_", kind: bronze}
+      - {id: b3, col: bronze, title: babtec_complaints, sub: "bronze_", kind: bronze}
+      - {id: b4, col: bronze, title: opcua_component_states, sub: "bronze_", kind: bronze}
+      - {id: s1, col: silver, title: sap_production_orders, sub: "silver_", kind: silver}
+      - {id: s2, col: silver, title: sap_operations, sub: "silver_", kind: silver}
+      - {id: s3, col: silver, title: babtec_complaints, sub: "silver_", kind: silver}
+      - {id: s4, col: silver, title: opcua_component_states, sub: "silver_", kind: silver}
+      - {id: g1, col: gold, row: 0, title: production_quality_kpi, sub: "gold_ · table", kind: gold}
+      - {id: g2, col: gold, row: 1, title: complaint_analysis, sub: "gold_ · view", kind: gold}
+      - {id: g3, col: gold, row: 3, title: machine_availability, sub: "gold_ · view", kind: gold}
+    edges:
+      - {from: r1, to: b1, badge: "1", href: "#step-1"}
+      - {from: r2, to: b2}
+      - {from: r3, to: b3}
+      - {from: r4, to: b4}
+      - {from: b1, to: s1, badge: "2", href: "#step-4"}
+      - {from: b2, to: s2}
+      - {from: b3, to: s3}
+      - {from: b4, to: s4}
+      - {from: s1, to: g1, badge: "3", href: "#step-5"}
+      - {from: s1, to: g2}
+      - {from: s3, to: g2}
+      - {from: s4, to: g3}
+    legend: "A table is named layer + entity, for example bronze_sap_operations. 1 bronze, 2 silver, 3 gold: each is a dbt model in <code>01-dbt/models/</code>, run by <code>bin/demo dbt run</code>"
+
+  - out: docs/snippets/medallion-spark.html
+    title: "Spark path: from the four raw tables to the three gold tables"
+    columns:
+      - {id: raw, title: "RAW · spark_lh_01_raw"}
+      - {id: bronze, title: "BRONZE · spark_lh_02_bronze"}
+      - {id: silver, title: "SILVER · spark_lh_03_silver"}
+      - {id: gold, title: "GOLD · spark_lh_04_gold"}
+    nodes:
+      - {id: r1, col: raw, title: sap_production_orders, sub: "raw_", kind: src}
+      - {id: r2, col: raw, title: sap_operations, sub: "raw_", kind: src}
+      - {id: r3, col: raw, title: babtec_complaints, sub: "raw_", kind: src}
+      - {id: r4, col: raw, title: opcua_component_states, sub: "raw_", kind: src}
+      - {id: b1, col: bronze, title: sap_production_orders, sub: "bronze_", kind: bronze}
+      - {id: b2, col: bronze, title: sap_operations, sub: "bronze_", kind: bronze}
+      - {id: b3, col: bronze, title: babtec_complaints, sub: "bronze_", kind: bronze}
+      - {id: b4, col: bronze, title: opcua_component_states, sub: "bronze_", kind: bronze}
+      - {id: s1, col: silver, title: sap_production_orders, sub: "silver_", kind: silver}
+      - {id: s2, col: silver, title: sap_operations, sub: "silver_", kind: silver}
+      - {id: s3, col: silver, title: babtec_complaints, sub: "silver_", kind: silver}
+      - {id: s4, col: silver, title: opcua_component_states, sub: "silver_", kind: silver}
+      - {id: g1, col: gold, row: 0, title: production_quality_kpi, sub: "gold_ · table", kind: gold}
+      - {id: g2, col: gold, row: 1, title: complaint_analysis, sub: "gold_ · table", kind: gold}
+      - {id: g3, col: gold, row: 3, title: machine_availability, sub: "gold_ · table", kind: gold}
+    edges:
+      - {from: r1, to: b1, badge: "1", href: "#step-2"}
+      - {from: r2, to: b2}
+      - {from: r3, to: b3}
+      - {from: r4, to: b4}
+      - {from: b1, to: s1}
+      - {from: b2, to: s2}
+      - {from: b3, to: s3}
+      - {from: b4, to: s4}
+      - {from: s1, to: g1}
+      - {from: s1, to: g2}
+      - {from: s3, to: g2}
+      - {from: s4, to: g3}
+    legend: "A table is named layer + entity. 1: one PySpark job, <code>load_medallion.py</code>, writes all three layers on the watsonx.data Spark engine"
+
+  - out: docs/snippets/medallion-kafka.html
+    title: "Kafka path: from four topics through the Iceberg sink to the three gold tables"
+    columns:
+      - {id: topic, title: "TOPICS · Kafka"}
+      - {id: bronze, title: "BRONZE · kafka_lh_02_bronze"}
+      - {id: silver, title: "SILVER · kafka_lh_03_silver"}
+      - {id: gold, title: "GOLD · kafka_lh_04_gold"}
+    nodes:
+      - {id: t1, col: topic, title: sap_production_orders, sub: "mfg.raw.", kind: flink}
+      - {id: t2, col: topic, title: sap_operations, sub: "mfg.raw.", kind: flink}
+      - {id: t3, col: topic, title: babtec_complaints, sub: "mfg.raw.", kind: flink}
+      - {id: t4, col: topic, title: component_state, sub: "mfg.raw.", kind: flink}
+      - {id: b1, col: bronze, title: sap_production_orders, sub: "bronze_", kind: bronze}
+      - {id: b2, col: bronze, title: sap_operations, sub: "bronze_", kind: bronze}
+      - {id: b3, col: bronze, title: babtec_complaints, sub: "bronze_", kind: bronze}
+      - {id: b4, col: bronze, title: opcua_component_states, sub: "bronze_", kind: bronze}
+      - {id: s1, col: silver, title: sap_production_orders, sub: "silver_", kind: silver}
+      - {id: s2, col: silver, title: sap_operations, sub: "silver_", kind: silver}
+      - {id: s3, col: silver, title: babtec_complaints, sub: "silver_", kind: silver}
+      - {id: s4, col: silver, title: opcua_component_states, sub: "silver_", kind: silver}
+      - {id: g1, col: gold, row: 0, title: production_quality_kpi, sub: "gold_ · table", kind: gold}
+      - {id: g2, col: gold, row: 1, title: complaint_analysis, sub: "gold_ · table", kind: gold}
+      - {id: g3, col: gold, row: 3, title: machine_availability, sub: "gold_ · table", kind: gold}
+    edges:
+      - {from: t1, to: b1, badge: "1", href: "#step-3"}
+      - {from: t2, to: b2}
+      - {from: t3, to: b3}
+      - {from: t4, to: b4}
+      - {from: b1, to: s1, badge: "2", href: "#step-6"}
+      - {from: b2, to: s2}
+      - {from: b3, to: s3}
+      - {from: b4, to: s4}
+      - {from: s1, to: g1}
+      - {from: s1, to: g2}
+      - {from: s3, to: g2}
+      - {from: s4, to: g3}
+    legend: "A table is named layer + entity. 1: Kafka Connect Iceberg sink (no raw layer), 2: Spark MERGE job <code>merge_medallion.py</code> builds silver and gold"

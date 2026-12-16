@@ -1,11 +1,11 @@
-<section class="workshop-hero" markdown>
-<span class="eyebrow">Lineage</span>
-<h1>OpenLineage and Manta</h1>
-<p>The same dbt/Spark OpenLineage events as <a href="../lineage/openlineage.md">OpenLineage and Marquez</a>, sent to a second backend — IBM Manta Data Lineage, native to this CPD cluster — so the two can be compared side by side.</p>
-</section>
+# OpenLineage and Manta
+
+This page shows how the same [dbt](https://docs.getdbt.com/) and [Spark](https://spark.apache.org/docs/latest/) OpenLineage events that go to [Marquez](https://marquezproject.ai/docs/quickstart) are also sent to [IBM Manta Data Lineage](https://www.ibm.com/docs/en/manta-data-lineage) on Cloud Pak for Data, and how they resolve onto catalog assets. It is for readers who want lineage inside the governance catalog. Read [OpenLineage and Marquez](../lineage/openlineage.md) first; the end result is described in the sections below.
+
+The settings used on this page live in `.env`; the complete file is in the [Full .env example](../configure.md#full-env-example).
 
 !!! warning "IBM Manta Data Lineage is a separately licensed component — not yet ordered for this customer"
-    Manta Data Lineage is an extra-cost component of watsonx.data Intelligence,
+    Manta Data Lineage is an extra-cost component of [watsonx.data](https://www.ibm.com/docs/en/watsonx/watsonxdata) Intelligence,
     not something that ships by default. **This customer (the intended
     recipient of this demo) has not ordered that license.** It is switched on
     here, on IBM's own internal demo/test cluster, purely so this documentation
@@ -39,36 +39,14 @@ vs. Marquez" below for the full comparison). Neither is a prerequisite for the
 other; Marquez is the always-available, no-extra-license path, Manta is the
 optional CPD-native upgrade once the pieces below are wired up.
 
-```mermaid
-flowchart LR
-    subgraph DBT["dbt run (watsonx_presto adapter)"]
-        M["bronze/silver/gold models"]
-    end
-
-    subgraph OL["emit_openlineage.py"]
-        P["patch_openlineage()\nskipped when the library supports\nwatsonx_presto natively\nnamespace: presto://host:port"]
-    end
-
-    subgraph MANTA["IBM Manta Data Lineage (CPD, licensed)"]
-        ING["scanner-service\nPOST /gov_lineage/v2/lineage_events/openlineage"]
-        MAP["mapping rule\npresto:// prefix -> Presto/Dataset technology"]
-        DSD["Data Source Definition\nhost:port registered by bin/demo catalog"]
-        KG["knowledge graph (Neo4j)\nuseFDB: false, enableKnowledgeGraph: true"]
-        UI["CPD console\nData lineage screen"]
-    end
-
-    M --> P -->|"HTTP POST"| ING
-    ING --> MAP
-    MAP -->|"match host:port"| DSD
-    DSD --> KG --> UI
-```
+--8<-- "docs/snippets/manta-path.html"
 
 Every box after `emit_openlineage.py` only exists when the license is present
 and enabled; without it, the same events still reach Marquez unaffected.
 
 ### How Manta's side actually works (per IBM's own docs)
 
-Four IBM watsonx.data intelligence doc pages describe this architecture
+Four IBM [watsonx.data intelligence](https://www.ibm.com/docs/en/software-hub/5.3.x?topic=services-knowledge-catalog) doc pages describe this architecture
 authoritatively; the summary below is built from them, not reverse-engineered
 from probing alone (the probing findings — real captured events, the actual
 `namespace_mappings`/`technology_templates` API responses — are cross-checked
@@ -251,7 +229,7 @@ All Manta endpoints require a CPD ZenApiKey:
 
 ```bash
 # Derive the token once (valid until WXD_API_KEY rotates)
-ZENAPI_TOKEN=$(echo "cpadmin:${WXD_API_KEY}" | base64)
+ZENAPI_TOKEN=$(echo "<cpd-admin-user>:${WXD_API_KEY}" | base64)
 
 # Use in requests
 curl -k -X POST \
@@ -306,11 +284,11 @@ One real `COMPLETE` event, trimmed to the fields that matter (standard OpenLinea
   "producer": "https://github.com/OpenLineage/OpenLineage/tree/1.53.0/integration/dbt",
   "schemaURL": "https://openlineage.io/spec/2-0-2/OpenLineage.json#/$defs/RunEvent",
   "run": {
-    "runId": "01a0b368-e17e-76e2-8fea-1efc503d2272",
+    "runId": "<id-1>",
     "facets": {
       "parent": {
         "job": {"name": "dbt-run-lakehouse_demo", "namespace": "lakehouse_demo"},
-        "run": {"runId": "01a0b368-e175-7276-be9f-80429f850a0b"}
+        "run": {"runId": "<id-2>"}
       },
       "processing_engine": {"name": "dbt", "version": "1.12.3",
                              "openlineageAdapterVersion": "1.53.0"},
@@ -330,12 +308,12 @@ One real `COMPLETE` event, trimmed to the fields that matter (standard OpenLinea
     }
   },
   "inputs": [{
-    "namespace": "presto://ibm-lh-lakehouse-presto653-presto-svc.apps.cluster.example.com:443",
+    "namespace": "presto://ibm-lh-lakehouse-presto-01-presto-svc.apps.cluster.example.com:443",
     "name": "iceberg_data.dbt_lh_01_raw.raw_babtec_complaints",
     "facets": {"dataSource": {}, "documentation": {}, "schema": {}}
   }],
   "outputs": [{
-    "namespace": "presto://ibm-lh-lakehouse-presto653-presto-svc.apps.cluster.example.com:443",
+    "namespace": "presto://ibm-lh-lakehouse-presto-01-presto-svc.apps.cluster.example.com:443",
     "name": "iceberg_data.dbt_lh_02_bronze.bronze_babtec_complaints",
     "facets": {"columnLineage": {}, "dataSource": {"uri": "presto://…:443"},
                "dbt_model": {}, "documentation": {}, "schema": {}},
@@ -376,7 +354,7 @@ captured events, not inferred:
 ## /etc/hosts
 
 Every `*.apps.cluster.example.com` hostname resolves to the same
-OCP ingress VIP **`9.82.206.23`** (verified by curl `--remote_ip`).
+OCP ingress VIP **`203.0.113.10`** (verified by curl `--remote_ip`).
 
 The `cpd-cpd-instance` entry is already present in `/etc/hosts` on this
 workstation — no new entry is required for Manta since it shares the same host.
@@ -428,14 +406,14 @@ In the per-job `conf` block (see [`docker/ocp/04-spark-openlineage-integration.y
   "spark.openlineage.transport.url": "https://cpd-cpd-instance.apps.cluster.example.com",
   "spark.openlineage.transport.endpoint": "/gov_lineage/v2/lineage_events/openlineage",
   "spark.openlineage.transport.auth.type": "api_key",
-  "spark.openlineage.transport.auth.apiKey": "ZenApiKey <base64(cpadmin:WXD_API_KEY)>",
-  "spark.openlineage.namespace": "watsonx.data-spark://spark588/lakehouse_demo"
+  "spark.openlineage.transport.auth.apiKey": "ZenApiKey <base64(<cpd-admin-user>:WXD_API_KEY)>",
+  "spark.openlineage.namespace": "watsonx.data-spark://spark-01/lakehouse_demo"
 }
 ```
 
 Generate the token value:
 ```bash
-echo "cpadmin:${WXD_API_KEY}" | base64
+echo "<cpd-admin-user>:${WXD_API_KEY}" | base64
 ```
 
 ---
@@ -468,8 +446,7 @@ echo "cpadmin:${WXD_API_KEY}" | base64
 > Health-check commands and the original fix, kept for regression diagnosis:
 > [`scripts/lineage/README.md` — Health check](https://github.com/aseelert/ibmas-manufacturing-lakehouse-ikc/blob/main/scripts/lineage/README.md#health-check-is-the-knowledge-graph-backend-actually-wired).
 
-![Manta lineage graph](../assets/manta-lineage-example.png)
-*The CPD lineage graph UI for `gold_complaint_analysis`, resolved end-to-end from raw through bronze and silver to gold via the `dbt-run-lakehouse_demo` OpenLineage tasks — the graph-service component described above, actually wired up and working.*
+*In the CPD lineage graph UI, `gold_complaint_analysis` resolves end to end (screenshot not published: it showed a customer name). The view shows it resolved end to end from raw through bronze and silver to gold via the `dbt-run-lakehouse_demo` OpenLineage tasks — the graph-service component described above, actually wired up and working.*
 
 ---
 
@@ -550,7 +527,7 @@ that is no longer a case.
 
 The full scanner-service API is documented at:
 
-```
+```text
 https://cpd-cpd-instance.apps.cluster.example.com/gov_lineage/v2/scanner-service/api/docs/static/index.html
 ```
 
@@ -584,9 +561,9 @@ chain) → raw — or two disconnected islands. Script:
     `host|443|ibm-datastage-cp4d`'s `ibm-datastage-cpd`); `import_type: "lineage"`,
     `unified_lineage: true`. The run fails inside WKC's lineage service:
 
-    ```
+    ```text
     Cannot invoke "…DatasourceDefinitionInfoHolder.dataSourceAssetId()" because the return value of
-    "…EntityHolder.getDatasourceDefinitionInfo()" is null      (support ID c7c34bb0-0236-4e0f-9aa0-4154b2be9b63)
+    "…EntityHolder.getDatasourceDefinitionInfo()" is null      (support ID <id-3>)
     ```
 
     `GET /gov_lineage/v2/scan_executions` stays empty — no scan ever reaches the
@@ -596,7 +573,7 @@ chain) → raw — or two disconnected islands. Script:
     `import_type: "lineage"` import over the *Presto* connection (`PROBE -
     lineage retest3`), whose DSD already carries the CPD-host endpoint the
     connector's identity needs, fails with the identical error (support ID
-    `61fdd01c-d863-4744-9490-97b15941a6fd`). So the lineage-import mechanism
+    `<id-4>`). So the lineage-import mechanism
     itself does not get past this point on this build, whatever the connector.
 
 !!! success "Workaround (live as of the same session) — hand-crafted OpenLineage events"
@@ -616,7 +593,7 @@ chain) → raw — or two disconnected islands. Script:
     **Verified live:** `get_lineage_graph` called on the output dataset node
     returns these direct edges:
 
-    ```
+    ```text
     bronze_babtec_complaints (Table) → iceberg_data.dbt_lh_03_silver.silver_complaints_status_summary (OpenLineage Data Set) → silver_complaints_status_summary (Table)
     ```
 
@@ -678,7 +655,7 @@ demo)"**, in the **Medallion Manufacturing Lakehouse** project (resolved by name
 at runtime, never a hardcoded asset id — see "Script design" below), is three
 real stages, not a single SQL pushdown:
 
-```
+```text
 src_bronze_complaints  →  Xfm_silver_complaints_status_summary  →  tgt_silver_complaints_status_summary
 (lakehouse, SQL read +      (CTransformerStage — a real DataStage           (lakehouse, table_action=replace)
  GROUP BY rek_status)        transform stage, not another SQL query)
@@ -733,7 +710,7 @@ the same way everything else in this project gets fixed — by re-running it
 and reading real data back, not trusting a status code:
 
 1. **A transient `NoHttpResponseException`** from the watsonx.data metastore's
-   Iceberg REST endpoint on the final table-commit `POST`, after the data
+   [Iceberg](https://iceberg.apache.org/docs/latest/) REST endpoint on the final table-commit `POST`, after the data
    files had already uploaded successfully (`CDICO9999E` in the DataStage
    engine log) — the same transient flakiness this cluster is already known
    for elsewhere in this project (retry, don't debug). The run step (never
@@ -786,7 +763,7 @@ every full run for.
     format, and its own source of truth.  They share a single Manta graph
     backend but nothing else.
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────────────────┐
 │ PATH 1 — Presto/dbt: metadata MDI + OpenLineage push                   │
 │                                                                          │
@@ -799,7 +776,7 @@ every full run for.
 │       → creates catalog Table assets only (no lineage)                  │
 │                                                                          │
 │  Lineage: OpenLineage START/COMPLETE events → Manta scanner-service     │
-│           presto:// namespace → Presto DSD (40b6d3bf)                   │
+│           presto:// namespace → Presto DSD (<dsd-id>)                   │
 │           → Table nodes in lineage graph + edges bronze→silver→gold     │
 └─────────────────────────────────────────────────────────────────────────┘
 
@@ -826,7 +803,7 @@ every full run for.
 │                                                                          │
 │  MDI: import_type="lineage", unified_lineage=true                       │
 │       connector: IBM DataStage for CPD (0c03e1d5-…)                     │
-│       DSD: DataStage DSD (915d76b4) — CPD gateway + internal svc        │
+│       DSD: DataStage DSD (<dsd-id>) — CPD gateway + internal svc        │
 │       scope.paths: ["Medallion Manufacturing Lakehouse/<flow-name>"]        │
 │       ← project/flow regex format, NOT a Presto catalog path            │
 │       → DataStage-typed lineage nodes from flow definitions + job logs  │
@@ -877,7 +854,7 @@ OpenLineage events. Four steps per IBM docs:
 | | |
 |---|---|
 | Name | `Medallion Lakehouse - DataStage Native Lineage (probe)` |
-| ID | `915d76b4-6a3f-4942-8663-91faf1b7d0f9` |
+| ID | `<id-5>` |
 | Type | `IBM DataStage for Cloud Pak for Data` |
 | Endpoints | CPD API gateway `:443` + internal svc `:443` |
 | Read via | `GET /v2/assets/{id}?catalog_id=<platform_catalog_id>` — NOT `/v2/data_source_definitions/{id}` (that 404s) |
@@ -915,7 +892,7 @@ Presto-style MDI).  Run without `--force-recreate` to re-use existing artefacts.
 
 #### Path 2 detail — DataStage OpenLineage push (active workaround)
 
-```
+```text
 DataStage job execution
         │
         │  emit_datastage_lineage.py — PUSH
@@ -935,14 +912,14 @@ It runs automatically after every verified DataStage run (`bin/demo
 datastage-demo`).  The flow appears as an `OpenLineage Job` node (not a
 DataStage-typed node) but the input/output edges are correct:
 
-```
+```text
 bronze_babtec_complaints (Table)
     → Medallion Lakehouse - Silver Complaints Status Summary (DataStage demo) (OpenLineage Job)
     → silver_complaints_status_summary (Table)
 ```
 
 View the combined graph (DataStage + dbt):
-[https://cpd-cpd-instance.apps.cluster.example.com/lineage?assetsIds=44badc49d245aab93cfe1576283f83bd97c20685e0deeeaea35131edd45e8275%2Cf8c1c14362573ba02424e9a50dd99f6a2b51838f6973e45875a194a356f9192c&startingAssetDirection=upstreamDownstream&featureFiltersScopeSettingsCloud=false&numberOfHops=50&context=cpd](https://cpd-cpd-instance.apps.cluster.example.com/lineage?assetsIds=44badc49d245aab93cfe1576283f83bd97c20685e0deeeaea35131edd45e8275%2Cf8c1c14362573ba02424e9a50dd99f6a2b51838f6973e45875a194a356f9192c&startingAssetDirection=upstreamDownstream&featureFiltersScopeSettingsCloud=false&numberOfHops=50&context=cpd)
+[https://cpd-cpd-instance.apps.cluster.example.com/lineage?assetsIds=<lineage-id-1>%2C<lineage-id-2>](https://cpd-cpd-instance.apps.cluster.example.com/lineage?assetsIds=<lineage-id-1>%2C<lineage-id-2>)
 
 #### Comparison — all three paths
 
@@ -998,7 +975,7 @@ in `dbt_lh_02_bronze` during this investigation, before the target moved to
 `dbt_lh_03_silver` in the final version above — the finding below is
 structural to DataStage's integration on this cluster, not specific to which
 schema the table lives in, so it wasn't re-verified after the move) became a
-real project data asset (`8a86bfc0-3c99-4ce0-9625-0eba4f0cea17`, confirmed
+real project data asset (`<id-6>`, confirmed
 present with its real columns): **the new table never appeared in the
 lineage graph at all** — not as a `Table` node, not under the flow's own
 name. `search_lineage_assets` for the DataStage target table's name returns
@@ -1054,7 +1031,7 @@ independent, live causes were found, not a guess:
    With those in place, running the metadata import against the connection
    still fails:
 
-   ```
+   ```text
    status_reason.code: "system_error"
    status_reason.message: "Failed to retrieve connection <id>: Failed to find
      a reader for connection <id>: Connection Id:<id>,
@@ -1080,7 +1057,7 @@ independent, live causes were found, not a guess:
    the scanner-service pod's port `8181`) with automatic multi-project
    discovery (R42.7+) and Runtime Column Propagation support (R42.10+) — a
    materially richer mechanism than the generic connection+DSD+MDI path
-   above. Checked live and closed off: `oc get route -n cpd-instance | grep
+   above. Checked live and closed off: `[oc](https://docs.redhat.com/en/documentation/openshift_container_platform) get route -n cpd-instance | grep
    scanner` returns **no rows** (no route exposes it), the
    `lineage-scanner-service` k8s Service only publishes port `443→9443`
    (nothing on `8181`), and a direct pod port-forward to test reachability
@@ -1102,7 +1079,7 @@ Verified live 2026-09-18 by running a real, full `bin/demo reset --yes` with
 the demo flow/job/table in place, then rebuilding from scratch. watsonx.data
 schemas and Docker both tore down cleanly, but the CPD project delete failed:
 
-```
+```text
 [FAIL] delete refused — HTTP 500: Cannot delete the project due to active jobs.
        Stop all running jobs and try again.
 ```
@@ -1153,7 +1130,7 @@ The combined DataStage + dbt lineage graph **is active today** via the
 OpenLineage push workaround — `bin/demo datastage-demo` runs the flow and
 automatically emits the lineage events, producing:
 
-```
+```text
 raw_babtec_complaints → bronze_babtec_complaints → [DataStage Job] → silver_complaints_status_summary
                                            ↑ also feeds ↓
                               silver_babtec_complaints → gold_complaint_analysis
@@ -1164,3 +1141,5 @@ transformation lineage without needing a flow run) is registered but blocked
 by a WKC platform null-pointer bug that affects all `scan_executions` paths
 on this cluster.  `bin/demo datastage-native-scan` tracks that bug across
 upgrades.
+
+Product documentation: [MinIO](https://min.io/docs/minio/linux/index.html), [dbt-watsonx-presto](https://github.com/IBM/dbt-watsonx-presto).

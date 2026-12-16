@@ -1,47 +1,20 @@
-<section class="workshop-hero" markdown>
-<span class="eyebrow">Lineage</span>
-<h1>OpenLineage and Marquez</h1>
-<p>Real-time lineage tracking from dbt and Spark transformations to a central lineage repository.</p>
-</section>
+# OpenLineage and Marquez
+
+Step 7 of 9: See the lineage. When a number on a dashboard looks wrong, the first question is where it came from. Lineage answers it: every [dbt](https://docs.getdbt.com/) and [Spark](https://spark.apache.org/docs/latest/) run reports which tables it read and which it wrote, using the open [OpenLineage](https://openlineage.io/docs/) format, and [Marquez](https://marquezproject.ai/docs/) draws the graph. This page shows how the events travel and what the graphs look like. You need a finished dbt run and the local services; the next step turns the gold tables into dashboards.
+
+The settings used on this page live in `.env`; the complete file is in the [Full .env example](../configure.md#full-env-example).
 
 ## Overview
 
-OpenLineage provides a standard for capturing runtime lineage events. dbt emits these events automatically during model execution, and Marquez collects and visualizes them.
+OpenLineage provides a standard for capturing runtime lineage events. dbt emits these events automatically during model execution, and [Marquez](https://marquezproject.ai/docs/quickstart) collects and visualizes them.
 
-```mermaid
-flowchart LR
-    subgraph Transform["Transform Engines"]
-        DBT["dbt<br/>(Presto)"]
-        SP["Spark<br/>(watsonx.data)"]
-    end
-
-    subgraph OL["OpenLineage Events"]
-        E1["START"]
-        E2["RUNNING"]
-        E3["COMPLETE"]
-    end
-
-    subgraph MQ["Marquez"]
-        API["API<br/>:5020"]
-        UI["Web UI<br/>:3002"]
-        DB["PostgreSQL"]
-    end
-
-    DBT -->|"HTTP POST"| E1
-    DBT -->|"HTTP POST"| E2
-    DBT -->|"HTTP POST"| E3
-    SP -->|"HTTP POST"| E1
-    
-    E1 & E2 & E3 --> API
-    API --> DB
-    DB --> UI
-```
+--8<-- "docs/snippets/openlineage-events.html"
 
 ## Configuration
 
 ### dbt OpenLineage
 
-dbt uses the `dbt-openlineage` plugin (installed via requirements.txt):
+dbt uses the `openlineage-dbt` package (installed via requirements.txt):
 
 ```bash
 # .env
@@ -52,7 +25,7 @@ OPENLINEAGE_NAMESPACE=dbt_lh
 After every successful `bin/demo dbt run|build` the wrapper runs
 `scripts/lineage/emit_openlineage.py` over the run artifacts. It sends the START and
 COMPLETE/FAIL events of each model to **each backend that is configured and up, one after the
-other: Manta first** (`OPENLINEAGE_MANTA_URL`, needs the Presto DSD `catalog` creates), **then
+other: [Manta](https://www.ibm.com/docs/en/manta-data-lineage) first** (`OPENLINEAGE_MANTA_URL`, needs the Presto DSD `catalog` creates), **then
 Marquez** (`OPENLINEAGE_URL`). Neither set means plain dbt, no lineage.
 
 - One summary line: `lineage: manta=... marquez=...`; the outcome per backend is kept in
@@ -83,7 +56,7 @@ Access at [localhost:3002](http://localhost:3002) after `bin/demo docker up`.
 
 ### Namespace View
 
-Shows all jobs (dbt models) and datasets (Iceberg tables):
+Shows all jobs (dbt models) and datasets ([Iceberg](https://iceberg.apache.org/docs/latest/) tables):
 
 | Tab | Shows |
 |-----|-------|
@@ -153,7 +126,7 @@ for a full real captured event and exactly which field drives what.
 | **OpenShift** | `https://marquez-route.apps...` | Production, Spark workflows |
 
 !!! warning "Spark Lineage"
-    When Spark runs **inside** the watsonx.data cluster, it cannot reach `localhost:5020`. Configure `OPENLINEAGE_URL` to the OpenShift Marquez route for Spark workflows.
+    When Spark runs **inside** the [watsonx.data](https://www.ibm.com/docs/en/watsonx/watsonxdata) cluster, it cannot reach `localhost:5020`. Configure `OPENLINEAGE_URL` to the [OpenShift](https://docs.redhat.com/en/documentation/openshift_container_platform) Marquez route for Spark workflows.
 
 ## Verifying Lineage
 
@@ -221,11 +194,9 @@ For in-cluster Spark:
 
 ## What the graphs actually look like
 
-### dbt path — local Marquez
+### dbt path: local Marquez
 
-![dbt lineage in Marquez: raw German columns becoming typed Gold columns](../assets/marquez-dbt-lineage.png)
-
-Read left to right. The leftmost datasets are the raw SAP and Babtec extracts,
+Open the lineage graph of a gold table in Marquez (<http://localhost:3002>) and read left to right (no screenshot: the earlier ones carried a customer name). The leftmost datasets are the raw SAP and Babtec extracts,
 still carrying their source column names (`AuftragsNummer`, `REK_VORGANG_NR`).
 Each JOB node is one dbt model. By the right-hand side the columns are English,
 typed and enriched — and the Bronze audit columns (`_ingested_at`,
@@ -234,9 +205,7 @@ layers, which is the lineage view of what
 [Column Mapping](../architecture/column-mapping.md#the-metadata-columns)
 describes.
 
-### Spark path — OCP Marquez
-
-![Spark lineage in the in-cluster Marquez, building its own spark_ schemas](../assets/marquez-spark-lineage.png)
+### Spark path: OpenShift Marquez
 
 The same shape, in a different Marquez. Note the schema names: it reads the
 **same** `dbt_lh_01_raw` tables, then builds `spark_lh_02_bronze`,
@@ -244,3 +213,8 @@ The same shape, in a different Marquez. Note the schema names: it reads the
 makes the two paths comparable — same input, independent implementations, and
 Gold output that must match exactly.
 
+Product documentation: [OpenMetadata](https://docs.open-metadata.org/).
+
+---
+
+Back: [Enrich the columns](../governance/enrichment.md) · Next: [Report on it](../consume/metabase.md)

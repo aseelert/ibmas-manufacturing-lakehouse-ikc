@@ -2,14 +2,16 @@
 
 Everything on this page was executed against
 `cpd-cpd-instance.apps.cluster.example.com` (Cloud Pak for Data 5.3,
-watsonx.data 2.3) on 4 September 2026. Where a contract differs from IBM's own
+[watsonx.data](https://www.ibm.com/docs/en/watsonx/watsonxdata) 2.3) on 4 September 2026. Where a contract differs from IBM's own
 published client, the difference is called out — several of them are the reason
 a first attempt fails.
+
+The settings used on this page live in `.env`; the complete file is in the [Full .env example](../configure.md#full-env-example).
 
 The working implementation is `scripts/governance/provision_cpd_catalog.py`.
 Import it or run it; do not reimplement it.
 
-```
+```text
 bin/demo catalog --dry-run     # print every write, perform none
 bin/demo catalog               # create the chain, do not run the jobs
 bin/demo catalog --run         # create it, run import + enrichment + key analysis
@@ -27,7 +29,7 @@ already published.
 
 ## The chain
 
-```
+```text
 [0] catalogs            GET  /v2/catalogs
 [1] project             POST /transactional/v2/projects
 [2] connection          POST /v2/connections?catalog_id=…   (platform)
@@ -45,7 +47,7 @@ The project's **default enrichment settings** are written between [1] and [2] �
 `PATCH /metadata_enrichment/v3/settings?project_id=…`. They are defaults an
 enrichment inherits *when it runs*, so they have to exist before the first run.
 
-Auth is the same bearer token the IKC v3 API uses — see the `ikc-rest-api`
+Auth is the same bearer token the [IKC](https://www.ibm.com/docs/en/software-hub/5.3.x?topic=services-knowledge-catalog) v3 API uses — see the `ikc-rest-api`
 skill. `resolve_token()` in `scripts/governance/provision_ikc.py` is the ladder
 (password → API key → stored bearer token) and is reused verbatim here. The
 stored bearer token is deliberately last because it expires.
@@ -54,7 +56,7 @@ stored bearer token is deliberately last because it expires.
 
 ## [0] Catalogs — the freshness check
 
-```
+```text
 GET /v2/catalogs?limit=100
 ```
 
@@ -83,7 +85,7 @@ call needs; the `uid` is only how you find it.
 
 ### Is governance initialised, and what build is this?
 
-```
+```text
 GET /v3/glossary_status/tenant_init_status   →  {"status": "READY"}
 GET /v3/glossary_status/heartbeat            →  status, version, db2_status
 POST /v3/glossary_status/tenant_init             (initialises it)
@@ -100,9 +102,9 @@ matters because **`GET /api/v1/aboutInfo` is a 404 here**:
 
 ### Auth: this build returns `token`, not `accessToken`
 
-```
+```text
 POST /icp4d-api/v1/authorize
-{"username": "cpadmin", "api_key": "…"}        (or "password")
+{"username": "<cpd-admin-user>", "api_key": "…"}        (or "password")
 ```
 
 IBM's CPD 5.3 page documents the response as
@@ -114,7 +116,7 @@ IBM's CPD 5.3 page documents the response as
 
 ## [1] Project
 
-```
+```text
 POST /transactional/v2/projects?verify_unique_name=true
 ```
 
@@ -156,7 +158,7 @@ lookup and the call: adopt the existing project rather than failing.
 
 ### Resolving the connector
 
-```
+```text
 GET /v2/datasource_types?limit=100&offset=0
 ```
 
@@ -176,7 +178,7 @@ Resolve by `entity.name` at runtime. The asset id is per-cluster.
 
 ### Which properties are required
 
-```
+```text
 GET /v2/datasource_types/{id}?connection_properties=true
 ```
 
@@ -200,11 +202,11 @@ Both were established by probing; every other combination answers **HTTP 561**
 | Property | Correct value | The tempting wrong value |
 |---|---|---|
 | `host` | the **CPD host** (`$WXD_CPD_HOST`) | the Presto route (`$WXD_HOST`) |
-| `username` | the plain CPD user (`cpadmin`) | `ibmlhapikey_cpadmin` |
+| `username` | the plain CPD user (`<cpd-admin-user>`) | `ibmlhapikey_<cpd-admin-user>` |
 
 The connector talks to the watsonx.data **control plane** at
 `/lakehouse/api/v3` on the CPD host and finds the engine itself from
-`instance_id`. `ibmlhapikey_<user>` is a Presto **JDBC** convention — dbt needs
+`instance_id`. `ibmlhapikey_<user>` is a Presto **JDBC** convention — [dbt](https://docs.getdbt.com/) needs
 it, this connector rejects it.
 
 The Presto route still has a home: `engine_host` / `engine_port` / `engine_ssl`
@@ -214,12 +216,12 @@ Probe results, for the record:
 
 | Variant | Result |
 |---|---|
-| CPD host + `cpadmin` + API key | **PASS** |
-| CPD host + `cpadmin` + password (`auth_method: username_password`) | **PASS** |
-| CPD host + `cpadmin` + API key + explicit engine route | **PASS** |
-| CPD host + `ibmlhapikey_cpadmin` + API key | 561 |
-| Presto host + `cpadmin` + API key | 561 |
-| Presto host + `ibmlhapikey_cpadmin` + API key | 561 |
+| CPD host + `<cpd-admin-user>` + API key | **PASS** |
+| CPD host + `<cpd-admin-user>` + password (`auth_method: username_password`) | **PASS** |
+| CPD host + `<cpd-admin-user>` + API key + explicit engine route | **PASS** |
+| CPD host + `ibmlhapikey_<cpd-admin-user>` + API key | 561 |
+| Presto host + `<cpd-admin-user>` + API key | 561 |
+| Presto host + `ibmlhapikey_<cpd-admin-user>` + API key | 561 |
 
 ### The payload
 
@@ -235,13 +237,13 @@ Probe results, for the record:
     "port": "443",
     "instance_id": "1234567890123456",
     "auth_method": "username_apikey",
-    "username": "cpadmin",
+    "username": "<cpd-admin-user>",
     "api_key": "…",
     "ssl": "true",
     "ssl_certificate": "-----BEGIN CERTIFICATE----- …",
     "ssl_certificate_validation": "true",
-    "engine_id": "presto653",
-    "engine_host": "ibm-lh-lakehouse-presto653-presto-svc.apps.…",
+    "engine_id": "presto-01",
+    "engine_host": "ibm-lh-lakehouse-presto-01-presto-svc.apps.…",
     "engine_port": "443",
     "engine_ssl": "true",
     "engine_ssl_certificate": "-----BEGIN CERTIFICATE----- …"
@@ -254,7 +256,7 @@ into its own connection assets.
 
 ### Platform vs project scope
 
-```
+```text
 POST /v2/connections?catalog_id=<platform catalog guid>   → platform connection
 POST /v2/connections?project_id=<project guid>            → project connection
 ```
@@ -318,7 +320,7 @@ nothing is wired to that path at all. A DSD is a generic catalog asset of type
 on this cluster (`IBMAS-Reporting-Postgres-DSD`), then creating and reading
 back a second one for the Presto engine.
 
-```
+```text
 POST /v2/assets?catalog_id=<platform catalog guid>
 {
   "metadata": {
@@ -350,7 +352,7 @@ Traps, all confirmed live:
 - **`data_source_type_id` is the connector's own id**, not a separate lineage
   technology id — reuse whatever `resolve_datasource_type()` already resolved
   for the connection (here, `lakehouse` / "IBM watsonx.data Presto"), so the
-  DSD does not disagree with the connection about what it's registering. Manta's
+  DSD does not disagree with the connection about what it's registering. [Manta](https://www.ibm.com/docs/en/manta-data-lineage)'s
   own technology registry (`GET /gov_lineage/v2/scanner_configuration/
   openlineage/technology_templates`, `.../namespace_mappings`) is a **completely
   separate id space** — the predefined `presto://` namespace mapping resolves a
@@ -360,7 +362,7 @@ Traps, all confirmed live:
 - **`data_source_endpoints.values` is an array** (confirmed from the asset
   type's own schema, `GET /v2/asset_types/ibm_data_source`) — one DSD can carry
   several endpoints. Registering both the external route and the internal
-  cluster-local address on the **same** DSD means an OpenLineage event from
+  cluster-local address on the **same** DSD means an [OpenLineage](https://openlineage.io/docs/) event from
   either origin resolves to the same asset.
 - **Each endpoint entry has FOUR fields**, not just `host`/`port`:
   `normalized_address` and **`physical_collection`** (label "Physical
@@ -385,7 +387,7 @@ Traps, all confirmed live:
   not guessed from a service-naming convention: `GET /lakehouse/api/v3/
   presto_engines/{engine_id}` (needs `AuthInstanceId`, which `/v2` and `/v3` do
   not) returns `host_name` and `port` — confirmed to match the real k8s Service
-  (`oc get svc` shows `ibm-lh-lakehouse-presto653-presto-svc` on `8443/8481`,
+  (`oc get svc` shows `ibm-lh-lakehouse-presto-01-presto-svc` on `8443/8481`,
   exactly what this call reports; the intuitive guess `ibm-lh-presto-svc.<ns>.svc`
   does not correspond to any real Service on this cluster).
 
@@ -405,7 +407,7 @@ own Java-style path (`queryGraph.request.initialAssetIds`) implies. A single
 asset also reads directly: `GET /gov_lineage/v2/lineage_assets/{id}` → 200
 with that asset's own record (no graph traversal, just the one node).
 
-```
+```text
 POST /gov_lineage/v2/search_lineage_assets
 {"query": "<substring>", "limit": 20}
 → 200 {"lineage_assets": [{"id": "...", "name": "...", "type": "Table" |
@@ -413,7 +415,7 @@ POST /gov_lineage/v2/search_lineage_assets
         "hierarchical_path": [...]}, ...]}
 ```
 
-```
+```text
 POST /gov_lineage/v2/query_lineage
 {"initial_asset_ids": ["<id>"], "visible_asset_ids": ["<id>", ...],
  "direction": "BOTH", "depth": 10}
@@ -448,7 +450,7 @@ Traps, both confirmed live:
 
 ## [3] Discovery — and the path shape that catches everyone
 
-```
+```text
 GET /v2/connections/{connection_id}/assets?project_id=…&path=/&limit=200
 ```
 
@@ -456,7 +458,7 @@ Returns `{"assets": [{"path": "/iceberg_data", …}, …]}`.
 
 **The top level is watsonx.data CATALOGS, not schemas.** On this cluster:
 
-```
+```text
 /hive_data   /iceberg_data   /wxd_system_data
 ```
 
@@ -466,7 +468,7 @@ one level before matching schema names or the scope silently matches nothing.
 
 `iceberg_data` holds 19 schemas on this cluster; the dbt ones are
 `dbt_lh_02_bronze`, `dbt_lh_03_silver`, `dbt_lh_04_gold` (plus
-`dbt_lh_01_raw`, excluded by default) and the Spark path's `spark_lh`,
+`dbt_lh_01_raw`, excluded by default) and the [Spark](https://spark.apache.org/docs/latest/) path's `spark_lh`,
 excluded on purpose so the two build paths stay comparable.
 
 Discovery doubles as the **functional** connection test: wrong credentials or an
@@ -476,7 +478,7 @@ unreachable engine fail here with a real message.
 
 ## [4] Metadata import
 
-```
+```text
 POST /v2/metadata_imports?project_id=…&job_name=…&create_job=true
 ```
 
@@ -509,7 +511,7 @@ POST /v2/metadata_imports?project_id=…&job_name=…&create_job=true
   `docs/governance/lineage-options.md` for what it does for `ibm-datastage-cp4d`.
 - `unified_lineage` is `false` for `metadata` imports.
 - **One MDI per build path, three schemas each — not the whole catalog.** dbt scopes
-  `/iceberg_data/<WXD_SCHEMA>_02_bronze|_03_silver|_04_gold` (raw only with `--include-raw`); Spark and Kafka get
+  `/iceberg_data/<WXD_SCHEMA>_02_bronze|_03_silver|_04_gold` (raw only with `--include-raw`); Spark and [Kafka](https://kafka.apache.org/documentation/) get
   their own MDI + MDE over `spark_lh_*` / `kafka_lh_*` (`WXD_CPD_MDI_SPARK`, `_KAFKA`); the dbt path is `WXD_CPD_MDI_DBT`. `WXD_CPD_MDI` / `WXD_CPD_MDE` are BASE names and the defaults are `<base>-dbt|-spark|-kafka` (a fresh `.env`: `<DEMO_NAME>-mdi-dbt` ...), the same for the `_MDE_` variables.
   All three live in the one project. The table names are identical across paths, so a CPD project holds
   same-named assets; they differ only in `metadata.resource_key` (`lh_<id>:/iceberg_data/<schema>/<table>`), which
@@ -526,7 +528,7 @@ POST /v2/metadata_imports?project_id=…&job_name=…&create_job=true
 `GET` on `/v2/metadata_imports` answers **405** — the collection is POST-only.
 Read an import back through the generic asset API instead:
 
-```
+```text
 GET /v2/assets/{mdi_id}?project_id=…
 ```
 
@@ -536,7 +538,7 @@ and `mde_enabled: true`.
 
 ### Running it
 
-```
+```text
 POST /v2/jobs/{job_id}/runs?project_id=…      body: {"job_run": {}}
 GET  /v2/jobs/{job_id}/runs/{run_id}?project_id=…
 ```
@@ -557,7 +559,7 @@ Base path is **`/metadata_enrichment/v3`** — not `/v2`, and not under `/v3`.
 
 ### Creating it
 
-```
+```text
 POST /metadata_enrichment/v3/metadata_enrichment_assets?project_id=…
 ```
 
@@ -629,7 +631,7 @@ have to be present in the body; the server does not default the missing ones.
 The objective is written at **create time only**. Editing the create payload
 does nothing to an area that exists; patch it:
 
-```
+```text
 PATCH /metadata_enrichment/v3/metadata_enrichment_assets/{mde_id}?project_id=…
 Content-Type: application/merge-patch+json
 {"objective": { …the whole objective, read back and modified… }}
@@ -641,7 +643,7 @@ takes the fifteen suggested quality checks with it.
 
 ### Deep key analysis — a separate job, not an objective
 
-```
+```text
 POST /metadata_enrichment/v3/metadata_enrichment_assets/{mde_id}/start_relationship_analysis?project_id=…
 {"key_analysis_objectives": {
    "type": "pk_deep",
@@ -692,7 +694,7 @@ POST /metadata_enrichment/v3/metadata_enrichment_assets/{mde_id}/start_relations
 
 The UI's **Manage ▸ Metadata enrichment**. One object per project:
 
-```
+```text
 GET   /metadata_enrichment/v3/settings?project_id=…
 PATCH /metadata_enrichment/v3/settings?project_id=…
 Content-Type: application/merge-patch+json
@@ -747,7 +749,7 @@ the link and sets `mde_enabled` / `MDE_instrumented` on the **import**. It does
 
 Add the assets explicitly, after the import has run so they exist:
 
-```
+```text
 POST /metadata_enrichment/v3/metadata_enrichment_assets/{mde_id}/update_data_scope?project_id=…
 {"assets_to_add": {"ids": ["<data-asset-uuid>", …]}}
 ```
@@ -756,7 +758,7 @@ This is a background operation. It answers
 `{"id": "<op>", "status": "not_started", …}`, and the op must reach `succeeded`
 before the job is started:
 
-```
+```text
 GET /metadata_enrichment/v3/data_scope_operations/{op_id}?project_id=…
 ```
 
@@ -768,7 +770,7 @@ is the most confusing way this can fail, which is why the poll is not optional.
 
 The project's data assets — i.e. what the import produced — come from:
 
-```
+```text
 POST /v2/asset_types/data_asset/search?project_id=…&limit=200   {"query": "*:*"}
 ```
 
@@ -782,7 +784,7 @@ the two asset types nest it differently), then `POST /v2/jobs/{job_id}/runs`.
 
 To enrich a subset without a full job:
 
-```
+```text
 POST /metadata_enrichment/v3/metadata_enrichment_assets/{mde_id}/start_selective_enrichment?project_id=…
 {"data_asset_selection": {"ids": [...]}}
 ```
@@ -870,7 +872,7 @@ Two things must be right together, and the failure modes look unrelated:
   container_id='<new guid>'` — the catalog's bucket cannot exist before the
   catalog does.
 
-Supplying watsonx.data's MinIO keys does not help: the catalog service validates
+Supplying watsonx.data's [MinIO](https://min.io/docs/minio/linux/index.html) keys does not help: the catalog service validates
 `credentials_rw` against the **platform's own** storage server, ignoring any
 `endpoint` in the payload (`NGPDL4023E … The AWS Access Key ID you provided does
 not exist`), even though those keys list MinIO buckets fine directly.
@@ -887,7 +889,7 @@ not exist`), even though those keys list MinIO buckets fine directly.
 A brand-new catalog has no storage root. The first publish from a project needs
 one and fails without it:
 
-```
+```text
 NGPDL4105E: Failed to copy object.
   source container_type='project' … target container_type='catalog' …
   message='{"reason":"Target root location does not exist"}'
@@ -896,7 +898,7 @@ NGPDL4105E: Failed to copy object.
 Creating an asset **natively in the catalog** copies nothing and leaves the root
 behind, so:
 
-```
+```text
 POST   /v2/assets?catalog_id=<id>     (a throwaway data_asset)
 DELETE /v2/assets/{id}?catalog_id=<id>
 ```
@@ -912,7 +914,7 @@ this.
 
 ## [7] Publishing to a catalog
 
-```
+```text
 POST /v2/assets/{asset_id}/publish?project_id=…      {"catalog_id": "<guid>"}
 ```
 
@@ -971,3 +973,5 @@ POST /v2/assets/{asset_id}/publish?project_id=…      {"catalog_id": "<guid>"}
 | `GET /api/v1/aboutInfo` | 404 — use `/v3/glossary_status/heartbeat` |
 | `PATCH /v2/jobs/{id}` for a description | 2xx, changes nothing |
 | `GET /usermgmt/v1/user/currentUser` | 404 |
+
+Product documentation: [Apache Iceberg](https://iceberg.apache.org/docs/latest/), [PostgreSQL](https://www.postgresql.org/docs/18/), [Red Hat OpenShift](https://docs.redhat.com/en/documentation/openshift_container_platform).

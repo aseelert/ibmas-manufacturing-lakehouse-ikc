@@ -1,7 +1,8 @@
 # Credentials — the API key is the durable one
 
-Two credentials reach the same cluster and they are not interchangeable in
-lifetime.
+This page explains the two credentials that reach the cluster, the long-lived API key and the short-lived bearer token: what each one is for, which command renews which, and what breaks when the key is rotated. It is for anyone who sees a 401 or plans to rotate a key. Settings are on [Configure](../configure.md); symptoms are on [Troubleshooting](../troubleshooting.md).
+
+The settings used on this page live in `.env`; the complete file is in the [Full .env example](../configure.md#full-env-example).
 
 | | `WXD_API_KEY` | `WXD_SPARK_BEARER_TOKEN` |
 |---|---|---|
@@ -22,7 +23,7 @@ key; a run that has a working key never touches the key at all.
 Before doing anything, they check whether the `WXD_API_KEY` already in `.env`
 still authenticates:
 
-```
+```text
 [fetch-tokens] WXD_API_KEY already set — validating before doing anything ...
 [fetch-tokens] Existing API key authenticates — KEEPING it. Only the bearer token is
                refreshed. (Use --rotate-api-key to mint a new key instead.)
@@ -39,7 +40,7 @@ bin/demo setup --no-fetch-tokens        # touch neither key nor token
 ```
 
 When setup wrote `.env` but obtained no working key it exits **4**, so a run-all stops
-there instead of failing later in upload, ingest or dbt. A second `bin/demo` run that holds
+there instead of failing later in upload, ingest or [dbt](https://docs.getdbt.com/). A second `bin/demo` run that holds
 the lock makes setup exit **75** instead — "busy", never "no key". `bin/demo env` behaves
 the same way (4 / 75).
 
@@ -61,13 +62,13 @@ bin/demo token --refresh-key --yes      # the same without the prompt (refused n
 `bin/demo rotate` is the repair command: it asks (`--yes` or `DEMO_ASSUME_YES=1` skips the
 question; non-interactive runs without either are refused), backs up `.env`, mints a new key only
 when the current one is rejected (it passes `--allow-rotate` to the token step), and re-pushes the
-credentials into Metabase and OpenMetadata. `rotate --dry-run` prints the plan, `rotate
+credentials into [Metabase](https://www.metabase.com/docs/latest/) and [OpenMetadata](https://docs.open-metadata.org/). `rotate --dry-run` prints the plan, `rotate
 --status-only` the read-only status table.
 Before minting on a 401, check whether another checkout rotated the key — copying that key
 into `.env` breaks nothing.
 
 !!! danger "Rotating breaks every other holder of the key"
-    The key is stored in Metabase's Presto connection, OpenMetadata's service
+    The key is stored in Metabase's [Presto](https://www.ibm.com/docs/en/watsonx/watsonxdata) connection, OpenMetadata's service
     connection, other checkouts of this repo, and any running MCP server that
     has already read `.env`, plus the CPD connection asset (every import then
     answers 561). Rotating invalidates all of them at once. That is what
@@ -81,7 +82,7 @@ into `.env` breaks nothing.
 
 Verified against CPD 5.3 on 4 September 2026:
 
-```
+```text
 GET /usermgmt/v1/user/apiKey     →  200 {"apiKey": "…"}
 ```
 
@@ -103,7 +104,7 @@ given.
 
 | Component | Credential | Refreshed by |
 |---|---|---|
-| dbt (`bin/demo dbt`) | `WXD_API_KEY` as `ibmlhapikey_cpadmin` password | reads `.env` live |
+| dbt (`bin/demo dbt`) | `WXD_API_KEY` as `ibmlhapikey_<cpd-admin-user>` password | reads `.env` live |
 | Lakehouse MCP server | `WXD_API_KEY` → ZenApiKey; token only as fallback | reads `.env` live |
 | Intelligence MCP server | `WXD_API_KEY` → `DI_APIKEY` | reads `.env` at launch |
 | Governance + catalog scripts | `--auth auto` ladder: a token minted from `WXD_CPD_PASSWORD`, then one minted from `WXD_API_KEY`, the stored bearer token last | `.env` |
@@ -130,3 +131,5 @@ with no further action. Metabase and OpenMetadata hold their own copies and need
 | A colleague's checkout starts failing after your setup run | you minted a new key | share the new key, or stop passing `--rotate-api-key` |
 | `setup` / `env` exits 4 | `.env` written, but no working `WXD_API_KEY` — the CPD login failed | check `WXD_CPD_PASSWORD` / `WXD_CPD_HOST`, re-run `bin/demo setup --skip-pip` |
 | `setup` / `env` / `rotate` exits 75, "another bin/demo … is running" | the run lock (`.state/demo.lock`) is held (`token` takes no lock) | wait; `bin/demo status` shows the holder |
+
+Product documentation: [Apache Spark](https://spark.apache.org/docs/latest/).

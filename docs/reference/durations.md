@@ -5,9 +5,11 @@ The next run reads those lines back and shows an expectation next to the
 elapsed time — see [Progress output](progress-output.md) for what that
 looks like on screen. This page is about where the numbers come from.
 
+The settings used on this page live in `.env`; the complete file is in the [Full .env example](../configure.md#full-env-example).
+
 ## Where history lives, and why
 
-```
+```text
 logs/run-history.jsonl
 ```
 
@@ -143,7 +145,7 @@ the seed stops mattering for that bucket.
 | `ingest/table` (sub-bucket) | 400s |
 
 Every value is the whole step's wall clock, never a sum of its parts —
-`ingest` runs four Spark jobs concurrently, so its stage duration is
+`ingest` runs four [Spark](https://spark.apache.org/docs/latest/) jobs concurrently, so its stage duration is
 whichever job finishes last, not the total of all four.
 
 ## Reference runs (2026-11)
@@ -191,7 +193,7 @@ polluting the shared history file.
 A finished step whose duration is more than `DRIFT_FACTOR` (2.0×) away from
 its estimate gets a one-line callout on the finish line:
 
-```
+```text
 (13m02s · expected ~6m40s)  ⚠ 2.0x slower than usual
 (1m40s · expected ~6m40s)  ⚠ 4.0x faster than usual
 ```
@@ -202,3 +204,5 @@ flag drift on nearly every first real run. It is informational only: a
 drifted step is still recorded and still folded into the next median, so a
 genuine change (a bigger dataset, a resized cluster) is absorbed within a
 few runs rather than requiring manual intervention.
+
+Product documentation: [dbt](https://docs.getdbt.com/), [cpdctl](https://github.com/IBM/cpdctl), [Apache Kafka](https://kafka.apache.org/documentation/), [IBM Knowledge Catalog](https://www.ibm.com/docs/en/software-hub/5.3.x?topic=services-knowledge-catalog).

@@ -1,89 +1,12 @@
 # Data Flow Architecture
 
+Step 2 of 9: Bring it in. Files on your laptop are not a lakehouse yet. In this step you follow them on their way: they are converted, uploaded to object storage and loaded into [Apache Iceberg](https://iceberg.apache.org/docs/latest/) tables on [IBM watsonx.data](https://www.ibm.com/docs/en/watsonx/watsonxdata), and from there they flow through bronze, silver and gold layers to dashboards and the catalog. You will see which `bin/demo` command does each part and what it touches. You do not need to know these products in advance; each box is explained when it appears.
+
+The settings used on this page live in `.env`; the complete file is in the [Full .env example](../configure.md#full-env-example).
+
 ## End-to-End Pipeline Flow
 
-```mermaid
-flowchart TB
-    %% Source Data
-    subgraph sources["Source Data"]
-        csv["data/input/csv/<br/>Semicolon-delimited CSVs<br/>• Babtec - generated.csv<br/>• SAPHeader - generated.csv<br/>• SAPVorgangZuFauf - generated.csv"]
-        excel["data/input/excel/<br/>Excel Workbooks (.xlsx)<br/>• ComponentState - generated.xlsx"]
-    end
-
-    %% Setup Phase
-    subgraph setup["Setup Phase (bin/demo setup)"]
-        convert_excel["excel_to_csv.py<br/>Convert Excel → CSV<br/>• Auto-detect sheets<br/>• Normalize columns"]
-        convert_csv["csv_to_seeds.py<br/>Convert semicolon → comma<br/>• Auto-detect delimiter<br/>• Strip multiline fields<br/>• Validate row counts"]
-    end
-
-    %% Staging
-    seeds["01-dbt/seeds/<br/>Comma-delimited Seeds<br/>• raw_babtec_complaints.csv<br/>• raw_sap_production_orders.csv<br/>• raw_sap_operations.csv<br/>• raw_component_state.csv"]
-
-    %% Upload Phase
-    upload["Upload Phase<br/>(bin/demo upload)<br/>upload_assets.py<br/>Uploads to MinIO S3"]
-
-    %% Object Storage
-    minio["☁ MinIO Object Storage<br/>s3://iceberg-bucket/lakehouse_demo/raw/<br/>• Accessible from cluster<br/>• Persisted across runs"]
-
-    %% Ingestion Phase
-    ingest["Ingestion Phase<br/>(bin/demo ingest --wait)<br/>cpdctl + Spark Engine<br/>• Parallel ingestion<br/>• Schema inference<br/>• PARQUET format"]
-
-    %% Raw Layer
-    raw["Raw Layer (Iceberg)<br/>dbt_lh_01_raw schema<br/>• raw_babtec_complaints<br/>• raw_sap_production_orders<br/>• raw_sap_operations<br/>• raw_component_state"]
-
-    %% dbt Transformation
-    subgraph dbt["dbt Transformation (bin/demo dbt run)"]
-        bronze["Bronze Layer<br/>dbt_lh_02_bronze<br/>• Type casting<br/>• Add _ingested_at<br/>• 1:1 with raw"]
-        silver["Silver Layer<br/>dbt_lh_03_silver<br/>• Cleaning<br/>• Enrichment<br/>• Business logic"]
-        gold["Gold Layer<br/>dbt_lh_04_gold<br/>• Aggregations<br/>• Business-ready marts<br/>• Views or tables"]
-    end
-
-    %% Consumers
-    subgraph consume["Data Consumers"]
-        metabase["Metabase BI<br/>localhost:3003<br/>• Dashboards<br/>• Ad-hoc queries"]
-        om["OpenMetadata<br/>localhost:8595<br/>• Data catalog<br/>• Lineage<br/>• Profiling"]
-        marquez["Marquez Lineage<br/>localhost:3002<br/>• Job tracking<br/>• Dataset lineage"]
-    end
-
-    %% Governance
-    ikc["IBM Knowledge Catalog<br/>Governance Layer<br/>• Business terms<br/>• Data classes<br/>• Classifications<br/>• Metadata enrichment"]
-
-    %% Flow
-    csv --> convert_csv
-    excel --> convert_excel
-    convert_csv --> seeds
-    convert_excel --> seeds
-    seeds --> upload
-    upload --> minio
-    minio --> ingest
-    ingest --> raw
-    raw --> bronze
-    bronze --> silver
-    silver --> gold
-    gold --> metabase
-    gold --> om
-    raw -.-> marquez
-    bronze -.-> marquez
-    silver -.-> marquez
-    gold -.-> marquez
-    gold --> ikc
-    ikc -.Enriches.-> gold
-
-    %% Styling
-    classDef sourceStyle fill:#e1f5ff,stroke:#0066cc,stroke-width:2px
-    classDef processStyle fill:#fff4e6,stroke:#ff9900,stroke-width:2px
-    classDef storageStyle fill:#f0f0f0,stroke:#666,stroke-width:2px
-    classDef icebergStyle fill:#e6f3ff,stroke:#0052cc,stroke-width:3px
-    classDef consumeStyle fill:#e6ffe6,stroke:#00aa00,stroke-width:2px
-    classDef govStyle fill:#ffe6f0,stroke:#cc0066,stroke-width:2px
-
-    class csv,excel sourceStyle
-    class convert_excel,convert_csv,upload,ingest processStyle
-    class seeds,minio storageStyle
-    class raw,bronze,silver,gold icebergStyle
-    class metabase,om,marquez consumeStyle
-    class ikc govStyle
-```
+--8<-- "docs/snippets/pipeline-flow.html"
 
 ## Data Flow Phases
 
@@ -95,26 +18,27 @@ flowchart TB
 4. **Staging** → `01-dbt/seeds/raw_*.csv`
 
 ### Phase 2: Upload & Ingestion
-5. **Upload** → `bin/demo upload` pushes to MinIO (unchanged files are skipped, tracked in `.state/`)
-6. **Ingestion** → `bin/demo ingest --wait` creates Iceberg tables via cpdctl (matching tables are skipped)
+5. **Upload** → `bin/demo upload` pushes to [MinIO](https://min.io/docs/minio/linux/index.html) (unchanged files are skipped, tracked in `.state/`)
+6. **Ingestion** → `bin/demo ingest --wait` creates Iceberg tables via [cpdctl](https://github.com/IBM/cpdctl) (matching tables are skipped)
 
 ### Phase 3: Transformation (dbt, or the Spark alternative)
-7. **Bronze** → Type-cast raw data, add audit columns
+7. **Bronze** → copy the raw data as it is, add three audit columns
 8. **Silver** → Clean, enrich, apply business logic
 9. **Gold** → Aggregate into business-ready marts
-10. **Lineage** → after a successful run, OpenLineage events go to Manta, then Marquez (each only
+10. **Lineage** → after a successful run, [OpenLineage](https://openlineage.io/docs/) events go to [Manta](https://www.ibm.com/docs/en/manta-data-lineage), then [Marquez](https://marquezproject.ai/docs/quickstart) (each only
     when configured and up)
 
 ### Phase 4: Governance and consumption
-11. **Governance** → `bin/demo governance` imports and publishes the IKC glossary
+11. **Governance** → `bin/demo governance` imports and publishes the [IKC](https://www.ibm.com/docs/en/software-hub/5.3.x?topic=services-knowledge-catalog) glossary
 12. **Catalogue** → `bin/demo catalog` creates connection, project, metadata import and enrichment;
     terms and data classes land on the columns
-13. **Reporting** → `bin/demo reporting-db` deploys a PostgreSQL next to CPD and registers it
-14. **BI and catalog tools** (local, optional) → Metabase queries the gold layer, OpenMetadata
-    reads the dbt artifacts, Marquez shows the events
+13. **Reporting** → `bin/demo reporting-db` deploys a [PostgreSQL](https://www.postgresql.org/docs/18/) next to CPD and registers it
+14. **BI and catalog tools** (local, optional) → [Metabase](https://www.metabase.com/docs/latest/) queries the gold layer, [OpenMetadata](https://docs.open-metadata.org/)
+    reads the [dbt](https://docs.getdbt.com/) artifacts, Marquez shows the events
 
-`bin/demo run-all` runs phases 1 to 4 as the stages setup, upload, ingest, dbt, governance,
-catalog, reporting; the local services are the optional `docker` stage.
+`bin/demo run-all` runs phase 1 to 3 as the stages setup, upload, ingest and dbt. The stages governance, catalog and
+reporting (phase 4) and the local services (`docker`) are off by default: add them with `--enable-governance` and
+`--enable-docker`.
 
 ## Platform layers
 
@@ -133,60 +57,7 @@ bundle, else the OS store; `WXD_SSL_VERIFY=false` is the only way to go unverifi
 
 ## Technology Stack
 
-```mermaid
-flowchart LR
-    subgraph "Data Sources"
-        A[CSV Files]
-        B[Excel Files]
-    end
-
-    subgraph "Ingestion"
-        C[cpdctl]
-        D[Spark Engine]
-    end
-
-    subgraph "Storage"
-        E[MinIO S3]
-        F[Apache Iceberg]
-    end
-
-    subgraph "Transform"
-        G[dbt]
-        H[Presto SQL]
-    end
-
-    subgraph "Catalog"
-        I[watsonx.data]
-        J[Iceberg REST Catalog]
-    end
-
-    subgraph "Consume"
-        K[Metabase]
-        L[OpenMetadata]
-        M[Marquez]
-    end
-
-    subgraph "Govern"
-        N[IBM Knowledge Catalog]
-    end
-
-    A --> C
-    B --> C
-    C --> D
-    D --> E
-    E --> F
-    F --> G
-    G --> H
-    H --> I
-    I --> J
-    F --> K
-    F --> L
-    G -.lineage.-> M
-    I --> N
-
-    classDef tech fill:#f9f,stroke:#333,stroke-width:2px
-    class C,D,G,H,I,J,K,L,M,N tech
-```
+--8<-- "docs/snippets/stack-layers.html"
 
 ## Key Components
 
@@ -207,7 +78,7 @@ flowchart LR
 ```bash
 # Whole chain, resumable
 bin/demo preflight          # read-only readiness
-bin/demo run-all            # setup → upload → ingest → dbt → governance → catalog → reporting
+bin/demo run-all            # setup → upload → ingest → dbt (add --enable-governance for the rest)
 bin/demo status             # what exists, gaps, fixing commands
 
 # Or stage by stage
@@ -220,3 +91,9 @@ bin/demo dbt test           # Validate
 # Optional: Start local services
 bin/demo docker up          # Metabase + OpenMetadata + Marquez (127.0.0.1 only)
 ```
+
+Product documentation: [Apache Spark](https://spark.apache.org/docs/latest/), [Red Hat OpenShift](https://docs.redhat.com/en/documentation/openshift_container_platform).
+
+---
+
+Back: [The data](../consume/source-data-profile.md) · Next: [Transform it](../transform/dbt.md)

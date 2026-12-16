@@ -1,8 +1,8 @@
-<section class="workshop-hero" markdown>
-<span class="eyebrow">Transform Path</span>
-<h1>Spark Batch Alternative</h1>
-<p>Python-based ETL for scale, complex transformations, or ML integration — producing identical Gold marts.</p>
-</section>
+# Spark Batch Alternative
+
+This page describes the [Spark](https://spark.apache.org/docs/latest/) path, an alternative to [dbt](https://docs.getdbt.com/) that builds the same bronze, silver and gold tables with a PySpark job in separate `spark_lh_*` schemas. It is for readers who need Spark scale or Python libraries, or who want to compare both ways. The dbt path comes first on [dbt reference path](../transform/dbt.md); the results should match.
+
+The settings used on this page live in `.env`; the complete file is in the [Full .env example](../configure.md#full-env-example).
 
 ## Overview
 
@@ -14,34 +14,13 @@ The Spark path is an alternative to dbt for scenarios requiring distributed proc
 
 ## Architecture
 
-```mermaid
-flowchart TD
-    subgraph Local["Local Machine"]
-        S["scripts/spark/submit_job.py"]
-        ENV[".env credentials"]
-    end
-
-    subgraph WXD["watsonx.data Cluster"]
-        SE["Spark Engine<br/>(WXD_SPARK_ENGINE_ID)"]
-        IC["Iceberg Catalog<br/>(iceberg_data)"]
-        M["MinIO<br/>(raw CSVs)"]
-    end
-
-    subgraph OL["Lineage"]
-        MQ["Marquez<br/>(OpenShift or local)"]
-    end
-
-    S -->|"REST API"| SE
-    SE -->|"read"| M
-    SE -->|"write"| IC
-    SE -->|"OpenLineage"| MQ
-```
+--8<-- "docs/snippets/spark-path.html"
 
 ## Running Spark
 
 ### 1. Upload Assets
 
-First, upload the Spark application and raw CSVs to MinIO:
+First, upload the Spark application and raw CSVs to [MinIO](https://min.io/docs/minio/linux/index.html):
 
 ```bash
 bin/demo upload
@@ -81,12 +60,12 @@ Poll until the job reaches a terminal state (FINISHED, FAILED).
 
 ## Engine type: use a Java engine, not Gluten
 
-watsonx.data creates Spark engines of two types: **Java** (`type: spark`) and **Gluten** (native C++,
+[watsonx.data](https://www.ibm.com/docs/en/watsonx/watsonxdata) creates Spark engines of two types: **Java** (`type: spark`) and **Gluten** (native C++,
 `type: gluten`). Use a **Java engine** (Spark 4.0 works). On this cluster the Gluten engine cannot run:
 `libgluten.so` needs AVX2/BMI2/FMA (x86-64-v3) and the workers are Xeon E7-8880 **v2** CPUs without them, so
 every application dies with `Illegal instruction` (SIGILL) before it does any work. Raw ingestion and the
 medallion job both run on a Java engine; see
-[Known issues](../operations/known-issues.md#the-gluten-native-spark-engine-crashes-on-these-workers-use-a-java-engine)
+[Known issues](../troubleshooting.md)
 for the symptom, the check and the fix.
 
 ## Environment Variables
@@ -119,38 +98,10 @@ OPENLINEAGE_URL=https://marquez-route.apps...
 
 ## Spark Application
 
-The Spark app (`02-spark/spark/load_medallion.py`) mirrors dbt's transformations:
+The Spark app (`02-spark/spark/load_medallion.py`) builds the same bronze, silver and gold tables as dbt, in the `spark_lh_*` schemas. This is how it builds the first bronze table (lines 216 to 230 of the file); silver and gold follow in the same file:
 
-```python
-# Bronze: Type-cast and add audit columns
-bronze_orders = (
-    spark.read.csv(f"{input_base}/raw_sap_production_orders.csv", header=True)
-    .withColumn("_ingested_at", current_timestamp())
-    .withColumn("_ingest_batch_id", lit(batch_id))
-)
-bronze_orders.writeTo(f"{catalog}.{bronze_schema}.bronze_sap_production_orders").createOrReplace()
-
-# Silver: Business logic
-silver_orders = (
-    bronze_orders
-    .withColumn("scrap_rate_percent",
-        when(col("planned_quantity") > 0,
-            round((col("planned_quantity") - col("actual_quantity")) * 100.0 / col("planned_quantity"), 2))
-        .otherwise(0))
-    .withColumn("_transformed_at", current_timestamp())
-)
-
-# Gold: Aggregations
-gold_summary = (
-    silver_orders
-    .groupBy(date_trunc("day", col("order_date")).alias("production_date"))
-    .agg(
-        count("order_id").alias("total_orders"),
-        sum("actual_quantity").alias("total_produced"),
-        avg("scrap_rate_percent").alias("avg_scrap_rate")
-    )
-    .withColumn("_computed_at", current_timestamp())
-)
+```python title="02-spark/spark/load_medallion.py (lines 216 to 230)"
+--8<-- "02-spark/spark/load_medallion.py:216:230"
 ```
 
 ## OpenLineage Integration
@@ -172,7 +123,7 @@ spark.openlineage.namespace=spark_lh
 | Local | `http://localhost:5020` | Development, dbt-only |
 | OpenShift | `https://marquez-route.apps...` | Production, Spark workflows |
 
-When Spark runs in the cluster, it cannot reach `localhost:5020`. Use the OpenShift Marquez route instead.
+When Spark runs in the cluster, it cannot reach `localhost:5020`. Use the [OpenShift](https://docs.redhat.com/en/documentation/openshift_container_platform) [Marquez](https://marquezproject.ai/docs/quickstart) route instead.
 
 ## Spark vs dbt Parity
 
@@ -224,3 +175,5 @@ bin/demo upload
 1. Check `OPENLINEAGE_URL` is set
 2. For in-cluster Spark, use OpenShift Marquez route (not localhost)
 3. Verify `OPENLINEAGE_SPARK_ENABLED` is not set to `false`
+
+Product documentation: [OpenLineage](https://openlineage.io/docs/).

@@ -1,7 +1,6 @@
 # IBM Software Hub 5.3 — Upgrade Paths
 
-This directory documents the verified upgrade paths for this CPD 5.3.1 cluster,
-specifically the promotion from the base watsonx.data stack to the **Premium** stack.
+This section documents the upgrade paths that were run on the test cluster, from the base [watsonx.data](https://www.ibm.com/docs/en/watsonx/watsonxdata) stack to the Premium stack on IBM Software Hub 5.3.1. It is for administrators who plan the same upgrade, and every page says what was run and what was observed. Read the cluster facts below first, then the four guides in the order they were executed.
 
 ## Cluster facts (as of this upgrade)
 
@@ -28,7 +27,7 @@ specifically the promotion from the base watsonx.data stack to the **Premium** s
 
 ## What changes in the Premium stack
 
-```
+```text
 Before                          After
 ──────────────────────────────  ─────────────────────────────────────────────
 watsonx.data 2.3                watsonx.data Premium (same version, new CR)
@@ -87,7 +86,7 @@ watch oc get pods -n cpd-instance
 
 ## Key reference files on the bastion
 
-```
+```text
 ~/cpd-cli-workspace/work/
 ├── install-options.yml                         ← Premium options (non_olm + custom_spec)
 ├── 5.3.1-p14-premium-cluster_scoped_resources.yaml   ← archived CRDs applied 2026-10-05
@@ -101,3 +100,5 @@ watch oc get pods -n cpd-instance
 
 ~/.config/ibm-software-hub/cpd_vars.sh          ← all CPD_INSTALL_* variables
 ```
+
+Product documentation: [IBM Knowledge Catalog](https://www.ibm.com/docs/en/software-hub/5.3.x?topic=services-knowledge-catalog), [IBM Manta Data Lineage](https://www.ibm.com/docs/en/manta-data-lineage), [Red Hat OpenShift](https://docs.redhat.com/en/documentation/openshift_container_platform).

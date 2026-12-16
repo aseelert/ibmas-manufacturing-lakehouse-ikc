@@ -1,12 +1,10 @@
-<section class="workshop-hero" markdown>
-<span class="eyebrow">Governance</span>
-<h1>IBM Knowledge Catalog Integration</h1>
-<p>Business terms, data classes, and governance rules that connect business meaning to technical columns.</p>
-</section>
+# IBM Knowledge Catalog Integration
+
+Step 5 of 9: Govern it. A column called `Werk` means nothing to a manager, and a column that holds personal data should be marked as such. Governance fixes that: business terms say what a column means, data classes recognise it by its name or content, and rules say what must hold. [IBM Knowledge Catalog](https://www.ibm.com/docs/en/software-hub) keeps them, and in this demo they are written as CSV files, imported in a fixed order and published with one command. This page shows how. You need the tables from the previous steps; next, the terms are attached to real columns.
 
 ## Overview
 
-IBM Knowledge Catalog (IKC) provides the governance layer for the Medallion Lakehouse, connecting business semantics to technical data assets. Governance artifacts are authored as CSV files (edited by hand, in git) and imported through the REST API by `bin/demo governance`; nothing is uploaded in the UI.
+[IBM Knowledge Catalog](https://www.ibm.com/docs/en/software-hub/5.3.x?topic=services-knowledge-catalog) (IKC) provides the governance layer for the Medallion Lakehouse, connecting business semantics to technical data assets. Governance artifacts are authored as CSV files (edited by hand, in git) and imported through the REST API by `bin/demo governance`; nothing is uploaded in the UI.
 
 <div class="workshop-path" markdown>
 **Key insight:** Governance artifacts (business terms, data classes) are authored in CSV files under `governance/ikc/` and imported in a specific order. Once published, they can be linked to actual data columns via metadata enrichment.
@@ -63,7 +61,6 @@ against the CSVs:
 
 Every stated link has an edge: none is missing.
 
-
 !!! note "Scoped by category id, never by name"
     This instance is shared and carries two categories called `Data Governance`,
     one under each demo root. A name filter silently pulls the other demo's
@@ -81,7 +78,7 @@ Every stated link has an edge: none is missing.
 
 ## File Structure
 
-```
+```text
 governance/ikc/
 ├── 01_categories.csv        # Category hierarchy
 ├── 02_business_terms.csv    # Business term definitions (base pass)
@@ -96,21 +93,7 @@ governance/ikc/
 
 Artifacts have dependencies — import in this exact order:
 
-```mermaid
-flowchart LR
-    C["01_categories.csv"] --> CL["03_classifications.csv"]
-    CL --> BT["02_business_terms.csv"]
-    BT --> DC["04_data_classes.csv"]
-    DC --> TR["02b_term_relationships.csv"]
-    TR --> R["06_rules.csv"]
-    
-    style C fill:#e6f3ff
-    style CL fill:#e6f3ff
-    style BT fill:#e8f5e9
-    style DC fill:#fff3cd
-    style TR fill:#e8f5e9
-    style R fill:#ffefd5
-```
+--8<-- "docs/snippets/governance-import-order.html"
 
 !!! warning "Publish After Each Import"
     After importing each CSV, publish the artifacts via the IKC workflow inbox before proceeding to the next file.
@@ -176,7 +159,7 @@ Data classes use XML regex patterns:
 A few scripts, in this order. Only `provision_ikc.py` talks to the cluster, and it does so
 entirely over the REST API — there is no UI step and nothing is uploaded by hand.
 
-```
+```text
 governance/design/*.json          original design inputs (HISTORIC and PARTIAL: 18 of 96 classes, 75 of 100 terms)
         │
         │  scripts/governance/build_artifacts.py        validate only (--check)
@@ -346,24 +329,7 @@ Generated from `governance/ikc/*.csv` — 7 categories, 100 business terms, 96 d
 
 ### How the artifact types reference each other
 
-```mermaid
-graph LR
-    CAT["Category<br/><i>01_categories</i>"]
-    TERM["Business term<br/><i>02_business_terms</i>"]
-    CLS["Classification<br/><i>03_classifications</i>"]
-    DC["Data class<br/><i>04_data_classes</i>"]
-    RULE["Rule<br/><i>06_rules</i>"]
-    COL["Catalogued column<br/><i>in watsonx.data</i>"]
-    CAT -->|contains| TERM
-    CAT -->|contains| DC
-    CAT -->|contains| RULE
-    CAT -->|contains| CLS
-    DC -->|Related Terms| TERM
-    DC -->|Classifications| CLS
-    CLS -->|Parent Classification| CLS
-    DC -.->|regex match during enrichment| COL
-    TERM -.->|assigned to| COL
-```
+--8<-- "docs/snippets/artifact-relations.html"
 
 The dotted edges are what governance is *for*: a data class matches a column by regex during metadata enrichment, and the term bound to that data class is what gets assigned to the column. A term with no data class is never assigned automatically.
 
@@ -371,182 +337,17 @@ The dotted edges are what governance is *for*: a data class matches a column by 
 
 `Manufacturing Lakehouse` is the single root category. The other 6 are its direct children — the hierarchy is exactly two levels deep, with no nesting below that. Every term, data class and rule addresses its category by the full path, e.g. `Manufacturing Lakehouse >> SAP Production Orders`.
 
-```mermaid
-graph LR
-    r["Manufacturing Lakehouse<br/><i>root category</i>"]
-    r --> c_Fertigung_t["Fertigung<br/><small>32 terms · 26 data classes · 8 rules</small>"]
-    r --> c_Qualitt_t["Qualität<br/><small>16 terms · 11 data classes · 5 rules</small>"]
-    r --> c_AnlagenundMaschinen_t["Anlagen und Maschinen<br/><small>8 terms · 7 data classes · 3 rules</small>"]
-    r --> c_StammdatenundOrganisation_t["Stammdaten und Organisation<br/><small>14 terms · 13 data classes</small>"]
-    r --> c_Kennzahlen_t["Kennzahlen<br/><small>18 terms · 16 data classes · 1 rule</small>"]
-    r --> c_DataGovernance_t["Data Governance<br/><small>4 classifications</small>"]
-```
+--8<-- "docs/snippets/category-tree.html"
 
 ### The artifacts that actually exist
 
-One box per sub-category of `Manufacturing Lakehouse` — the root is not redrawn here; see the tree above. A data class sits beside the term it binds to, so every arrow is a real `Related Terms` entry from `04_data_classes.csv`.
-
-```mermaid
-graph TB
-    subgraph c_Fertigung["Fertigung"]
-        direction LR
-        t_Fertigungsauftrag["Fertigungsauftrag ○"]
-        t_Produktionsauftrag["Produktionsauftrag ○"]
-        d_MFGAuftragsart[/"MFG Auftragsart"/] --> t_Auftragsart["Auftragsart"]
-        t_Arbeitsvorgang["Arbeitsvorgang ○"]
-        d_MFGVorgangsnummer[/"MFG Vorgangsnummer"/] --> t_Vorgangsnummer["Vorgangsnummer"]
-        d_MFGArbeitsplatz[/"MFG Arbeitsplatz"/] --> t_Arbeitsplatz["Arbeitsplatz"]
-        d_MFGVorgangskurztext[/"MFG Vorgangskurztext"/] --> t_Vorgangskurztext["Vorgangskurztext"]
-        t_Rckmeldung["Rückmeldung ○"]
-        t_Menge["Menge ○"]
-        d_MFGAuftragsmenge[/"MFG Auftragsmenge"/] --> t_Auftragsmenge["Auftragsmenge"]
-        d_MFGAuftragsmengekumuliert[/"MFG Auftragsmenge kumuliert"/] --> t_Auftragsmenge["Auftragsmenge"]
-        d_MFGWareneingangsmenge[/"MFG Wareneingangsmenge"/] --> t_Wareneingangsmenge["Wareneingangsmenge"]
-        d_MFGWareneingangsmengekumuliert[/"MFG Wareneingangsmenge kumuliert"/] --> t_Wareneingangsmenge["Wareneingangsmenge"]
-        d_MFGVorgangsmenge[/"MFG Vorgangsmenge"/] --> t_Vorgangsmenge["Vorgangsmenge"]
-        d_MFGGutmenge[/"MFG Gutmenge"/] --> t_Gutmenge["Gutmenge"]
-        t_Termin["Termin ○"]
-        d_MFGAuftragserfassungsdatum[/"MFG Auftragserfassungsdatum"/] --> t_Erfassungsdatum["Erfassungsdatum"]
-        d_MFGGeplanterStarttermin[/"MFG Geplanter Starttermin"/] --> t_GeplanterStarttermin["Geplanter Starttermin"]
-        d_MFGGeplanterEndtermin[/"MFG Geplanter Endtermin"/] --> t_GeplanterEndtermin["Geplanter Endtermin"]
-        d_MFGTerminierterVorgangsstart[/"MFG Terminierter Vorgangsstart"/] --> t_TerminierterVorgangsstart["Terminierter Vorgangsstart"]
-        d_MFGTerminiertesVorgangsende[/"MFG Terminiertes Vorgangsende"/] --> t_TerminiertesVorgangsende["Terminiertes Vorgangsende"]
-        d_MFGIstStartVorgang[/"MFG Ist-Start Vorgang"/] --> t_IstStartVorgang["Ist-Start Vorgang"]
-        d_MFGIstEndeVorgang[/"MFG Ist-Ende Vorgang"/] --> t_IstEndeVorgang["Ist-Ende Vorgang"]
-        d_MFGErstrueckmeldedatum[/"MFG Erstrueckmeldedatum"/] --> t_ErsteRckmeldung["Erste Rückmeldung"]
-        d_MFGLetztrueckmeldedatum[/"MFG Letztrueckmeldedatum"/] --> t_LetzteRckmeldung["Letzte Rückmeldung"]
-        d_MFGTechnischesAbschlussdatum[/"MFG Technisches Abschlussdatum"/] --> t_TechnischesAbschlussdatum["Technisches Abschlussdatum"]
-        d_MFGVorgangsstatuskennzeichen[/"MFG Vorgangsstatuskennzeichen"/] --> t_Vorgangsstatus["Vorgangsstatus"]
-        d_MFGVorgangskurzbezeichnung[/"MFG Vorgangskurzbezeichnung"/] --> t_Vorgangskurzbezeichnung["Vorgangskurzbezeichnung"]
-        d_MFGParallelfolge[/"MFG Parallelfolge"/] --> t_Parallelfolge["Parallelfolge"]
-        d_MFGAuftragsfreigabedatum[/"MFG Auftragsfreigabedatum"/] --> t_Auftragsfreigabedatum["Auftragsfreigabedatum"]
-        d_MFGKomponentenbedarfsdatum[/"MFG Komponentenbedarfsdatum"/] --> t_Komponentenbedarfsdatum["Komponentenbedarfsdatum"]
-        d_MFGLieferdatum[/"MFG Lieferdatum"/] --> t_Lieferdatum["Lieferdatum"]
-        d_MFGTagesdatum[/"MFG Tagesdatum"/] --> t_Tagesdatum["Tagesdatum"]
-        d_MFGAbschlussdatum[/"MFG Abschlussdatum"/] --> t_Abschlussdatum["Abschlussdatum"]
-        t_Fertigungsauftrag ~~~ t_Produktionsauftrag
-        t_Produktionsauftrag ~~~ t_Arbeitsvorgang
-        t_Arbeitsvorgang ~~~ t_Rckmeldung
-        t_Rckmeldung ~~~ t_Menge
-        t_Menge ~~~ t_Termin
-    end
-    subgraph c_Qualitt["Qualität"]
-        direction LR
-        t_Reklamation["Reklamation ○"]
-        t_Beanstandung["Beanstandung ○"]
-        t_Reklamationsposition["Reklamationsposition ○"]
-        d_MFGReklamationsnummer[/"MFG Reklamationsnummer"/] --> t_Reklamationsnummer["Reklamationsnummer"]
-        d_MFGReklamationsstatus[/"MFG Reklamationsstatus"/] --> t_Reklamationsstatus["Reklamationsstatus"]
-        d_MFGReklamationoffenKennzeichen[/"MFG Reklamation offen Kennzeichen"/] --> t_Reklamationsstatus["Reklamationsstatus"]
-        d_MFGReklamationsart[/"MFG Reklamationsart"/] --> t_Reklamationsart["Reklamationsart"]
-        d_MFGReklamationsgrund[/"MFG Reklamationsgrund"/] --> t_Reklamationsgrund["Reklamationsgrund"]
-        d_MFGReklamationsanlagedatum[/"MFG Reklamationsanlagedatum"/] --> t_Reklamationsanlagedatum["Reklamationsanlagedatum"]
-        d_MFGReklamationsabschlussdatum[/"MFG Reklamationsabschlussdatum"/] --> t_Reklamationsabschlussdatum["Reklamationsabschlussdatum"]
-        t_Fehlerart["Fehlerart ○"]
-        d_MFGFehlerartschluessel[/"MFG Fehlerartschluessel"/] --> t_Fehlerhauptcode["Fehlerhauptcode"]
-        d_MFGFehlerbezeichnung[/"MFG Fehlerbezeichnung"/] --> t_Fehlerbezeichnung["Fehlerbezeichnung"]
-        t_Ausschuss["Ausschuss ○"]
-        d_MFGEingeplanteAusschussmenge[/"MFG Eingeplante Ausschussmenge"/] --> t_EingeplanterAusschuss["Eingeplanter Ausschuss"]
-        d_MFGGeplanteAusschussmenge[/"MFG Geplante Ausschussmenge"/] --> t_EingeplanterAusschuss["Eingeplanter Ausschuss"]
-        d_MFGUngeplanteAusschussmenge[/"MFG Ungeplante Ausschussmenge"/] --> t_UngeplanterAusschuss["Ungeplanter Ausschuss"]
-        d_MFGRueckgemeldeteAusschussmenge[/"MFG Rueckgemeldete Ausschussmenge"/] --> t_RckgemeldeteAusschussmenge["Rückgemeldete Ausschussmenge"]
-        t_Reklamation ~~~ t_Beanstandung
-        t_Beanstandung ~~~ t_Reklamationsposition
-        t_Reklamationsposition ~~~ t_Fehlerart
-        t_Fehlerart ~~~ t_Ausschuss
-    end
-    subgraph c_AnlagenundMaschinen["Anlagen und Maschinen"]
-        direction LR
-        d_MFGMaschinenkomponente[/"MFG Maschinenkomponente"/] --> t_Maschinenkomponente["Maschinenkomponente"]
-        d_MFGZustandszeitstempel[/"MFG Zustandszeitstempel"/] --> t_Zustandsintervall["Zustandsintervall"]
-        d_MFGIntervallanzahl[/"MFG Intervallanzahl"/] --> t_Zustandsintervall["Zustandsintervall"]
-        d_MFGBetriebszustand[/"MFG Betriebszustand"/] --> t_Betriebszustand["Betriebszustand"]
-        d_MFGAnzahlBetriebszustaende[/"MFG Anzahl Betriebszustaende"/] --> t_Betriebszustand["Betriebszustand"]
-        t_Maschinenstatus["Maschinenstatus ○"]
-        d_MFGBetriebszustandsbeschreibung[/"MFG Betriebszustandsbeschreibung"/] --> t_Betriebszustandsbeschreibung["Betriebszustandsbeschreibung"]
-        d_MFGZustandskategorie[/"MFG Zustandskategorie"/] --> t_Zustandskategorie["Zustandskategorie"]
-        d_MFGZustandskennzeichen[/"MFG Zustandskennzeichen"/] --> t_Zustandskategorie["Zustandskategorie"]
-        d_MFGZustandsdauerinMinuten[/"MFG Zustandsdauer in Minuten"/] --> t_Zustandsdauer["Zustandsdauer"]
-        d_MFGBetriebstag[/"MFG Betriebstag"/] --> t_Betriebstag["Betriebstag"]
-    end
-    subgraph c_StammdatenundOrganisation["Stammdaten und Organisation"]
-        direction LR
-        d_MFGWerksnummer[/"MFG Werksnummer"/] --> t_Werk["Werk"]
-        d_MFGFertigungsauftragsnummer[/"MFG Fertigungsauftragsnummer"/] --> t_Fertigungsauftragsnummer["Fertigungsauftragsnummer"]
-        d_MFGBasismengeneinheit[/"MFG Basismengeneinheit"/] --> t_Basismengeneinheit["Basismengeneinheit"]
-        d_MFGArtikelnummer[/"MFG Artikelnummer"/] --> t_Artikelnummer["Artikelnummer"]
-        d_MFGAbteilungsschluessel[/"MFG Abteilungsschluessel"/] --> t_Abteilung["Abteilung"]
-        d_MFGErstellerabteilung[/"MFG Erstellerabteilung"/] --> t_Erstellerabteilung["Erstellerabteilung"]
-        d_MFGQMAbteilung[/"MFG QM-Abteilung"/] --> t_QMAbteilung["QM-Abteilung"]
-        d_MFGReklamationsstandort[/"MFG Reklamationsstandort"/] --> t_Reklamationsstandort["Reklamationsstandort"]
-        t_Personalschlssel["Personalschlüssel ○"]
-        d_MFGPersonalschluessel[/"MFG Personalschluessel"/] --> t_Disponent["Disponent"]
-        d_MFGFertigungssteuererschluessel[/"MFG Fertigungssteuererschluessel"/] --> t_Fertigungssteuerer["Fertigungssteuerer"]
-        d_MFGArbeitsplatzverantwortlichenschluessel[/"MFG Arbeitsplatzverantwortlichenschluessel"/] --> t_Arbeitsplatzverantwortlicher["Arbeitsplatzverantwortlicher"]
-        d_MFGPrueflos[/"MFG Prueflos"/] --> t_Prflos["Prüflos"]
-        d_MFGArtikelbezeichnung[/"MFG Artikelbezeichnung"/] --> t_Artikelbezeichnung["Artikelbezeichnung"]
-    end
-    subgraph c_Kennzahlen["Kennzahlen"]
-        direction LR
-        t_Ausschussquote["Ausschussquote ○"]
-        d_MFGGeplanteAusschussquote[/"MFG Geplante Ausschussquote"/] --> t_GeplanteAusschussquote["Geplante Ausschussquote"]
-        d_MFGUngeplanteAusschussquote[/"MFG Ungeplante Ausschussquote"/] --> t_UngeplanteAusschussquote["Ungeplante Ausschussquote"]
-        d_MFGVorgangsausschussquote[/"MFG Vorgangsausschussquote"/] --> t_VorgangsAusschussquote["Vorgangs-Ausschussquote"]
-        d_MFGAuftragserfuellungsgrad[/"MFG Auftragserfuellungsgrad"/] --> t_Auftragserfllungsgrad["Auftragserfüllungsgrad"]
-        d_MFGGeplanteDurchlaufzeit[/"MFG Geplante Durchlaufzeit"/] --> t_Durchlaufzeit["Durchlaufzeit"]
-        d_MFGGeplanteDurchlaufzeitinTagen[/"MFG Geplante Durchlaufzeit in Tagen"/] --> t_Durchlaufzeit["Durchlaufzeit"]
-        d_MFGVorgangsdauer[/"MFG Vorgangsdauer"/] --> t_Vorgangsdauer["Vorgangsdauer"]
-        d_MFGLieferverzugstage[/"MFG Lieferverzugstage"/] --> t_Lieferverzug["Lieferverzug"]
-        d_MFGLieferverzuginTagen[/"MFG Lieferverzug in Tagen"/] --> t_Lieferverzug["Lieferverzug"]
-        d_MFGTermintreuequote[/"MFG Termintreuequote"/] --> t_Termintreue["Termintreue"]
-        t_Reklamationsquote["Reklamationsquote ○"]
-        d_MFGBearbeitungsdauerinTagen[/"MFG Bearbeitungsdauer in Tagen"/] --> t_Bearbeitungsdauer["Bearbeitungsdauer"]
-        d_MFGBearbeitungsklasse[/"MFG Bearbeitungsklasse"/] --> t_Bearbeitungsklasse["Bearbeitungsklasse"]
-        d_MFGVerfuegbarkeitsgrad[/"MFG Verfuegbarkeitsgrad"/] --> t_Verfgbarkeitsgrad["Verfügbarkeitsgrad"]
-        d_MFGStillstandsquote[/"MFG Stillstandsquote"/] --> t_Stillstandsquote["Stillstandsquote"]
-        d_MFGBerichtsmonatderReklamation[/"MFG Berichtsmonat der Reklamation"/] --> t_Berichtsmonat["Berichtsmonat"]
-        d_MFGBerichtsmonatMaschinenzustand[/"MFG Berichtsmonat Maschinenzustand"/] --> t_Berichtsmonat["Berichtsmonat"]
-        d_MFGBerichtsmonat[/"MFG Berichtsmonat"/] --> t_Berichtsmonat["Berichtsmonat"]
-        d_MFGBerichtsjahrderReklamation[/"MFG Berichtsjahr der Reklamation"/] --> t_Berichtsjahr["Berichtsjahr"]
-        d_MFGReklamationsvorlaufzeitinTagen[/"MFG Reklamationsvorlaufzeit in Tagen"/] --> t_Reklamationsvorlaufzeit["Reklamationsvorlaufzeit"]
-        d_MFGAuftragsanzahl[/"MFG Auftragsanzahl"/] --> t_Auftragsanzahl["Auftragsanzahl"]
-        t_Ausschussquote ~~~ t_Reklamationsquote
-    end
-    subgraph c_DataGovernance["Data Governance"]
-        direction LR
-        d_MFGVerarbeitungszeitstempel[/"MFG Verarbeitungszeitstempel"/] --> t_Verarbeitungszeitstempel["Verarbeitungszeitstempel"]
-        d_MFGLadelaufkennung[/"MFG Ladelaufkennung"/] --> t_Ladelaufkennung["Ladelaufkennung"]
-        d_MFGHerkunftsdatei[/"MFG Herkunftsdatei"/] --> t_Herkunftsdatei["Herkunftsdatei"]
-        d_MFGTechnischerDatensatzschluessel[/"MFG Technischer Datensatzschluessel"/] --> t_TechnischerDatensatzschlssel["Technischer Datensatzschlüssel"]
-        d_MFGKalendertag[/"MFG Kalendertag"/] --> t_Kalendertag["Kalendertag"]
-        d_MFGKafkaMetadaten[/"MFG Kafka Metadaten"/] --> t_KafkaMetadaten["Kafka-Metadaten"]
-        d_MFGMergeEntitaet[/"MFG Merge Entitaet"/] --> t_MergeQuellentitt["Merge-Quellentität"]
-        d_MFGMergeLandetabelle[/"MFG Merge Landetabelle"/] --> t_Landetabelle["Landetabelle"]
-        d_MFGMergeGeleseneZeilen[/"MFG Merge Gelesene Zeilen"/] --> t_GeleseneZeilen["Gelesene Zeilen"]
-        d_MFGMergeGemergteZeilen[/"MFG Merge Gemergte Zeilen"/] --> t_GemergteZeilen["Gemergte Zeilen"]
-        d_MFGMergeSnapshot[/"MFG Merge Snapshot"/] --> t_LetzteSnapshotID["Letzte Snapshot-ID"]
-        d_MFGMergeLaufzeitpunkt[/"MFG Merge Laufzeitpunkt"/] --> t_LetzterMergelauf["Letzter Mergelauf"]
-    end
-    c_Fertigung ~~~ c_Qualitt
-    c_Qualitt ~~~ c_AnlagenundMaschinen
-    c_AnlagenundMaschinen ~~~ c_StammdatenundOrganisation
-    c_StammdatenundOrganisation ~~~ c_Kennzahlen
-    c_Kennzahlen ~~~ c_DataGovernance
-    classDef dc fill:#edf5ff,stroke:#0f62fe,stroke-width:1.5px;
-    class d_MFGFertigungsauftragsnummer,d_MFGWerksnummer,d_MFGAuftragsart,d_MFGBasismengeneinheit,d_MFGPrueflos,d_MFGReklamationsnummer,d_MFGReklamationsstatus,d_MFGReklamationsart,d_MFGFehlerartschluessel,d_MFGArtikelnummer,d_MFGAbteilungsschluessel,d_MFGErstellerabteilung,d_MFGQMAbteilung,d_MFGReklamationsstandort,d_MFGBetriebszustand,d_MFGBetriebszustandsbeschreibung,d_MFGZustandskategorie,d_MFGBearbeitungsklasse,d_MFGPersonalschluessel,d_MFGFertigungssteuererschluessel,d_MFGArbeitsplatzverantwortlichenschluessel,d_MFGReklamationsgrund,d_MFGVerarbeitungszeitstempel,d_MFGLadelaufkennung,d_MFGHerkunftsdatei,d_MFGTechnischerDatensatzschluessel,d_MFGKalendertag,d_MFGReklamationsanlagedatum,d_MFGReklamationsabschlussdatum,d_MFGFehlerbezeichnung,d_MFGReklamationoffenKennzeichen,d_MFGBerichtsmonatderReklamation,d_MFGBerichtsjahrderReklamation,d_MFGBearbeitungsdauerinTagen,d_MFGReklamationsvorlaufzeitinTagen,d_MFGErstrueckmeldedatum,d_MFGLetztrueckmeldedatum,d_MFGGeplanterStarttermin,d_MFGGeplanterEndtermin,d_MFGAuftragserfassungsdatum,d_MFGTechnischesAbschlussdatum,d_MFGAuftragsmenge,d_MFGWareneingangsmenge,d_MFGGutmenge,d_MFGRueckgemeldeteAusschussmenge,d_MFGEingeplanteAusschussmenge,d_MFGUngeplanteAusschussmenge,d_MFGAuftragserfuellungsgrad,d_MFGLieferverzugstage,d_MFGGeplanteDurchlaufzeit,d_MFGArbeitsplatz,d_MFGVorgangsnummer,d_MFGVorgangskurztext,d_MFGVorgangsmenge,d_MFGVorgangsausschussquote,d_MFGVorgangsdauer,d_MFGTerminierterVorgangsstart,d_MFGTerminiertesVorgangsende,d_MFGIstStartVorgang,d_MFGIstEndeVorgang,d_MFGMaschinenkomponente,d_MFGZustandszeitstempel,d_MFGBetriebstag,d_MFGBerichtsmonatMaschinenzustand,d_MFGZustandskennzeichen,d_MFGZustandsdauerinMinuten,d_MFGVerfuegbarkeitsgrad,d_MFGStillstandsquote,d_MFGIntervallanzahl,d_MFGAnzahlBetriebszustaende,d_MFGGeplanteAusschussquote,d_MFGUngeplanteAusschussquote,d_MFGGeplanteAusschussmenge,d_MFGAuftragsmengekumuliert,d_MFGWareneingangsmengekumuliert,d_MFGAuftragsanzahl,d_MFGTermintreuequote,d_MFGLieferverzuginTagen,d_MFGGeplanteDurchlaufzeitinTagen,d_MFGBerichtsmonat,d_MFGVorgangsstatuskennzeichen,d_MFGArtikelbezeichnung,d_MFGVorgangskurzbezeichnung,d_MFGParallelfolge,d_MFGAuftragsfreigabedatum,d_MFGKomponentenbedarfsdatum,d_MFGLieferdatum,d_MFGTagesdatum,d_MFGAbschlussdatum,d_MFGKafkaMetadaten,d_MFGMergeEntitaet,d_MFGMergeLandetabelle,d_MFGMergeGeleseneZeilen,d_MFGMergeGemergteZeilen,d_MFGMergeSnapshot,d_MFGMergeLaufzeitpunkt dc;
-```
+The table in the next section lists every data class beside the term it binds to; each row is a real `Related Terms` entry from `04_data_classes.csv`. (The per-category map that used to be drawn here is not shown: it was a default-styled diagram too large to read.)
 
 Terms marked ○ carry **no data class** — 15 of 100. They are documented in the glossary but will not be attached to a column automatically during metadata enrichment.
 
 ### Classification hierarchy
 
-```mermaid
-graph LR
-    k_Intern(["Intern"])
-    k_Vertraulich(["Vertraulich"])
-    k_Mitbestimmungspflichtig(["Mitbestimmungspflichtig"])
-    k_FreitextmitPersonenbezugsrisiko(["Freitext mit Personenbezugsrisiko"])
-```
+The four classifications are `Intern`, `Vertraulich`, `Mitbestimmungspflichtig` and `Freitext mit Personenbezugsrisiko`, all below `Manufacturing Lakehouse >> Data Governance`.
 
 Every data class is classified **Manufacturing Lakehouse >> Data Governance >> Intern** (15 of 96), **Manufacturing Lakehouse >> Data Governance >> Vertraulich** (3 of 96), **Manufacturing Lakehouse >> Data Governance >> Mitbestimmungspflichtig** (3 of 96), **Manufacturing Lakehouse >> Data Governance >> Freitext mit Personenbezugsrisiko** (1 of 96) — the edges are omitted from the graph above because they would all point at the same node. `Confidential Data` and `Personal Data` are defined and available but not yet applied to anything.
 
@@ -666,7 +467,7 @@ Every data class is classified **Manufacturing Lakehouse >> Data Governance >> I
 
 `02_business_terms.csv` currently uses the **base pass** columns (`Name, Artifact Type, Category, Description, Tags, Abbreviations`), so no term references another term. IKC supports it through a second import pass, which can only run **after** the data classes are published:
 
-```
+```text
 Name, Artifact Type, Category, Description, Tags,
 Classifications, Data Classes, Abbreviations, Related Terms
 ```
@@ -680,3 +481,9 @@ Classifications, Data Classes, Abbreviations, Related Terms
 - [Governance artifacts](artifacts.md) — pointer to the CSV reference
 - [Governance pipeline](https://github.com/aseelert/ibmas-manufacturing-lakehouse-ikc/blob/main/governance/README.md) — stages, gate, exit codes
 - [Metadata Enrichment](enrichment.md) — Linking artifacts to columns
+
+Product documentation: [dbt](https://docs.getdbt.com/), [Apache Kafka](https://kafka.apache.org/documentation/).
+
+---
+
+Back: [The tables you get](../architecture/data-model.md) · Next: [Enrich the columns](enrichment.md)

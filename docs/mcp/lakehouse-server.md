@@ -1,10 +1,11 @@
 # The lakehouse MCP server
 
-`scripts/mcp/watsonxdata-validator-mcp.py` — **written in this repository**, not
-an IBM package. 33 tools over the watsonx.data v3 REST API on CPD.
+`scripts/mcp/watsonxdata-validator-mcp.py` is the MCP server written in this repository: 33 tools over the [watsonx.data](https://www.ibm.com/docs/en/watsonx/watsonxdata) v3 REST API on CPD, with no IBM package behind it. This page lists what the tools do and how they behave. It is for readers who want an AI assistant to manage engines and tables. Set it up with [Installation and setup](../mcp/installation.md); see the [MCP overview](../mcp/index.md) first.
 
-```
-server name   ibm-watsonx-data-lakehouse-chemnitz
+The settings used on this page live in `.env`; the complete file is in the [Full .env example](../configure.md#full-env-example).
+
+```text
+server name   ibm-watsonx-data-lakehouse-example
 serverInfo    lakehouse-watsonxdata-lakehouse 2.0.0
 protocol      MCP 2024-11-05, stdio JSON-RPC 2.0
 runtime       any python3 >= 3.9, standard library only (picked by launch-mcp)
@@ -62,7 +63,7 @@ import importlib.util
 spec = importlib.util.spec_from_file_location("v", "scripts/mcp/watsonxdata-validator-mcp.py")
 m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
 
-m.list_schemas("iceberg_data", "presto653")
+m.list_schemas("iceberg_data", "presto-01")
 m.validate_lakehouse()
 ```
 
@@ -107,11 +108,11 @@ TLS: `WXD_SSL_VERIFY` is a path to the CA bundle, or the literal `false` /
 | `restart_presto_engine` | `engine_id` — **terminates active queries** |
 | `scale_presto_engine` | `engine_id`, `coordinator_node_type`, `coordinator_quantity`, `worker_node_type`, `worker_quantity` |
 
-`list_engines` returns a merged Presto + Spark list with a `summary` block:
+`list_engines` returns a merged Presto + [Spark](https://spark.apache.org/docs/latest/) list with a `summary` block:
 
 ```json
-{"engines": [{"engine_id": "presto653", "type": "presto", "status": "RUNNING", "size_config": "starter"},
-             {"engine_id": "spark588",  "type": "spark",  "status": "running"}],
+{"engines": [{"engine_id": "presto-01", "type": "presto", "status": "RUNNING", "size_config": "starter"},
+             {"engine_id": "spark-01",  "type": "spark",  "status": "running"}],
  "summary": {"presto_count": 1, "spark_count": 1, "total_count": 2}}
 ```
 
@@ -134,7 +135,7 @@ The engine id drifts across restarts. Read it from `list_engines`; do not hardco
 
 !!! info "There is no `create_table` or `drop_*`"
     The DDL surface is deliberately partial: create a schema, evolve columns,
-    rename. Creating and dropping tables belongs to dbt (`bin/demo dbt run`) or
+    rename. Creating and dropping tables belongs to [dbt](https://docs.getdbt.com/) (`bin/demo dbt run`) or
     the ingestion path, which is where the medallion model is defined. Dropping
     a schema is not exposed at all, and `execute_select` rejects anything that
     is not a `SELECT`, so this server cannot delete data.
@@ -193,7 +194,7 @@ encoded in the server. They are recorded because IBM's published shapes differ.
 statement only executes while a client keeps following `nextUri`. Returning on
 the first response reports success for work that never happened:
 
-```
+```text
 execute_insert  → {"status": "success", "query_id": "20260904_095515_01438_6qsf2"}
 execute_select  → Schema lakehouse_mcp_verify does not exist
 ```
@@ -205,7 +206,7 @@ or `FAILED` and raises on either failure or a non-terminal state, and
 
 ### `create_schema` takes `name`, not `schema_name`
 
-```
+```text
 POST /catalogs/{catalog}/schemas?engine_id=…
 
 {"catalog_id": …, "schema_name": …}   400  unknown field "catalog_id"
@@ -233,7 +234,7 @@ Not `{column_name, data_type}` — that is rejected as an unknown field.
 
 ### A bodyless POST to the history server is a 500
 
-```
+```text
 POST /spark_engines/{id}/history_server   (no body)  500  No content to map due to end-of-input
 POST /spark_engines/{id}/history_server   {}         200  {"state": "starting"}
 ```
@@ -261,9 +262,9 @@ difference between "HTTP 400: Bad Request" and being told which field is wrong.
 `list_ingestion_jobs` fails on this deployment regardless of which engine id is
 passed:
 
-```
-GET /ingestion_jobs?engine_id=presto653   400  Spark ingestion error. No application endpoint is passed in.
-GET /ingestion_jobs?engine_id=spark588    400  Spark ingestion error. No application endpoint is passed in.
+```text
+GET /ingestion_jobs?engine_id=presto-01   400  Spark ingestion error. No application endpoint is passed in.
+GET /ingestion_jobs?engine_id=spark-01    400  Spark ingestion error. No application endpoint is passed in.
 ```
 
 Adding `application_endpoint` as a query parameter does not change it. The
@@ -288,3 +289,5 @@ Ingestion in this project runs through `cpdctl` instead —
    listing `required` accurately; the schema is what an agent sees.
 4. Verify it live before documenting it, and add the result to
    [Verification](verification.md).
+
+Product documentation: [cpdctl](https://github.com/IBM/cpdctl).

@@ -385,3 +385,57 @@ body { background: var(--cf-bg); font-family: "Inter", -apple-system, BlinkMacSy
 /* Bublex logo (partials/icons/bublex.svg): the dark body and the white eye swap in dark mode. */
 [data-md-color-scheme="slate"] .bx-logo__body { fill: #ecebf3; }
 [data-md-color-scheme="slate"] .bx-logo__eye { fill: #131316; }
+
+/* ---- Interactive parts of the kit: option configurator, clickable lineage, troubleshooting filter ---- */
+.cfg { border: 1px solid var(--md-default-fg-color--lightest); border-radius: 8px; padding: 16px 20px; margin: 24px 0; }
+.cfg-presets { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+.cfg-presets button, .ts-chips button { border: 1px solid #a09fad; background: transparent; color: inherit; border-radius: 999px; padding: 4px 14px; font: inherit; font-size: 13px; cursor: pointer; }
+.cfg-presets button.on, .ts-chips button.on { background: #6047ff; border-color: #6047ff; color: #fff; }
+.cfg-group { border-top: 1px solid var(--md-default-fg-color--lightest); padding: 8px 0; }
+.cfg-group summary { font-weight: 600; cursor: pointer; }
+.cfg-row { display: grid; grid-template-columns: minmax(220px, 1fr) 200px; gap: 2px 16px; padding: 8px 0; align-items: center; }
+.cfg-row small { grid-column: 1 / -1; color: var(--md-default-fg-color--light); }
+.cfg-row input[type=text] { width: 100%; font: inherit; font-size: 13px; padding: 4px 8px; border: 1px solid #a09fad; border-radius: 6px; background: transparent; color: inherit; }
+.cfg-req { color: #d1453b; font-size: 11px; text-transform: uppercase; }
+.cfg-auto { color: #6047ff; font-size: 12px; }
+.cfg-out { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 12px; }
+.cfg-out pre { margin: 4px 0 0; }
+.cfg-warn { background: #fdecea; border-left: 4px solid #d1453b; padding: 8px 12px; margin-top: 8px; color: #191924; }
+.cfg-note { background: #efecff; border-left: 4px solid #6047ff; padding: 8px 12px; margin-top: 8px; color: #191924; }
+@media (max-width: 760px) { .cfg-row, .cfg-out { grid-template-columns: 1fr; } }
+.ln-node { cursor: default; }
+.ln.ln-focus .ln-node, .ln.ln-focus .ln-e, .ln.ln-focus .ln-b { opacity: .22; transition: opacity .12s; }
+.ln.ln-focus .ln-hl { opacity: 1; }
+.ln.ln-focus .ln-e.ln-hl { stroke: #6047ff; stroke-width: 2.2; }
+.ln a { cursor: pointer; }
+.ln .ln-node:focus { outline: none; }
+.ln .ln-node:focus-visible rect { stroke: #6047ff; stroke-width: 2.4; }
+.ts-filter { margin: 8px 0 24px; }
+.ts-filter input { width: 100%; max-width: 560px; font: inherit; padding: 8px 12px; border: 1px solid #a09fad; border-radius: 6px; background: transparent; color: inherit; }
+.ts-chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.ts-count { font-size: 13px; color: var(--md-default-fg-color--light); margin: 8px 0 0; }
+[data-md-color-scheme="slate"] .cfg-warn, [data-md-color-scheme="slate"] .cfg-note { background: #2a2733; color: #f2f2f5; }
+
+/* ---- Mermaid in the family colours (sequence and ER diagrams; flows and lineage are drawn with scripts/lineage.py) ---- */
+:root, [data-md-color-scheme="default"] {
+  --md-mermaid-node-bg-color: #efecff; --md-mermaid-node-fg-color: #191924;
+  --md-mermaid-label-bg-color: #ffffff; --md-mermaid-label-fg-color: #191924;
+  --md-mermaid-edge-color: #8f8e9c;
+  --md-mermaid-sequence-actor-bg-color: #efecff; --md-mermaid-sequence-actor-fg-color: #191924; --md-mermaid-sequence-actor-border-color: #6047ff;
+  --md-mermaid-sequence-actor-line-color: #a09fad; --md-mermaid-sequence-participant-bg-color: #efecff; --md-mermaid-sequence-participant-fg-color: #191924;
+  --md-mermaid-sequence-participant-border-color: #6047ff; --md-mermaid-sequence-message-bg-color: #ffffff; --md-mermaid-sequence-message-fg-color: #191924;
+  --md-mermaid-sequence-message-line-color: #8f8e9c; --md-mermaid-sequence-note-bg-color: #fcf1c9; --md-mermaid-sequence-note-fg-color: #191924;
+  --md-mermaid-sequence-note-border-color: #c99a12; --md-mermaid-sequence-loop-bg-color: #f7f7fa; --md-mermaid-sequence-loop-fg-color: #191924;
+  --md-mermaid-sequence-loop-border-color: #a09fad; --md-mermaid-sequence-label-bg-color: #6047ff; --md-mermaid-sequence-label-fg-color: #ffffff;
+}
+[data-md-color-scheme="slate"] {
+  --md-mermaid-node-bg-color: #262046; --md-mermaid-node-fg-color: #f2f2f5;
+  --md-mermaid-label-bg-color: #16151c; --md-mermaid-label-fg-color: #f2f2f5;
+  --md-mermaid-edge-color: #8f8e9c;
+  --md-mermaid-sequence-actor-bg-color: #262046; --md-mermaid-sequence-actor-fg-color: #f2f2f5; --md-mermaid-sequence-actor-border-color: #8b7bff;
+  --md-mermaid-sequence-actor-line-color: #5b5a68; --md-mermaid-sequence-participant-bg-color: #262046; --md-mermaid-sequence-participant-fg-color: #f2f2f5;
+  --md-mermaid-sequence-participant-border-color: #8b7bff; --md-mermaid-sequence-message-bg-color: #16151c; --md-mermaid-sequence-message-fg-color: #f2f2f5;
+  --md-mermaid-sequence-message-line-color: #b4b3c0; --md-mermaid-sequence-note-bg-color: #3a3215; --md-mermaid-sequence-note-fg-color: #f2f2f5;
+  --md-mermaid-sequence-note-border-color: #c99a12; --md-mermaid-sequence-loop-bg-color: #1f1e27; --md-mermaid-sequence-loop-fg-color: #f2f2f5;
+  --md-mermaid-sequence-loop-border-color: #5b5a68; --md-mermaid-sequence-label-bg-color: #8b7bff; --md-mermaid-sequence-label-fg-color: #16151c;
+}

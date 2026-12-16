@@ -1,15 +1,15 @@
-<section class="workshop-hero" markdown>
-<span class="eyebrow">Transform Path</span>
-<h1>dbt Reference Implementation</h1>
-<p>SQL-first transformations through Presto, with automatic lineage tracking and data quality tests.</p>
-</section>
+# dbt Reference Implementation
+
+Step 3 of 9: Transform it. Raw data is hard to trust, so we clean it in three small steps: bronze keeps an untouched copy, silver fixes names and types, gold adds the numbers a manager asks for. [dbt](https://docs.getdbt.com/) runs these steps as plain SQL files against the Presto engine of [watsonx.data](https://www.ibm.com/docs/en/watsonx/watsonxdata), and checks the result with tests. This page shows how to run it, what a model looks like and what each dbt phase does. You need the raw tables from the previous step; the next step looks at the tables you now have.
+
+The settings used on this page live in `.env`; the complete file is in the [Full .env example](../configure.md#full-env-example).
 
 ## Overview
 
 The dbt path is the reference implementation for transforming Medallion manufacturing data through the medallion layers. It uses SQL models compiled and executed against the watsonx.data Presto engine.
 
 <div class="workshop-path" markdown>
-**Why dbt?** For SQL-based transformations, dbt provides an auditable, testable analytics workflow with automatic documentation generation and lineage tracking via OpenLineage.
+**Why dbt?** For SQL-based transformations, dbt provides an auditable, testable analytics workflow with automatic documentation generation and lineage tracking via [OpenLineage](https://openlineage.io/docs/).
 </div>
 
 ## Running dbt
@@ -37,14 +37,14 @@ bin/demo dbt docs generate
 
 ## Model Structure
 
-```
+```text
 01-dbt/models/
-├── bronze/                    # Type-casting, add audit columns
+├── bronze/                    # Raw copy, add audit columns
 │   ├── bronze_sources.yml     # Source definitions
 │   ├── bronze_sap_production_orders.sql
 │   ├── bronze_sap_operations.sql
 │   ├── bronze_babtec_complaints.sql
-│   └── bronze_component_state.sql
+│   └── bronze_opcua_component_states.sql
 ├── silver/                    # Business logic, derived columns
 │   ├── silver_sap_production_orders.sql
 │   ├── silver_babtec_complaints.sql
@@ -57,104 +57,37 @@ bin/demo dbt docs generate
 
 ## Bronze Layer
 
-Bronze models type-cast raw columns and add audit metadata:
+Bronze models copy the raw table as it is and add three audit columns. There is no business logic and no type casting: the columns keep their German source names. This is the whole model for the machine states (file `01-dbt/models/bronze/bronze_opcua_component_states.sql`):
 
-```sql
--- bronze_sap_production_orders.sql
-{{
-    config(
-        materialized='table',
-        properties={"format": "'PARQUET'"}
-    )
-}}
-
-SELECT
-    CAST(order_id AS VARCHAR) AS order_id,
-    CAST(material_number AS VARCHAR) AS material_number,
-    CAST(planned_quantity AS INTEGER) AS planned_quantity,
-    CAST(actual_quantity AS INTEGER) AS actual_quantity,
-    -- Audit columns
-    CURRENT_TIMESTAMP AS _ingested_at,
-    '{{ invocation_id }}' AS _ingest_batch_id
-FROM {{ source('raw', 'raw_sap_production_orders') }}
+```sql title="01-dbt/models/bronze/bronze_opcua_component_states.sql"
+--8<-- "01-dbt/models/bronze/bronze_opcua_component_states.sql"
 ```
 
 ## Silver Layer
 
-Silver models apply business logic and derive calculated columns:
+Silver models translate the names to English, cast the types and derive calculated columns such as scrap rates and delivery delays. The start of the production-order model, with its settings and the source it reads (full file: `01-dbt/models/silver/silver_sap_production_orders.sql`):
 
-```sql
--- silver_sap_production_orders.sql
-{{
-    config(
-        materialized='table',
-        properties={"format": "'PARQUET'"}
-    )
-}}
-
-SELECT
-    order_id,
-    material_number,
-    planned_quantity,
-    actual_quantity,
-    -- Derived: scrap calculation
-    CASE
-        WHEN planned_quantity > 0
-        THEN ROUND((planned_quantity - actual_quantity) * 100.0 / planned_quantity, 2)
-        ELSE 0
-    END AS scrap_rate_percent,
-    -- Derived: delivery delay
-    DATE_DIFF('day', planned_finish_date, actual_finish_date) AS delivery_delay_days,
-    -- Audit
-    CURRENT_TIMESTAMP AS _transformed_at
-FROM {{ ref('bronze_sap_production_orders') }}
+```sql title="01-dbt/models/silver/silver_sap_production_orders.sql (lines 1 to 40)"
+--8<-- "01-dbt/models/silver/silver_sap_production_orders.sql:1:40"
 ```
 
 ## Gold Layer
 
-Gold models create aggregated KPIs and denormalized marts:
+Gold models aggregate silver into the marts the dashboards read. Two are views and one is a table: each model sets its own `materialized`, which wins over the `WXD_GOLD_MATERIALIZED` folder default. The start of the quality KPI table (full file: `01-dbt/models/gold/gold_production_quality_kpi.sql`):
 
-```sql
--- gold_production_quality_kpi.sql
-{{
-    config(
-        materialized="{{ env_var('WXD_GOLD_MATERIALIZED', 'view') }}"
-    )
-}}
-
-SELECT
-    DATE_TRUNC('day', order_date) AS production_date,
-    COUNT(DISTINCT order_id) AS total_orders,
-    SUM(actual_quantity) AS total_produced,
-    AVG(scrap_rate_percent) AS avg_scrap_rate,
-    COUNT(CASE WHEN delivery_delay_days > 0 THEN 1 END) AS late_orders,
-    CURRENT_TIMESTAMP AS _computed_at
-FROM {{ ref('silver_sap_production_orders') }}
-GROUP BY DATE_TRUNC('day', order_date)
+```sql title="01-dbt/models/gold/gold_production_quality_kpi.sql (lines 1 to 40)"
+--8<-- "01-dbt/models/gold/gold_production_quality_kpi.sql:1:40"
 ```
 
 ## Data Quality Tests
 
-Tests are defined in `schema.yml` files:
+Tests are declared in the `schema.yml` file next to the models, under the column they check. The first column of the silver model above looks like this (file `01-dbt/models/silver/schema.yml`):
 
-```yaml
-# models/silver/schema.yml
-models:
-  - name: silver_sap_production_orders
-    columns:
-      - name: order_id
-        tests:
-          - unique
-          - not_null
-      - name: scrap_rate_percent
-        tests:
-          - not_null
-          - dbt_utils.accepted_range:
-              min_value: 0
-              max_value: 100
+```yaml title="01-dbt/models/silver/schema.yml (lines 1 to 20)"
+--8<-- "01-dbt/models/silver/schema.yml:1:20"
 ```
 
-Run tests:
+Run the tests:
 
 ```bash
 bin/demo dbt test
@@ -166,15 +99,7 @@ bin/demo dbt test --select silver_sap_production_orders
 `bin/demo dbt <command>` runs one of five phases. They build on each other, and
 knowing which one you are in explains most confusing output.
 
-```mermaid
-flowchart LR
-    P["<b>parse</b><br/>read YAML + SQL<br/>build the DAG"]
-    C["<b>compile</b><br/>resolve ref/source<br/>to real table names"]
-    R["<b>run</b><br/>execute against<br/>Presto"]
-    T["<b>test</b><br/>assert the result<br/>is trustworthy"]
-    D["<b>docs generate</b><br/>query the live catalog<br/>for real column types"]
-    P --> C --> R --> T --> D
-```
+--8<-- "docs/snippets/dbt-phases.html"
 
 | Phase | Command | Touches Presto? | Produces |
 |---|---|---|---|
@@ -196,22 +121,22 @@ Presto and writes `catalog.json` — the real, live column names, types and
 statistics of every table, as opposed to `manifest.json`, which only holds what
 the project *declares*.
 
-That distinction matters because `catalog.json` is what OpenMetadata Pass 2
+That distinction matters because `catalog.json` is what [OpenMetadata](https://docs.open-metadata.org/) Pass 2
 ingests (`docker/openmetadata/ingestion/dbt-ingestion.yaml`). Skip it and the
 catalog shows models with no columns. This is why `bin/demo om-ingest` is
 documented as needing `dbt docs generate` first.
 
 ## Testing
 
-87 tests run against this project: 85 generic and 2 singular.
+The project uses four kinds of generic tests (declared in the `schema.yml` files) and two singular tests (SQL files in `01-dbt/tests/`). The exact number changes with the models; `bin/demo dbt test` prints the current count.
 
-| Kind | Count | What it asserts |
-|---|---|---|
-| `not_null` | 70 | The column is populated on every row |
-| `accepted_values` | 7 | A code column only holds values from a known set |
-| `unique` | 6 | The declared grain really is unique |
-| `relationships` | 2 | Every foreign key resolves to a parent row |
-| singular | 2 | Whole-query assertions, in `01-dbt/tests/*.sql` |
+| Kind | What it asserts |
+|---|---|
+| `not_null` | The column is populated on every row |
+| `accepted_values` | A code column only holds values from a known set |
+| `unique` | The declared grain really is unique |
+| `relationships` | Every foreign key resolves to a parent row |
+| singular | Whole-query assertions, in `01-dbt/tests/*.sql` |
 
 A generic test is declared in YAML next to the column; a singular test is a SQL
 file that must return **zero rows** to pass.
@@ -230,7 +155,7 @@ before their start, and it is the *scheduled* dates that are mostly wrong
 (18,682) rather than the actual ones (3,031). Failing the build on a known
 source defect would block every run forever and teach the team to ignore the
 suite. Warning keeps the number visible and the pipeline moving. The same
-expectation is registered in IKC as the governance rule **Operation Date
+expectation is registered in [IKC](https://www.ibm.com/docs/en/software-hub/5.3.x?topic=services-knowledge-catalog) as the governance rule **Operation Date
 Window**, so it is documented for a governance audience as well as enforced
 technically.
 
@@ -243,7 +168,7 @@ Two declaration-only features. Neither runs SQL; both add meaning to the DAG.
 
 ### Exposures (4)
 
-An exposure declares a **downstream consumer** — here, the Metabase dashboards.
+An exposure declares a **downstream consumer** — here, the [Metabase](https://www.metabase.com/docs/latest/) dashboards.
 Declaring them puts the dashboards into the dbt DAG, so `dbt ls --select
 +exposure:*` answers "which models does that board depend on?" and, in reverse,
 tells you what breaks if you change a Gold model.
@@ -276,14 +201,7 @@ a successful `dbt run` or `dbt build`, `scripts/setup/dbt_env.sh` fires
 `scripts/lineage/emit_openlineage.py`, which reads the run artifacts and POSTs
 OpenLineage events.
 
-```mermaid
-flowchart LR
-    RUN["dbt run"] --> ART["run_results.json<br/>manifest.json"]
-    ART --> EMIT["emit_openlineage.py<br/>(Hook 1)"]
-    EMIT --> MQ["Marquez API<br/>localhost:5020"]
-    MQ --> UI["Marquez UI<br/>localhost:3002"]
-    ART -.->|"OM_AUTO_INGEST=1"| OM["OpenMetadata<br/>Pass 2"]
-```
+--8<-- "docs/snippets/dbt-hooks.html"
 
 The events come from the **artifacts, not from Presto** — which is why lineage
 appears even for models that read views, and why a failed run emits nothing.
@@ -308,7 +226,7 @@ OPENLINEAGE_NAMESPACE=dbt_lh
     `presto://` dataset namespace for Marquez and Manta. `emit_openlineage.py` checks the
     installed library and only patches the `Adapter` enum at runtime when it lacks that
     support. If neither applies, emission fails with an unknown-adapter error and the run
-    still succeeds — lineage is non-fatal by design, so check Marquez rather than assuming
+    still succeeds — lineage is non-fatal by design, so check [Marquez](https://marquezproject.ai/docs/quickstart) rather than assuming
     a green run means lineage landed.
 
 ### dbt and Spark emit to different Marquez instances
@@ -320,7 +238,7 @@ This trips people up, so it is worth stating plainly:
 | **dbt** | your workstation | **local** Docker Marquez, `localhost:5020` (UI `:3002`) |
 | **Spark** | inside `cpd-instance` | **OCP** Marquez, `marquez.cpd-instance.svc.cluster.local:5000` |
 
-A Spark executor pod cannot reach `localhost` on your laptop, so
+A [Spark](https://spark.apache.org/docs/latest/) executor pod cannot reach `localhost` on your laptop, so
 `scripts/spark/submit_job.py` substitutes the in-cluster service URL
 automatically. Set `OPENLINEAGE_SPARK_URL` to make the split explicit. Looking
 for Spark jobs in the local Marquez and finding none is expected — they are in
@@ -342,7 +260,7 @@ Combined with exposures, that answers the two questions a change review needs:
 ## Best Practices
 
 1. **Always use the wrapper**: `bin/demo dbt` loads `.env` and sets the project directory
-2. **PARQUET only**: All Iceberg tables must use `properties={"format": "'PARQUET'"}`
+2. **PARQUET only**: All [Iceberg](https://iceberg.apache.org/docs/latest/) tables must use `properties={"format": "'PARQUET'"}`
 3. **Single thread**: Use `--threads 1` on the shared CPD cluster to avoid resource contention
 4. **Test early**: Run `bin/demo dbt test` after each layer to catch issues early
 
@@ -381,3 +299,9 @@ bin/demo reset --keep-remote --keep-docker   # local cleanup only
 bin/demo setup
 bin/demo dbt run --full-refresh
 ```
+
+Product documentation: [IBM Manta Data Lineage](https://www.ibm.com/docs/en/manta-data-lineage).
+
+---
+
+Back: [Bring it in](../architecture/data-flow.md) · Next: [The tables you get](../architecture/data-model.md)

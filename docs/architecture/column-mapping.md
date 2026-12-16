@@ -9,17 +9,7 @@ than described.
 
 ## The shape of the change
 
-```mermaid
-flowchart LR
-    R["<b>Raw</b><br/>23 columns<br/>German names<br/>dates as varchar"]
-    B["<b>Bronze</b><br/>21 columns<br/>German names kept<br/>+3 audit columns"]
-    S["<b>Silver</b><br/>27 columns<br/>English names<br/>typed + 5 derived"]
-    G["<b>Gold</b><br/>19 columns<br/>aggregated<br/>1 row per plant/month/type"]
-
-    R -->|"drop 2 unused<br/>add audit trail"| B
-    B -->|"translate, cast,<br/>derive"| S
-    S -->|"GROUP BY<br/>plant, month, type"| G
-```
+--8<-- "docs/snippets/column-layers.html"
 
 Row counts move `5552 → 5552 → 5552 → 240`. Bronze and Silver are row-preserving
 by design; only Gold aggregates.
@@ -150,20 +140,7 @@ Five audit columns carry the answer to "where did this row come from, and when?"
 They are the reason a wrong number can be traced to a file rather than argued
 about.
 
-```mermaid
-flowchart LR
-    subgraph BR["Bronze"]
-        M1["_ingested_at<br/>_source_file<br/>_ingest_batch_id"]
-    end
-    subgraph SI["Silver"]
-        M2["_ingested_at<br/>_source_file<br/>_ingest_batch_id<br/><b>_transformed_at</b>"]
-    end
-    subgraph GO["Gold"]
-        M3["<b>_computed_at</b>"]
-    end
-    M1 -->|"passed through<br/>unchanged"| M2
-    M2 -->|"row lineage ends<br/>at aggregation"| M3
-```
+--8<-- "docs/snippets/metadata-columns.html"
 
 | Column | Added at | Type | Meaning |
 |---|---|---|---|
@@ -215,3 +192,5 @@ bin/demo dbt docs generate # refresh catalog.json from the live tables
 ```sql
 DESCRIBE iceberg_data.dbt_lh_03_silver.silver_sap_production_orders;
 ```
+
+Product documentation: [dbt](https://docs.getdbt.com/).

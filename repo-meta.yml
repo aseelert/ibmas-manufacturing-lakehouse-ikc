@@ -1,0 +1,8 @@
+title: Manufacturing Lakehouse
+brand: Manufacturing Lakehouse
+headline: CSV to governed gold tables on watsonx.data, with dbt, Spark or Kafka and IBM Knowledge Catalog.
+description: "A manufacturing lakehouse on IBM watsonx.data. One command takes four source files through raw, bronze, silver and gold Iceberg tables. Build them with dbt, Spark or Kafka, then govern them in IBM Knowledge Catalog and report in Metabase. Runs against IBM Cloud Pak for Data 5.3."
+homepage: https://aseelert.github.io/ibmas-manufacturing-lakehouse-ikc/
+topics: [watsonx-data, ibm-knowledge-catalog, cloud-pak-for-data, lakehouse, medallion-architecture, apache-iceberg, dbt, apache-spark, apache-kafka, openlineage, metabase, data-governance]
+chips: [dbt, Spark, Kafka, IBM Knowledge Catalog]
+footer: IBM watsonx.data and Cloud Pak for Data 5.3

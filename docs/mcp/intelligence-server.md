@@ -1,10 +1,11 @@
 # The intelligence MCP server
 
-`ibm-watsonx-data-intelligence-mcp-server` — IBM's own package, 87 tools over
-IBM Knowledge Catalog / watsonx.data Intelligence.
+`ibm-watsonx-data-intelligence-mcp-server` is IBM's own package with 87 tools over [IBM Knowledge Catalog](https://www.ibm.com/docs/en/software-hub/5.3.x?topic=services-knowledge-catalog) and [watsonx.data](https://www.ibm.com/docs/en/watsonx/watsonxdata) Intelligence. This page says how it is set up here, what it can do and which patches it needs. It is for readers who want an AI assistant to work with the catalog. Install it with the steps in [Installation and setup](../mcp/installation.md); the results of every tool call are on [Verification results](../mcp/verification.md).
 
-```
-server name   ibm-watsonx-data-intelligence-chemnitz
+The settings used on this page live in `.env`; the complete file is in the [Full .env example](../configure.md#full-env-example).
+
+```text
+server name   ibm-watsonx-data-intelligence-example
 serverInfo    WXDI MCP Server 1.0.0   (package version 1.4.0)
 protocol      MCP 2024-11-05, stdio JSON-RPC 2.0
 runtime       .venv-intelligence, Python 3.12
@@ -40,7 +41,7 @@ client config.
 |---|---|
 | `WXD_CPD_HOST` | `DI_SERVICE_URL` (with `https://` prepended if bare) |
 | `WXD_API_KEY` | `DI_APIKEY` |
-| `WXD_CPD_USERNAME` | `DI_USERNAME` (default `cpadmin`) |
+| `WXD_CPD_USERNAME` | `DI_USERNAME` (default `<cpd-admin-user>`) |
 | `WXD_SSL_VERIFY` | `SSL_CONFIG_CA_BUNDLE_PATH`, with `SSL_CONFIG_MODE=custom_ca_bundle` |
 | — | `DI_ENV_MODE=CPD`, `DI_CONTEXT=cpd` |
 
@@ -77,7 +78,6 @@ The patch installs a shim that accepts both call styles:
 ```python
 from mcp import MCPError as _MCPError
 
-
 def McpError(*args, **kwargs):
     """Accept the old McpError(ErrorData(...)) call style and the new signature."""
     if len(args) == 1 and not kwargs and hasattr(args[0], "code"):
@@ -97,7 +97,7 @@ In `mcp` 2.x, `InitializeRequestParams` fields are snake_case with camelCase
 The blast radius is wide, because `supports_rich_text_format()` is called by
 every tool that formats output:
 
-```
+```text
 list_business_terms_by_search_term  →  'InitializeRequestParams' object has no attribute 'clientInfo'
 list_data_classes_by_search_term    →  'InitializeRequestParams' object has no attribute 'clientInfo'
 get_my_workflow_inbox_tasks         →  'InitializeRequestParams' object has no attribute 'clientInfo'
@@ -114,13 +114,13 @@ The middleware routes both pydantic's `ValidationError` and fastmcp's — which
 are unrelated classes — into a handler that calls `error.errors()`. So *any*
 bad tool argument surfaced as:
 
-```
+```text
 'ValidationError' object has no attribute 'errors'
 ```
 
 An agent that mistypes a parameter gets no idea which one. After the patch:
 
-```
+```text
 -32602  Parameter validation failed: 1 validation error for call[search_user_groups_roles]
         search_type
           Input should be 'user', 'group' or 'role' [type=literal_error, input_value='roles']
@@ -187,3 +187,5 @@ a good first call when authoring a protection rule.
   `search_governance_artifacts` for published artifacts.
 - **Names work in place of IDs** for containers, projects and assets, which is
   what makes these tools usable from a prompt at all.
+
+Product documentation: [IBM Manta Data Lineage](https://www.ibm.com/docs/en/manta-data-lineage), [OpenLineage](https://openlineage.io/docs/).

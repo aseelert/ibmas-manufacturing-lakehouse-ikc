@@ -5,6 +5,8 @@ pure standard library and runs on whatever `python3` is on `PATH`; the
 intelligence server needs Python 3.12 exactly and pulls a dependency tree that
 conflicts with the main `.venv`.
 
+The settings used on this page live in `.env`; the complete file is in the [Full .env example](../configure.md#full-env-example).
+
 ---
 
 ## Prerequisites
@@ -52,7 +54,7 @@ Idempotent; safe to re-run. It:
 
 Expected output:
 
-```
+```text
 ==> Applying McpError compatibility patch (mcp>=2.x rename + constructor change)...
     patched: McpError shim accepts ErrorData and (code, message)
 ==> Applying client_params compatibility patch (mcp>=2.x renamed clientInfo/protocolVersion)...
@@ -68,7 +70,7 @@ Expected output:
 
 Versions this was verified against:
 
-```
+```text
 ibm-watsonx-data-intelligence-mcp-server==1.4.0
 mcp==2.1.1
 fastmcp==4.0.2
@@ -118,7 +120,7 @@ from the cluster.
 | Key | Used by | Purpose |
 |---|---|---|
 | `WXD_CPD_HOST` | both | CPD hostname — decides which cluster is active |
-| `WXD_CPD_USERNAME` | both | `cpadmin` (**not** `ibmlhapikey_cpadmin` — that prefix is dbt/JDBC-only) |
+| `WXD_CPD_USERNAME` | both | `<cpd-admin-user>` (**not** `ibmlhapikey_<cpd-admin-user>` — that prefix is dbt/JDBC-only) |
 | `WXD_API_KEY` | both | CPD API key → `DI_APIKEY` / `ZenApiKey` |
 | `WXD_SSL_VERIFY` | both | absolute path to `certs/watsonxdata-ca.pem` |
 | `WXD_INSTANCE_ID` | lakehouse | `AuthInstanceId` header — every `/lakehouse/api/v3` call 401s without it |
@@ -154,11 +156,11 @@ from the cluster.
 ```json
 {
   "mcpServers": {
-    "ibm-watsonx-data-intelligence-chemnitz": {
+    "ibm-watsonx-data-intelligence-example": {
       "command": "/absolute/path/to/repo/scripts/mcp/launch-mcp",
       "args": ["ibm-watsonx-data-intelligence"]
     },
-    "ibm-watsonx-data-lakehouse-chemnitz": {
+    "ibm-watsonx-data-lakehouse-example": {
       "command": "/absolute/path/to/repo/scripts/mcp/launch-mcp",
       "args": ["ibm-watsonx-data-lakehouse"]
     }
@@ -170,7 +172,7 @@ Note the empty `env` on both: credentials are **not** duplicated into the
 client config. `launch-mcp` sources `.env` itself, and the validator reads it
 directly. This is what makes them immune to credential drift.
 
-Only the `-chemnitz` pair belongs in the live file. Claude Code has no
+Only the `-example` pair belongs in the live file. Claude Code has no
 `disabled` flag — unlike Bob — so a `-toronto` or `-dach` placeholder listed
 here spawns a server that fails on every session start. Those entries sit under
 `_placeholders_not_active` in `.mcp.json.example`; move one into `mcpServers`
@@ -186,7 +188,7 @@ Same shape, plus an `alwaysAllow` array. Copy from `.bob/mcp.json.example`.
 ### Codex — `.codex/config.toml`
 
 ```toml
-[mcp_servers.ibm-watsonx-data-intelligence-chemnitz]
+[mcp_servers.ibm-watsonx-data-intelligence-example]
 command = "/bin/zsh"
 args = ["scripts/mcp/launch-mcp", "ibm-watsonx-data-intelligence"]
 cwd = "/absolute/path/to/repo"
@@ -194,7 +196,7 @@ enabled = true
 startup_timeout_sec = 30
 tool_timeout_sec = 180
 
-[mcp_servers.ibm-watsonx-data-lakehouse-chemnitz]
+[mcp_servers.ibm-watsonx-data-lakehouse-example]
 command = "/bin/zsh"
 args = ["scripts/mcp/launch-mcp", "ibm-watsonx-data-lakehouse"]
 cwd = "/absolute/path/to/repo"
@@ -217,15 +219,15 @@ bin/demo mcp-check
 Each config is printed with the client that reads it, so a file the intended
 client ignores is visible rather than silently inert:
 
-```
+```text
    .bob/mcp.json          (Bob)
    .claude/.mcp.json      (not read by Claude Code — see .mcp.json)
    .mcp.json              (Claude Code)
 ```
 
-```
- [OK] active server(s): ibm-watsonx-data-intelligence-chemnitz,
-                        ibm-watsonx-data-lakehouse-chemnitz
+```text
+ [OK] active server(s): ibm-watsonx-data-intelligence-example,
+                        ibm-watsonx-data-lakehouse-example
                         → cpd-cpd-instance.apps.cluster.example.com
       also configured, not used here: toronto
 ```
@@ -234,7 +236,7 @@ client ignores is visible rather than silently inert:
 intelligence server: Python 3.12, and all three compatibility patches present
 by marker. An unpatched venv is refused by name —
 
-```
+```text
 ERROR: .venv-intelligence is missing the 'client_params rename' patch.
        Unpatched, the server lists all 87 tools and then returns
        success:false inside 200 responses — it looks healthy and is not.
@@ -282,3 +284,5 @@ Each patch is guarded by its own marker and reports `already patched — skippin
 when it has nothing to do. If a patch reports an assertion failure after an
 upgrade, IBM has changed that source file — read the new version before
 adjusting the patch, and check whether the underlying bug is simply fixed.
+
+Product documentation: [dbt](https://docs.getdbt.com/).

@@ -1,0 +1,9 @@
+# Decisions about sensitive data in the docs (no values here). Changed with scripts/redact.py --decide.
+policy:
+  customer_names: replace
+  literals: replace
+  ip_addresses: replace
+  domains: replace
+  tokens: replace
+  emails: keep
+  passwords: keep

@@ -11,7 +11,7 @@ as one program instead of several.
 
 This exists because of a specific failure: after a reset, `bin/demo dbt run`
 finished its models in 50 seconds and then sat silently for 234 more seconds
-retrying an OpenLineage endpoint that reset had stopped. Nothing in the
+retrying an [OpenLineage](https://openlineage.io/docs/) endpoint that reset had stopped. Nothing in the
 output distinguished "still working" from "stuck," so the stall was
 indistinguishable from progress until someone timed it by hand.
 
@@ -21,7 +21,7 @@ Only two line shapes exist.
 
 **STEP** — every state transition:
 
-```
+```text
   [ingest] [1/4] ⏳ starting     raw_sap_operations             (expect ~6m40s · seeded, no history yet)
   [ingest] [1/4] ⏳ running      raw_sap_operations             (0s · expected ~6m40s · 0%)  submitted
   [ingest] [1/4] ✅ finished     raw_sap_operations             (0s · expected ~6m40s)  [OK]
@@ -29,7 +29,7 @@ Only two line shapes exist.
 
 **DETAIL** — everything a step says in between, indented one level deeper:
 
-```
+```text
       [ingest] DROP TABLE IF EXISTS iceberg_data.dbt_lh_01_raw.raw_sap_operations  [OK]
 ```
 
@@ -39,7 +39,7 @@ optional.
 
 ## The closed set of states
 
-```
+```text
 starting   the step is beginning; the estimate is shown here so an operator
            knows what to expect before waiting for it
 running    an in-progress tick, shown during a poll loop — carries elapsed,
@@ -112,7 +112,7 @@ the stream unless `DEMO_DEBUG=1`/`true`/`yes` — a `--debug`-style run adds
 more of the two line kinds that already exist rather than introducing a third,
 differently-shaped kind of output to learn.
 
-```
+```text
 DEMO_COLOR=always DEMO_TIMESTAMPS=1 DEMO_DEBUG=1 bin/demo dbt run
 ```
 
@@ -123,7 +123,7 @@ step is in its life.
 
 **On start** — what to expect, and where the number came from:
 
-```
+```text
 (expect ~6m40s · median of 5)
 (expect ~6m40s · median of 5 on another cluster)
 (expect ~6m40s · seeded, no history yet)
@@ -135,7 +135,7 @@ four provenance tags means.
 
 **On a tick** — elapsed against expected, as a percentage:
 
-```
+```text
 (2m20s · expected ~6m40s · 35%)
 ```
 
@@ -145,7 +145,7 @@ distinction is the entire point of carrying an estimate at all.
 **On finish** — elapsed against expected, plus a drift flag when the
 finished duration is far enough from the estimate to be worth a second look:
 
-```
+```text
 (6m32s · expected ~6m40s)
 (13m02s · expected ~6m40s)  ⚠ 2.0x slower than usual
 ```
@@ -257,11 +257,11 @@ icon in both ASCII and emoji mode, the column widths, and a fully assembled
 step line and detail line — and fails on any character-level disagreement.
 Run it directly, or under pytest:
 
-```
+```text
 .venv/bin/python scripts/lib/test_progress_parity.py
 ```
 
-```
+```text
   duration format      ok
   unknown duration     ok
   icon table           ok
@@ -272,3 +272,5 @@ Run it directly, or under pytest:
 
 progress.sh and progress.py agree on every case.
 ```
+
+Product documentation: [dbt](https://docs.getdbt.com/), [cpdctl](https://github.com/IBM/cpdctl).

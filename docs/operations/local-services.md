@@ -1,11 +1,13 @@
 # Local services (Docker Compose)
 
-The demo's local services — Marquez (lineage), Metabase (BI dashboards) and
-OpenMetadata (catalog ingestion) — run under **Docker Compose** with
+The demo's local services — [Marquez](https://marquezproject.ai/docs/quickstart) (lineage), [Metabase](https://www.metabase.com/docs/latest/) (BI dashboards) and
+[OpenMetadata](https://docs.open-metadata.org/) (catalog ingestion) — run under **Docker Compose** with
 **OrbStack** as the container runtime. Running any of them as an
 individually-managed container (`docker run ...`) is not supported: it
 bypasses the network they're defined on and none of the container-to-
 container addressing documented below will work.
+
+The settings used on this page live in `.env`; the complete file is in the [Full .env example](../configure.md#full-env-example).
 
 Start and stop them through `bin/demo docker up` / `bin/demo docker down`,
 not raw `docker` commands. podman works too (`DEMO_CONTAINER_CLI=podman`).
@@ -69,7 +71,7 @@ Every long-running service that something else waits on has a
 ordering uses the long form with `condition: service_healthy` (or, for the
 one-shot migration job, `condition: service_completed_successfully`):
 
-```
+```text
 marquez-db  ──health──▶  marquez-api  ──health──▶  marquez-web
 metabase-db ──health──▶  metabase     ──health──▶  metabase-provision
 om-mysql ──┐
@@ -92,8 +94,8 @@ would never satisfy that condition.
 
 ## `platform:` pins
 
-Every image except Elasticsearch is pinned to `linux/amd64` in `docker/docker-compose.yml`
-(`platform:`), the Postgres backends and the OpenMetadata images included: the OpenMetadata
+Every image except [Elasticsearch](https://www.elastic.co/docs/solutions/search) is pinned to `linux/amd64` in `docker/docker-compose.yml`
+(`platform:`), the [Postgres](https://www.postgresql.org/docs/18/) backends and the OpenMetadata images included: the OpenMetadata
 images publish no arm64 build, and without the pin OrbStack would fail to pull or silently run
 under emulation with a confusing error surface. Elasticsearch 9 ships arm64 and is deliberately
 left unpinned: under amd64 emulation it aborts at boot (`seccomp unavailable`).
@@ -137,8 +139,8 @@ exactly why no service in this stack pins one.
 
 ## Marquez inside OpenShift
 
-For Spark jobs to emit lineage from inside the cluster, `./docker/ocp/install-marquez-ocp.sh`
-installs Marquez in OpenShift (needs `helm` >= 3.10, a cluster-admin login); `scripts/spark/submit_job.py`
+For [Spark](https://spark.apache.org/docs/latest/) jobs to emit lineage from inside the cluster, `./docker/ocp/install-marquez-ocp.sh`
+installs Marquez in [OpenShift](https://docs.redhat.com/en/documentation/openshift_container_platform) (needs `helm` >= 3.10, a cluster-admin login); `scripts/spark/submit_job.py`
 substitutes the in-cluster URL itself.
 
 Marquez gets its **own namespace** (`MARQUEZ_NAMESPACE`, default `lakehouse-marquez`), never the CPD one,
@@ -158,17 +160,19 @@ delete only a namespace that carries it, so removing Marquez can never touch CPD
   `.state/stack-env-fp`), `metabase`, `metabase-provision`, `openmetadata-server` and
   `om-ingestion` are force-recreated.
 - **Loopback only.** Every published port is bound to 127.0.0.1; there is no LAN access to
-  Metabase, OpenMetadata, Airflow, Elasticsearch or Marquez.
+  Metabase, OpenMetadata, [Airflow](https://airflow.apache.org/docs/), Elasticsearch or Marquez.
 - **Metabase password.** A new stack (no `metabase-db-data` volume, no `MB_SETUP_PASSWORD` in
   `.env`) gets a random admin password, written to `.env` as `MB_SETUP_PASSWORD` after a
   backup and never written to a log; `bin/demo docker up --show-credentials` prints it (with every other login, to the terminal only), and `bin/demo docker up --show-urls` lists all endpoints with their live HTTP status (read-only, no lock). A stack
-  created by an older version keeps `admin12345`. The login e-mail is `MB_SETUP_EMAIL`
+  created earlier keeps its own password. The login e-mail is `MB_SETUP_EMAIL`
   (default `admin@admin.com`).
 - **Volumes.** `down -v` and `--rmi` delete data and are refused without `--yes` (or a typed
   `DELETE` on a terminal); `DEMO_ASSUME_YES` is not enough.
 - **Locking.** `docker up/down/restart` take the run lock like any mutating command. While
   `run-all` runs, a separate `bin/demo docker up` waits for it: use `--with docker` instead.
-- **Lineage.** dbt sends to Marquez only when it answers; a local `OPENLINEAGE_URL` with the
+- **Lineage.** [dbt](https://docs.getdbt.com/) sends to Marquez only when it answers; a local `OPENLINEAGE_URL` with the
   stack down is skipped with a warning. OpenMetadata is filled by
   `bin/demo dbt docs generate && bin/demo om-ingest`, which stops when `catalog.json` or
   `manifest.json` is missing and warns when `catalog.json` is older than `manifest.json`.
+
+Product documentation: [OpenLineage](https://openlineage.io/docs/).

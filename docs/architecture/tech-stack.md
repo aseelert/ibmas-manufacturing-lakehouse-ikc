@@ -1,6 +1,8 @@
 # Technology Stack
 
-Complete technology reference for the Medallion Lakehouse IKC project.
+This page lists every technology of the demo with its role: storage, engines, catalog and governance, BI and the tools on your workstation. It is for readers who want to know what runs where before they install or change something, and it ends with versions, security and health checks. See the [data flow](../architecture/data-flow.md) for the picture and [What you need](../requirements.md) for the setup.
+
+The settings used on this page live in `.env`; the complete file is in the [Full .env example](../configure.md#full-env-example).
 
 ## Core Technologies
 
@@ -45,14 +47,14 @@ Complete technology reference for the Medallion Lakehouse IKC project.
     - ANSI SQL compliance
     - Multiple catalog support
     
-    **Scaling**: watsonx.data console → Infrastructure → Engines → the engine named
+    **Scaling**: [watsonx.data](https://www.ibm.com/docs/en/watsonx/watsonxdata) console → Infrastructure → Engines → the engine named
     by `WXD_PRESTO_ENGINE_ID` → Resize, or the lakehouse MCP tool `scale_presto_engine`.
 
 === "Transformation"
 
     ### dbt (Data Build Tool)
-    **Version**: dbt-core 1.12 (`requirements.txt`: `>=1.12,<2.0`)  
-    **Adapter**: dbt-watsonx-presto 0.1.2 (a fork of dbt-presto over the `prestodb` client)
+    **Version**: [dbt](https://docs.getdbt.com/)-core 1.12 (`requirements.txt`: `>=1.12,<2.0`)  
+    **Adapter**: [dbt-watsonx-presto](https://github.com/IBM/dbt-watsonx-presto) 0.1.2 (a fork of dbt-presto over the `prestodb` client)
     
     **Features**:
     - SQL-based transformations
@@ -62,10 +64,10 @@ Complete technology reference for the Medallion Lakehouse IKC project.
     - Lineage tracking
     
     **Project Structure**:
-    ```
+    ```text
     01-dbt/
     ├── models/
-    │   ├── bronze/    # Type-cast raw data
+    │   ├── bronze/    # Raw copy plus audit columns
     │   ├── silver/    # Clean & enrich
     │   └── gold/      # Business metrics
     ├── tests/
@@ -83,7 +85,7 @@ Complete technology reference for the Medallion Lakehouse IKC project.
     
     !!! warning "Memory Constraints"
         Presto has 4 GB memory limit. `dbt seed` sends INSERT statements that OOM on large CSVs.
-        cpdctl uses Spark ingestion engine - same path as watsonx.data console.
+        [cpdctl](https://github.com/IBM/cpdctl) uses [Spark](https://spark.apache.org/docs/latest/) ingestion engine - same path as watsonx.data console.
     
     **Workflow**:
     ```bash
@@ -110,18 +112,18 @@ Complete technology reference for the Medallion Lakehouse IKC project.
 
 Two uses, both through the watsonx.data Spark engine: raw ingestion (cpdctl submits one Spark
 job per table) and the optional medallion job (`bin/demo spark submit --submit`, a dry run
-otherwise). The Spark job emits lineage to Manta when `OPENLINEAGE_MANTA_URL` is set, else to
-`OPENLINEAGE_SPARK_URL` (the in-cluster Marquez, a different instance from dbt's).
+otherwise). The Spark job emits lineage to [Manta](https://www.ibm.com/docs/en/manta-data-lineage) when `OPENLINEAGE_MANTA_URL` is set, else to
+`OPENLINEAGE_SPARK_URL` (the in-cluster [Marquez](https://marquezproject.ai/docs/quickstart), a different instance from dbt's).
 
 **Engine type**: use a **Java** Spark engine (`type: spark`, Spark 4.0 works). The native **Gluten**
 engine (`type: gluten`) is not usable on this cluster: its `libgluten.so` needs AVX2/BMI2/FMA and the
 workers are Xeon E7-8880 v2 CPUs (x86-64-v2), so it crashes with SIGILL. See
-[Known issues](../operations/known-issues.md#the-gluten-native-spark-engine-crashes-on-these-workers-use-a-java-engine).
+[Known issues](../troubleshooting.md).
 
 ### Lineage backends
 
-dbt sends OpenLineage events to **Manta** (`OPENLINEAGE_MANTA_URL`) and then **Marquez**
-(`OPENLINEAGE_URL`), each only when configured and reachable. **OpenMetadata** reads dbt's
+dbt sends [OpenLineage](https://openlineage.io/docs/) events to **Manta** (`OPENLINEAGE_MANTA_URL`) and then **Marquez**
+(`OPENLINEAGE_URL`), each only when configured and reachable. **[OpenMetadata](https://docs.open-metadata.org/)** reads dbt's
 `manifest.json` and `catalog.json` instead (`bin/demo om-ingest`). See
 [lineage options](../governance/lineage-options.md).
 
@@ -142,7 +144,7 @@ oc get pvc -n cpd-instance
 
 === "OpenMetadata"
 
-    **Version**: 1.3.4  
+    **Version**: 2.0.7  
     **Port**: 8595 (Docker)
     
     **Capabilities**:
@@ -155,7 +157,7 @@ oc get pvc -n cpd-instance
     **Ingestion Passes**:
     1. Service registration (Presto)
     2. dbt auto-ingest (manifest.json)
-    3. BI lineage (Metabase)
+    3. BI lineage ([Metabase](https://www.metabase.com/docs/latest/))
     4. Profiler + PII
 
 === "IBM Knowledge Catalog"
@@ -170,7 +172,7 @@ oc get pvc -n cpd-instance
     - Rules
     
     **Import Order** (critical):
-    ```
+    ```text
     01_categories.csv
     03_classifications.csv
     02_business_terms.csv
@@ -208,7 +210,7 @@ Host: $WXD_HOST
 Port: $WXD_PORT
 Catalog: iceberg_data
 Schema: dbt_lh_04_gold
-User: ibmlhapikey_cpadmin
+User: ibmlhapikey_<cpd-admin-user>
 Password: $WXD_API_KEY
 ```
 
@@ -227,7 +229,7 @@ installed on it; the workstation needs these tools:
 | **Git** | the repository | |
 
 `bin/demo preflight` reports what is missing for each stage, and `bin/demo setup` starts with a one-second
-input check. Details and the Linux bastion variant: [Installation](../getting-started/installation.md).
+input check. Details and the Linux bastion variant: [Installation](../requirements.md).
 
 ## Development Tools
 
@@ -237,7 +239,7 @@ input check. Details and the Linux bastion variant: [Installation](../getting-st
     **Virtual Environment**: `.venv/`
     
     **Key Packages**:
-    ```
+    ```text
     dbt-watsonx-presto==0.1.2
     pandas>=2.0.0
     openpyxl>=3.1.0
@@ -255,82 +257,11 @@ input check. Details and the Linux bastion variant: [Installation](../getting-st
 
 === "Docker Compose"
 
-    **Services**:
-    ```yaml
-    services:
-      marquez:
-        image: marquezproject/marquez:latest
-        ports: ["3002:3000", "5020:5000"]
-      
-      metabase:
-        image: metabase/metabase:latest
-        ports: ["3003:3000"]
-      
-      openmetadata:
-        image: openmetadata/server:1.3.4
-        ports: ["8595:8585"]
-    ```
+    The local services (Marquez, Metabase, OpenMetadata) run from `docker/docker-compose.yml`. The images and ports are listed on [Services, ports and versions](../reference.md); the details of each service are on [Local services](../operations/local-services.md).
 
 ## Architecture Diagram
 
-```mermaid
-flowchart TB
-    subgraph "Data Sources"
-        CSV[CSV Files]
-        XLSX[Excel Files]
-    end
-    
-    subgraph "Ingestion Layer"
-        CPDCTL[cpdctl CLI]
-        SPARK[Spark Engine]
-    end
-    
-    subgraph "Storage Layer"
-        MINIO[MinIO S3]
-        ICEBERG[Iceberg Tables]
-    end
-    
-    subgraph "Transformation Layer"
-        DBT[dbt Core]
-        PRESTO[Presto Engine]
-    end
-    
-    subgraph "Presentation Layer"
-        BRONZE[(Bronze Schema)]
-        SILVER[(Silver Schema)]
-        GOLD[(Gold Schema)]
-    end
-    
-    subgraph "Consumption Layer"
-        MB[Metabase BI]
-        OM[OpenMetadata]
-        MQ[Marquez]
-    end
-    
-    CSV --> CPDCTL
-    XLSX --> CPDCTL
-    CPDCTL --> SPARK
-    SPARK --> MINIO
-    MINIO --> ICEBERG
-    ICEBERG --> DBT
-    DBT --> PRESTO
-    PRESTO --> BRONZE
-    BRONZE --> SILVER
-    SILVER --> GOLD
-    GOLD --> MB
-    GOLD --> OM
-    DBT -.lineage.-> MQ
-    
-    classDef storage fill:#e1f5ff
-    classDef compute fill:#fff4e6
-    classDef data fill:#f0f0f0
-    classDef consume fill:#e6ffe6
-    
-    class MINIO,ICEBERG storage
-    class CPDCTL,SPARK,DBT,PRESTO compute
-    class BRONZE,SILVER,GOLD data
-    class MB,OM,MQ consume
-```
+--8<-- "docs/snippets/stack-layers.html"
 
 ## Version Matrix
 
@@ -341,15 +272,19 @@ flowchart TB
 | dbt-watsonx-presto | 0.1.2 | Tested |
 | openlineage-dbt | 1.54 | Tested (resolves the `watsonx_presto` profile type itself) |
 | cpdctl | 1.8.233 | Tested |
-| Presto | 0.284 | Compatible |
-| Iceberg | 1.4.x | Compatible |
-| OpenMetadata | 1.3.4 | Tested |
-| Metabase | Latest | Compatible |
-| Marquez | Latest | Compatible |
+| Presto | 0.284 | Not verified here (figure from an earlier version of this page) |
+| Iceberg | 1.4.x | Not verified here (figure from an earlier version of this page) |
+| OpenMetadata | 2.0.7 | Pinned in `docker/docker-compose.yml` |
+| Metabase | v0.64.2.5 | Pinned in `docker/docker-compose.yml` |
+| Marquez | 0.51.1 | Pinned in `docker/docker-compose.yml` |
+| Elasticsearch (OpenMetadata) | 9.3.0 | Pinned in `docker/docker-compose.yml` |
 
 ## Performance Characteristics
 
 ### Presto Limits
+
+The figures below come from the project notes and were not measured again for this rebuild.
+
 - **Memory**: 4 GB coordinator
 - **Max query**: ~5 minutes before timeout
 - **Concurrent queries**: 10-20 (depends on size)
@@ -434,3 +369,5 @@ tail -f 01-dbt/logs/dbt.log
 - [Data Flow →](data-flow.md) - See how components connect
 - [Data Model →](data-model.md) - Understand table relationships
 - [Commands Reference →](../reference/commands.md) - Learn bin/demo commands
+
+Product documentation: [Apache Iceberg](https://iceberg.apache.org/docs/latest/), [MinIO](https://min.io/docs/minio/linux/index.html), [Apache Kafka](https://kafka.apache.org/documentation/), [Schema Registry](https://docs.confluent.io/platform/current/schema-registry/index.html), [Kafka Connect](https://iceberg.apache.org/docs/latest/kafka-connect/), [IBM Knowledge Catalog](https://www.ibm.com/docs/en/software-hub/5.3.x?topic=services-knowledge-catalog), [Elasticsearch](https://www.elastic.co/docs/solutions/search), [PostgreSQL](https://www.postgresql.org/docs/18/), [Red Hat OpenShift](https://docs.redhat.com/en/documentation/openshift_container_platform).

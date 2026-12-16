@@ -1,8 +1,8 @@
 # SQL Query Reference
 
-Queries you can paste straight into the watsonx.data **Query workspace**, or any
-Presto client. Every one below was run against this lakehouse — the results
-shown are the real output, not illustrations.
+Step 9 of 9: Ask your own questions. Dashboards answer the questions somebody thought of in advance; SQL answers the rest. This page collects queries you can paste into the [watsonx.data](https://www.ibm.com/docs/en/watsonx/watsonxdata) query workspace or any Presto client, each with the question it answers, the real result and what the result means. It is the last step of the walkthrough: you now know the data, the tables, their meaning, their origin and how they are reported. Where to go next is below.
+
+The settings used on this page live in `.env`; the complete file is in the [Full .env example](../configure.md#full-env-example).
 
 Each query answers a question, and each is followed by **what you get back** and
 **what it means**, because a number without an interpretation is not an answer.
@@ -14,7 +14,7 @@ Each query answers a question, and each is followed by **what you get back** and
 | Host | `$WXD_HOST` (from `.env`) |
 | Port | `443` |
 | Catalog | `iceberg_data` |
-| User | `ibmlhapikey_cpadmin` |
+| User | `ibmlhapikey_<cpd-admin-user>` |
 | Password | `$WXD_API_KEY` |
 
 Table names are always fully qualified: `iceberg_data.dbt_lh_<NN_layer>.<table>`.
@@ -275,7 +275,7 @@ of what the Silver layer is for.
 
 ## Cross-checking the two engines
 
-The dbt and Spark paths build the same Gold marts independently. They should
+The [dbt](https://docs.getdbt.com/) and [Spark](https://spark.apache.org/docs/latest/) paths build the same Gold marts independently. They should
 agree exactly.
 
 ```sql
@@ -318,3 +318,7 @@ JOIN   iceberg_data.dbt_lh_04_gold.gold_machine_availability b ON ...;
 
 Rank or filter off a CTE instead of self-joining. `gold_production_quality_kpi`
 is a base table, so it joins to either view without trouble.
+
+---
+
+Back: [Report on it](metabase.md) · Next: [Check that it works](../verify.md) or go deeper with the [command reference](../reference/commands.md)

@@ -7,38 +7,11 @@
 
 ## The Two Lineage Paths
 
-```mermaid
-flowchart TD
-    subgraph DBT["dbt run (watsonx_presto adapter)"]
-        M1["bronze_babtec_complaints.sql"]
-        M2["silver_babtec_complaints.sql"]
-        M3["gold_complaint_analysis.sql"]
-        M4["... all 11 models"]
-    end
-
-    subgraph OL["dbt-ol — OpenLineage emitter\n(scripts/lineage/emit_openlineage.py)"]
-        OLE["watsonx_presto recognised natively\n(runtime patch on older libraries)\nBuilds RunEvent per model\nnamespace: dbt_lh"]
-    end
-
-    subgraph LIVE["Live Path — every dbt run"]
-        MQ["Marquez API  :5020\nOpenLineage collector\nPersists jobs + datasets + runs"]
-        MQW["Marquez Web  :3002\nLineage graph browser"]
-    end
-
-    subgraph BATCH["Batch Path — run after dbt docs generate"]
-        OMI["run-ingestion.sh\nPass 1+1b: table discovery + column seed\nPass 2: BI lineage\nPass 3: profiler + PII\nPass 4: dbt artifact lineage"]
-        OMS["OpenMetadata  :8595\nColumn-level lineage\nModel descriptions + tags"]
-    end
-
-    DBT --> OL
-    OL -->|POST /api/v1/lineage\ndirect to Marquez :5020| MQ
-    MQ --> MQW
-    OMI --> OMS
-```
+--8<-- "docs/snippets/dbt-lineage-paths.html"
 
 !!! note "Why OpenMetadata is batch-only"
-    OpenMetadata has no live OpenLineage HTTP endpoint. It ingests via Airflow
-    DAGs that pull from sources. The live path goes directly to Marquez (and to Manta
+    OpenMetadata has no live [OpenLineage](https://openlineage.io/docs/) HTTP endpoint. It ingests via [Airflow](https://airflow.apache.org/docs/)
+    DAGs that pull from sources. The live path goes directly to [Marquez](https://marquezproject.ai/docs/quickstart) (and to [Manta](https://www.ibm.com/docs/en/manta-data-lineage)
     when configured); OM gets a consistent snapshot from `bin/demo om-ingest` (it runs
     `run-ingestion.sh`) after `bin/demo dbt docs generate`.
 
@@ -63,7 +36,7 @@ patches it at runtime and skips the patch automatically when it is not needed:
 ```python
 # Native: the library resolves type "watsonx_presto" itself -> patch skipped
 # Fallback patch: add WATSONX_PRESTO to the Adapter enum
-# Namespace either way: presto://presto653-cpd.apps.cluster.org:443
+# Namespace either way: presto://presto-01-cpd.apps.cluster.example.com:443
 ```
 
 For each model that ran, it emits two events:
@@ -84,13 +57,13 @@ For each model that ran, it emits two events:
   },
   "inputs": [
     {
-      "namespace": "presto://presto653-cpd.apps.cluster.org:443",
+      "namespace": "presto://presto-01-cpd.apps.cluster.example.com:443",
       "name": "iceberg_data.dbt_lh_02_bronze.bronze_babtec_complaints"
     }
   ],
   "outputs": [
     {
-      "namespace": "presto://presto653-cpd.apps.cluster.org:443",
+      "namespace": "presto://presto-01-cpd.apps.cluster.example.com:443",
       "name": "iceberg_data.dbt_lh_03_silver.silver_babtec_complaints",
       "facets": {
         "rowCount": { "rowCount": 2329 },
@@ -109,28 +82,22 @@ For each model that ran, it emits two events:
 
 All lineage lands in namespace **`dbt_lh`** (set via `OPENLINEAGE_NAMESPACE`).
 
-After a full `dbt run` the Marquez **DataOps** dashboard shows the complete event history:
+After a full `dbt run` the Marquez **DataOps** dashboard (<http://localhost:3002>) shows the event history of the
+namespace. Each model run emits a START and a COMPLETE event, so every [dbt](https://docs.getdbt.com/) model job appears as `COMPLETED`.
+(No screenshot is shown here: the earlier one carried a customer name and the old namespace. Exact counts are not
+verified for the current version; open the dashboard to see yours.)
 
-![Marquez DataOps dashboard in dark theme. Header shows 198 EVENTS badge. Top-right stats: DATASETS 16, SOURCES 2, JOBS 26. The main chart shows a large spike of lineage events. Jobs section below lists: dbt-run-lakehouse_demo (COMPLETED, created Sep 01 2026 11:28am, last run 10ms), dbt-run-lakehouse_demo.iceberg_data.dbt_lh_03_silver.lakehouse_demo.silv... (COMPLETED, created Sep 01 2026 02:01pm), dbt-run-...dbt_lh_02_bronze.lakehouse_demo.bron... (COMPLETED ×2). All show namespace lakehouse_demo, type BATCH.](../assets/marquez-dataops.png)
-
-/// caption
-**Marquez DataOps** — namespace `dbt_lh` after one complete `dbt run`.
-**198 events** · **16 datasets** · **2 sources** · **26 jobs** — all `COMPLETED`.
-The event spike corresponds to the 12 model runs emitting START + COMPLETE events each (= 24 events)
-plus the project-level job wrapper.
-///
-
-!!! info "Reading the Marquez DataOps numbers"
-    | Counter | Value | What it means |
-    |---|---|---|
-    | **Events** | 198 | Total OpenLineage `RunEvent` objects stored across all runs |
-    | **Datasets** | 16 | Distinct Iceberg table URIs seen as inputs/outputs (`raw` + `bronze` + `silver` + `gold`) |
-    | **Sources** | 2 | Distinct source namespaces (`lakehouse_demo` + the dataset namespace — `presto://presto653-...` now; runs before native support show `trino://`, as in the screenshot) |
-    | **Jobs** | 26 | Distinct dbt model jobs tracked (12 models + project-level wrappers + prior runs) |
+!!! info "Reading the Marquez DataOps counters"
+    | Counter | What it means |
+    |---|---|
+    | **Events** | Total OpenLineage `RunEvent` objects stored across all runs |
+    | **Datasets** | Distinct Iceberg table URIs seen as inputs or outputs (`raw`, `bronze`, `silver`, `gold`) |
+    | **Sources** | Distinct source namespaces (the dataset namespace is `presto://<host>:<port>`; runs from before native support show `trino://`) |
+    | **Jobs** | Distinct dbt model jobs tracked, with the project-level wrappers and earlier runs |
 
 Marquez creates one **Job** per dbt model run:
 
-```
+```text
 dbt-run-lakehouse_demo                           ← the dbt project wrapper job
 dbt-run-lakehouse_demo.iceberg_data.dbt_lh_02_bronze.bronze_babtec_complaints
 dbt-run-lakehouse_demo.iceberg_data.dbt_lh_03_silver.silver_babtec_complaints
@@ -142,26 +109,7 @@ dbt-run-lakehouse_demo.iceberg_data.dbt_lh_04_gold.gold_complaint_analysis
 
 For each job, Marquez tracks:
 
-```mermaid
-flowchart LR
-    DS_RAW["Dataset\niceberg_data.dbt_lh_01_raw\n.raw_babtec_complaints"]
-    DS_B["Dataset\niceberg_data.dbt_lh_02_bronze\n.bronze_babtec_complaints"]
-    DS_S["Dataset\niceberg_data.dbt_lh_03_silver\n.silver_babtec_complaints"]
-    DS_G["Dataset\niceberg_data.dbt_lh_04_gold\n.gold_complaint_analysis"]
-    DS_O["Dataset\niceberg_data.dbt_lh_03_silver\n.silver_sap_production_orders"]
-
-    J1["Job: bronze_babtec_complaints"]
-    J2["Job: silver_babtec_complaints"]
-    J3["Job: gold_complaint_analysis"]
-
-    DS_RAW -->|input| J1
-    J1 -->|output| DS_B
-    DS_B -->|input| J2
-    J2 -->|output| DS_S
-    DS_S -->|input| J3
-    DS_O -->|input| J3
-    J3 -->|output| DS_G
-```
+--8<-- "docs/snippets/marquez-graph.html"
 
 ### Exploring in Marquez Web
 
@@ -251,7 +199,7 @@ After `run-ingestion.sh` completes, OpenMetadata has:
 - dbt tags: `bronze`, `silver`, `gold`, `babtec`, `sap`, `quality`, `opcua`, `oee`
 - Column-level lineage:
 
-```
+```text
 bronze_babtec_complaints.FAUF
   └→ silver_babtec_complaints.order_number
        └→ gold_complaint_analysis.order_number
@@ -263,88 +211,18 @@ bronze_opcua_component_states.operating_state_short
 
 ### OpenMetadata configuration files
 
-=== "metadata-ingestion.yaml (Pass 1 — service register)"
+The two ingestion passes are described by two files in the repository. Placeholders such as `__WXD_HOST__` are filled in by `docker/openmetadata/ingestion/run-ingestion.sh` when it runs. The files are shown as they are, so they cannot drift from what runs.
 
-    ```yaml
-    source:
-      type: presto
-      serviceName: lakehouse-watsonxdata-presto
-      serviceConnection:
-        config:
-          type: Presto
-          hostPort: __WXD_HOST__:__WXD_PORT__
-          catalog: __WXD_CATALOG__        # iceberg_data
-          username: __WXD_USER__
-          password: __WXD_API_KEY__
-          connectionArguments:
-            protocol: https
-            requests_kwargs:
-              verify: __WXD_CA_PEM__
-      sourceConfig:
-        config:
-          type: DatabaseMetadata
-          markDeletedTables: false
-          includeTables: true
-          includeViews: true
-          schemaFilterPattern:
-            includes:
-              - "^dbt_lh_01_raw$"
-              - "^dbt_lh_02_bronze$"
-              - "^dbt_lh_03_silver$"
-              - "^dbt_lh_04_gold$"
-    sink:
-      type: metadata-rest
-      config: {}
-    workflowConfig:
-      openMetadataServerConfig:
-        hostPort: http://openmetadata-server:8585/api
-        authProvider: openmetadata
-        securityConfig:
-          jwtToken: __JWT_TOKEN__
+=== "metadata-ingestion.yaml (Pass 1: service register)"
+
+    ```yaml title="docker/openmetadata/ingestion/metadata-ingestion.yaml"
+    --8<-- "docker/openmetadata/ingestion/metadata-ingestion.yaml"
     ```
 
-=== "dbt-ingestion.yaml (Pass 2 — canonical auto-ingest)"
+=== "dbt-ingestion.yaml (Pass 2: dbt artifacts)"
 
-    ```yaml
-    source:
-      type: dbt
-      serviceName: lakehouse-watsonxdata-presto
-      serviceConnection:
-        config:
-          type: Presto
-          hostPort: __WXD_HOST__:__WXD_PORT__
-          catalog: __WXD_CATALOG__
-          username: __WXD_USER__
-          password: __WXD_API_KEY__
-          connectionArguments:
-            protocol: https
-            requests_kwargs:
-              verify: __WXD_CA_PEM__
-      sourceConfig:
-        config:
-          type: DBT
-          dbtConfigSource:
-            dbtConfigType: local
-            dbtCatalogFilePath:    __DBT_ARTIFACT_DIR__/catalog.json
-            dbtManifestFilePath:   __DBT_ARTIFACT_DIR__/manifest.json
-            # dbtRunResultsFilePath omitted: dbt 1.9 generates schema v6 but
-            # dbt_artifacts_parser in OM 1.3.4 only supports up to v5 — omitting
-            # avoids ValueError at parse time; lineage still works without it.
-          dbtUpdateDescriptions: true
-          includeTags: true
-          dbtClassificationName: dbtTags
-          schemaFilterPattern:
-            includes:
-              - "^dbt_lh_.*"
-    sink:
-      type: metadata-rest
-      config: {}
-    workflowConfig:
-      openMetadataServerConfig:
-        hostPort: http://openmetadata-server:8585/api
-        authProvider: openmetadata
-        securityConfig:
-          jwtToken: __JWT_TOKEN__
+    ```yaml title="docker/openmetadata/ingestion/dbt-ingestion.yaml"
+    --8<-- "docker/openmetadata/ingestion/dbt-ingestion.yaml"
     ```
 
 ---
@@ -361,3 +239,5 @@ bronze_opcua_component_states.operating_state_short
 | **Model descriptions** | | From schema.yml |
 | **dbt tags** | | From schema.yml |
 | **Best for** | Operations: "did this run succeed? when?" | Discovery: "what does this column mean?" |
+
+Product documentation: [IBM watsonx.data](https://www.ibm.com/docs/en/watsonx/watsonxdata), [Apache Iceberg](https://iceberg.apache.org/docs/latest/), [Metabase](https://www.metabase.com/docs/latest/).

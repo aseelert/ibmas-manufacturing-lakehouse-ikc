@@ -1,6 +1,8 @@
 # Environment Variables
 
-Complete reference for all environment variables used in the Medallion Lakehouse demo.
+This page describes the environment variables of the demo one by one: what each does, its default and when to change it. It is for readers who need more than the generated tables on [Configure](../configure.md), for example the meaning of a variable that `bin/demo setup` fills in. Credentials are explained on [Credentials](../reference/credentials.md).
+
+The settings used on this page live in `.env`; the complete file is in the [Full .env example](../configure.md#full-env-example).
 
 ## Quick Start
 
@@ -35,7 +37,7 @@ placeholder counts as unset (setup's input check and `bin/demo preflight` say so
 
 ### WXD_OPENSHIFT_API
 
-The **full OpenShift API server URL**, including scheme and port — the server
+The **full [OpenShift](https://docs.redhat.com/en/documentation/openshift_container_platform) API server URL**, including scheme and port — the server
 address, not a kubeconfig context name.
 
 ```bash
@@ -55,7 +57,7 @@ WXD_OPENSHIFT_API=https://api.your-cluster.example.com:6443
 ### WXD_OC_USER
 
 The OpenShift account used for login. Needs cluster-admin, because setup reads
-MinIO credentials and the Postgres password out of cluster secrets.
+[MinIO](https://min.io/docs/minio/linux/index.html) credentials and the [Postgres](https://www.postgresql.org/docs/18/) password out of cluster secrets.
 
 ```bash
 WXD_OC_USER=kubeadmin
@@ -91,7 +93,7 @@ A **file**, not a variable: `watsonx_data/instance_details.json` (and
   the CPD hostname (`WXD_CPD_HOST`), the cluster app domain, `WXD_CPD_AUTH_URL`,
   `WXD_OPENSHIFT_NAMESPACE`, `WXD_OPENSHIFT_CONSOLE`, the CA certificate and
   every MinIO endpoint
-- **Fallback without `oc`**: export it from watsonx.data UI → Infrastructure → Engines →
+- **Fallback without `oc`**: export it from [watsonx.data](https://www.ibm.com/docs/en/watsonx/watsonxdata) UI → Infrastructure → Engines →
   your Presto engine → ⋮ → Connection info → Copy JSON, set `WXD_CPD_PASSWORD`, and run
   `bin/demo setup --no-oc`.
 
@@ -101,7 +103,7 @@ A **file**, not a variable: `watsonx_data/instance_details.json` (and
 
 | Variable | Default | Set it when |
 |---|---|---|
-| `WXD_CPD_USERNAME` | `cpadmin` | Your CPD instance uses a different admin account. `WXD_USER` is derived as `ibmlhapikey_<this>`. |
+| `WXD_CPD_USERNAME` | `<cpd-admin-user>` | Your CPD instance uses a different admin account. `WXD_USER` is derived as `ibmlhapikey_<this>`. |
 | `WXD_OC_TOKEN` | *(unset)* | You prefer a token over a password for `oc login`. |
 | `WXD_CPD_PASSWORD` | *(platform secret)* | The `platform-auth-idp-credentials` secret is not readable. |
 | `WXD_OPENSHIFT_CA` | *(pinned on first contact)* | You want to supply the OpenShift API/OAuth CA bundle yourself. Without it the CA is pinned in `.state/ocp-ca.<api-host>.pem`; a changed certificate is refused until that file is deleted. |
@@ -137,6 +139,7 @@ WXD_GOLD_MATERIALIZED=view
 
 - **Default**: `view`
 - **Options**: `view` (fast), `table` (persistent)
+- **Note**: it is only the folder default. A gold model that sets its own `materialized` wins: `gold_production_quality_kpi` is a table, `gold_complaint_analysis` and `gold_machine_availability` are views
 
 ---
 
@@ -150,7 +153,7 @@ These are auto-populated from the Presto connection JSON (`watsonx_data/instance
 | `WXD_HOST` | Presto gateway hostname | `cpd-cpd-instance.apps...` |
 | `WXD_PORT` | Presto gateway port | `443` |
 | `WXD_PRESTO_ENGINE_ID` | Presto engine ID (drifts on re-provision; setup re-discovers it) | `presto<NN>` |
-| `WXD_USER` | Presto username | `ibmlhapikey_cpadmin` |
+| `WXD_USER` | Presto username | `ibmlhapikey_<cpd-admin-user>` |
 | `WXD_CATALOG` | Iceberg catalog name | `iceberg_data` |
 | `WXD_SSL_VERIFY` | Path to the CA bundle — the one trust decision of every script (`scripts/lib/tls.py`), the object store included. `false` opts out explicitly (one warning). Unset: `certs/watsonxdata-ca.pem`, else the OS trust store | `certs/watsonxdata-ca.pem` |
 | `WXD_DSD_ID` | Presto Data Source Definition id; written back by `bin/demo catalog` (also `--dsd-only`). While it is missing and Manta is on, the `run-all` dbt stage creates the DSD first | — |
@@ -272,7 +275,7 @@ OPENLINEAGE_URL=https://marquez-route.apps.mycluster.example.org
 | Variable | Description | Default |
 |----------|-------------|---------|
 | `MB_SETUP_EMAIL` | Admin email | `admin@admin.com` |
-| `MB_SETUP_PASSWORD` | Admin password. Leave unset: the first `bin/demo docker up` of a **new** stack writes a random 24-character one here (never printed); a stack created earlier keeps its own | unset — compose falls back to `admin12345`, which older stacks still use |
+| `MB_SETUP_PASSWORD` | Admin password. Leave unset: the first `bin/demo docker up` of a **new** stack writes a random 24-character one here (never printed); a stack created earlier keeps its own | unset |
 | `MB_URL` | Metabase URL | `http://localhost:3003` |
 | `MB_DB_NAME` | Presto DB name | `watsonx.data (Presto)` |
 | `MB_SITE_NAME` | Site title | `Medallion Lakehouse Demo` |
@@ -374,3 +377,5 @@ bin/demo dbt debug
 # Verify all credentials
 bin/demo rotate
 ```
+
+Product documentation: [Apache Spark](https://spark.apache.org/docs/latest/), [Apache Iceberg](https://iceberg.apache.org/docs/latest/), [dbt](https://docs.getdbt.com/), [Apache Kafka](https://kafka.apache.org/documentation/), [IBM Knowledge Catalog](https://www.ibm.com/docs/en/software-hub/5.3.x?topic=services-knowledge-catalog), [IBM Manta Data Lineage](https://www.ibm.com/docs/en/manta-data-lineage), [OpenLineage](https://openlineage.io/docs/), [Marquez](https://marquezproject.ai/docs/quickstart), [OpenMetadata](https://docs.open-metadata.org/), [Metabase](https://www.metabase.com/docs/latest/).

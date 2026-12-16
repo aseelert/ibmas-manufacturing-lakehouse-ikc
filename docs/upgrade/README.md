@@ -1,7 +1,6 @@
 # IBM Software Hub 5.3 — Upgrade Paths
 
-This directory documents the verified upgrade paths for this CPD 5.3.1 cluster,
-specifically the promotion from the base watsonx.data stack to the **Premium** stack.
+This section documents the upgrade paths that were run on the test cluster, from the base [watsonx.data](https://www.ibm.com/docs/en/watsonx/watsonxdata) stack to the Premium stack on IBM Software Hub 5.3.1. It is for administrators who plan the same upgrade, and every page says what was run and what was observed. Read the cluster facts below first, then the four guides in the order they were executed.
 
 ## Cluster facts (as of this upgrade)
 
@@ -28,24 +27,9 @@ specifically the promotion from the base watsonx.data stack to the **Premium** s
 
 ## What changes in the Premium stack
 
-```
-Before                          After
-──────────────────────────────  ─────────────────────────────────────────────
-watsonx.data 2.3                watsonx.data Premium (same version, new CR)
-  └─ wxd CR (WxdAddon)           └─ wxd CR + wxdaddon-premium (WxdAddonPremium)
+Each product moves from its old form to its Premium form:
 
-WKC (standalone wkc-cr)         IKC Premium (ikc-premium-cr)
-  └─ standard catalog/governance  └─ unified under Premium metadata repository
-                                   └─ data quality, knowledge graph enabled
-                                   └─ AI/LLM features explicitly off (no GPU)
-
-DataStage Enterprise            DataStage Enterprise Plus
-  └─ datastage-cr                └─ datastage-cr (new edition flag)
-                                  └─ data observability enabled
-
-Manta Data Lineage              Manta Data Lineage (Premium endpoint)
-  └─ registered to WKC            └─ re-registered to IKC Premium
-```
+--8<-- "docs/snippets/premium-before-after.html"
 
 ## How to re-authenticate (oc token expires every 24h)
 
@@ -87,17 +71,8 @@ watch oc get pods -n cpd-instance
 
 ## Key reference files on the bastion
 
-```
-~/cpd-cli-workspace/work/
-├── install-options.yml                         ← Premium options (non_olm + custom_spec)
-├── 5.3.1-p14-premium-cluster_scoped_resources.yaml   ← archived CRDs applied 2026-10-05
-├── run-premium-upgrade.sh                      ← full upgrade runner (tmux session)
-├── install-options.yml.bak-20261002-134052     ← original 3-line backup
-└── install-options.yml.bak-20261002-135157     ← intermediate backup
+The bastion keeps these files and logs:
 
-~/cpd-cli-workspace/logs/
-├── premium-upgrade-20261005-*.log              ← live upgrade log
-└── case-download-premium-20261002-134302.log   ← CASE download (completed)
+--8<-- "docs/snippets/premium-bastion-files.html"
 
-~/.config/ibm-software-hub/cpd_vars.sh          ← all CPD_INSTALL_* variables
-```
+Product documentation: [IBM Knowledge Catalog](https://www.ibm.com/docs/en/software-hub/5.3.x?topic=services-knowledge-catalog), [IBM Manta Data Lineage](https://www.ibm.com/docs/en/manta-data-lineage), [Red Hat OpenShift](https://docs.redhat.com/en/documentation/openshift_container_platform).

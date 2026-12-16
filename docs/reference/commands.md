@@ -1,7 +1,8 @@
 # Command Reference
 
-Every `bin/demo` command, every option, and the sequence to run a full demo from
-scratch — including a full wipe.
+This page is the full reference of every `bin/demo` command with its options, plus the order of commands for a complete run from scratch, including a full wipe. It is for readers who know what they want to do and need the exact command. For a guided walk with example output, read the [Quick start](../quickstart.md) or the [full clean run](../operations/clean-run.md) first.
+
+The settings used on this page live in `.env`; the complete file is in the [Full .env example](../configure.md#full-env-example).
 
 For the narrative version with example output per step, see
 [Full Clean Run](../operations/clean-run.md).
@@ -14,7 +15,7 @@ For the narrative version with example output per step, see
     `bin/demo reset` replaces `.env` with a minimal one (logins, cluster, API key,
     schema and object names). It writes its own `.env.backup.<timestamp>` (mode 0600)
     first, but take your own copy too — that file is the only place the API key,
-    the CPD password and the MinIO secrets exist.
+    the CPD password and the [MinIO](https://min.io/docs/minio/linux/index.html) secrets exist.
 
 ```bash
 cp .env ~/env-backup-$(date +%F-%H%M)
@@ -46,22 +47,22 @@ that setup would build it with — **≥ 3.10**, not preflight's own interpreter
 one), the Python packages in `.venv` against `requirements.txt`, the files and
 input data each stage needs, the `.env` keys, CPD reachability + API key +
 Presto engine, the lineage backends, and each compose service. When the `setup`
-stage is part of the run, things it creates (`.venv`, cpdctl, certs, derived
+stage is part of the run, things it creates (`.venv`, [cpdctl](https://github.com/IBM/cpdctl), certs, derived
 `.env` keys) show as *will be created by the setup stage* instead of blocking, so
 a first run on an empty checkout can pass — but every input `setup` itself cannot
-create (the three OpenShift keys, `oc`, Python ≥ 3.10) blocks, by the same rules as
+create (the three [OpenShift](https://docs.redhat.com/en/documentation/openshift_container_platform) keys, `oc`, Python ≥ 3.10) blocks, by the same rules as
 setup's own input check; a `.env.example` placeholder counts as unset. A certificate
 problem is reported as "TLS failure", not "unreachable". Exit code 1 = a required item
 is missing, 2 = an unknown `--stages` name or option (`--stages` takes the six checked stages
 `setup,upload,ingest,dbt,governance,catalog`, and also `docker` and `reporting`, for which nothing is
-probed — a selected `docker` only tells the lineage check that Marquez will be started); `--strict`
+probed — a selected `docker` only tells the lineage check that [Marquez](https://marquezproject.ai/docs/quickstart) will be started); `--strict`
 also fails when a *configured* lineage backend is down and `dbt` is in the run (a local Marquez the
 `docker` stage will start is only info). `--doctor` prints warnings with the command that fixes each
 and always exits 0.
 
-**Where lineage goes** is printed before anything runs. dbt emits to every
+**Where lineage goes** is printed before anything runs. [dbt](https://docs.getdbt.com/) emits to every
 backend that is configured **and** passes its check, independently and one after
-the other (Manta, then Marquez): `OPENLINEAGE_MANTA_URL` → Manta (reachable, API key
+the other ([Manta](https://www.ibm.com/docs/en/manta-data-lineage), then Marquez): `OPENLINEAGE_MANTA_URL` → Manta (reachable, API key
 accepted, Presto DSD present), `OPENLINEAGE_URL` → Marquez (`localhost` = local Docker
 stack, anything else = remote). Both up → both receive events. The result is one
 `lineage: manta=… marquez=…` line and `.state/lineage.json`. See `bin/demo help lineage`.
@@ -228,17 +229,17 @@ still run. Every part can be kept.
 | Temp files | your own (owner-checked) leftovers in `/tmp` and `$TMPDIR`: OpenMetadata recipes and JWTs, `ol_manta_*.yaml` (they carry the API key), `/tmp/*-ingestion-presub.yaml` / `-rendered.yaml`, and `om-ingest.*` / `dbt-om.*` / `demo-oc.*` work files older than one hour |
 
 **Never removed** (listed as "Not removed by reset", each with how to remove it): the MinIO
-objects under `s3://$WXD_SPARK_ASSET_BUCKET/$WXD_SPARK_ASSET_PREFIX/` (uploaded CSVs + Spark
+objects under `s3://$WXD_SPARK_ASSET_BUCKET/$WXD_SPARK_ASSET_PREFIX/` (uploaded CSVs + [Spark](https://spark.apache.org/docs/latest/)
 app), running Spark applications (stop them first — they can recreate the Spark schemas),
-Manta lineage, the `ibmas-demo-reporting` group and cpadmin's added roles, and a DataStage
+Manta lineage, the `ibmas-demo-reporting` group and the CPD admin user's added roles, and a DataStage
 project other than `WXD_CPD_PROJECT` (its flows go with `datastage-demo --drop`).
 
-**Note when IKC is dropped but CPD is kept** (`--keep-cpd`): the kept metadata enrichment
+**Note when [IKC](https://www.ibm.com/docs/en/software-hub/5.3.x?topic=services-knowledge-catalog) is dropped but CPD is kept** (`--keep-cpd`): the kept metadata enrichment
 still names the deleted glossary. Nothing is lost — after `bin/demo governance` re-imports the
 glossary, `bin/demo catalog --run` sees a category scope that names no live category and
 recreates the enrichment. The inventory and the summary print this as a `Note:`.
 
-**Verify.** After the drops reset reads everything back: the Iceberg schemas through a
+**Verify.** After the drops reset reads everything back: the [Iceberg](https://iceberg.apache.org/docs/latest/) schemas through a
 read-only `SHOW SCHEMAS` (against exactly the list it was asked to drop), the CPD and IKC
 objects and the `cpd-postgres` namespace. The verdict is `CLEAN`, `LEFT <what>` or
 `UNKNOWN <what>` (any answer other than 2xx/404, `oc` missing, …). Anything but `CLEAN`
@@ -254,7 +255,7 @@ deleted; if it cannot be written, `.env` stays. The rewritten `.env` is 0600 too
 `umask 077`) and carries the logins (`WXD_OPENSHIFT_API`, `WXD_OC_USER`/`_PASSWORD`,
 `WXD_OC_TOKEN`, `WXD_OPENSHIFT_CA`, the CPD login), the cluster, the API key, the object store,
 the schema and CPD object names (`WXD_CPD_*`, `WXD_CPD_PG_*`, `WXD_REPORTING_PG_*`,
-`DEMO_NAME`, `DEMO_GOVERNANCE_ROOT`) and the Metabase login (`MB_SETUP_EMAIL`,
+`DEMO_NAME`, `DEMO_GOVERNANCE_ROOT`) and the [Metabase](https://www.metabase.com/docs/latest/) login (`MB_SETUP_EMAIL`,
 `MB_SETUP_PASSWORD`) — no longer the legacy `WXD_OPENSHIFT_CONTEXT`. The pinned OpenShift
 CA in `.state/` stays.
 `.state/reset.json` records what was kept and whether the result is clean, and
@@ -270,7 +271,7 @@ only that path runs. The ten stages, in order: `setup → docker → upload → 
 kafka → governance → catalog → reporting`. **On by default: setup, upload, ingest, dbt.** The rest is
 off: `spark` and `kafka` run for their use case, `governance`, `catalog` and `reporting` come with
 `--enable-governance`, `docker` with `--enable-docker[=metabase,marquez,openmetadata]`. `reporting`
-deploys PostgreSQL into the cluster (namespace `cpd-postgres`, needs a cluster-admin `oc` login) and
+deploys [PostgreSQL](https://www.postgresql.org/docs/18/) into the cluster (namespace `cpd-postgres`, needs a cluster-admin `oc` login) and
 registers it in CPD and IKC reporting; it never stops the run (a failure is `warn`, which `--resume`
 retries). Before every run a card lists the options given, the stages left out (with the reason), the
 inputs and the lineage targets. What each stage runs:
@@ -304,7 +305,7 @@ import or enrichment run is still running — `--resume` revisits it) and exit 4
 finished with problems — re-run `bin/demo catalog --run`) are recorded as `warn`, not ok, and
 the chain goes on; any other non-zero exit stops the run as `failed`.
 
-**Lineage order on a first run.** dbt emits its OpenLineage events right after `dbt run`, but
+**Lineage order on a first run.** dbt emits its [OpenLineage](https://openlineage.io/docs/) events right after `dbt run`, but
 Manta only accepts them once the Presto DSD exists, which the catalog stage creates. So, when
 `OPENLINEAGE_MANTA_URL` is set and `.env` has no `WXD_DSD_ID`, the dbt stage first runs
 `bin/demo catalog --dsd-only` (a failure only warns). After the catalog stage, the last dbt
@@ -413,7 +414,7 @@ checks are reported in text, use `upload --check` / `ingest --check` for their e
 | `lint` | — | `bash -n` + `shellcheck` over `bin/demo` and `scripts/cli/*.sh` (CI runs the same; without `shellcheck` only the syntax check runs). Exit 1 on findings |
 
 **`status` in detail.** Sections (`--section`): `runtime` (container runtime installed / daemon answering /
-compose, plus the Marquez, Metabase and OpenMetadata containers with their published URLs probed over HTTP),
+compose, plus the Marquez, Metabase and [OpenMetadata](https://docs.open-metadata.org/) containers with their published URLs probed over HTTP),
 `credentials` (`.env`, `WXD_API_KEY` WORKING / REJECTED / UNREACHABLE through one authenticated
 `GET /v2/catalogs?limit=1`, bearer-token expiry decoded locally), `endpoints` (CPD, Presto route and engine,
 MinIO `/minio/health/live` with the https check, Marquez, Manta — the scanner-service plus one authenticated read, so a
@@ -516,7 +517,7 @@ first, so re-running is always safe.
 | `--wait` | Block until every job reaches a terminal state — **always use this** |
 | `--status` | Report an existing batch's status; submit nothing |
 | `--batch ID` | Which batch `--status` should check (default: the current Unix time; `WXD_INGEST_BATCH_ID`) |
-| `--table NAME` | Ingest a single table only: `raw_babtec_complaints`, `raw_component_state`, `raw_sap_operations` or `raw_sap_production_orders` |
+| `--table NAME` | Ingest a single table only: `raw_babtec_complaints`, `raw_opcua_component_states`, `raw_sap_operations` or `raw_sap_production_orders` |
 | `--parallel N` | Concurrent jobs, 1–4 (default `2`; `4` = all tables at once, which contends for Spark executor slots) |
 | `--interval N` | Seconds between status polls (default `20`) |
 | `--timeout N` | Maximum seconds to wait (default `900`) |
@@ -548,7 +549,7 @@ after about 3 minutes of only "unknown" answers; a table with no accepted job fa
     SELECT count(*) FROM iceberg_data.dbt_lh_01_raw.raw_sap_production_orders;  -- 5552
     SELECT count(*) FROM iceberg_data.dbt_lh_01_raw.raw_sap_operations;         -- 66496
     SELECT count(*) FROM iceberg_data.dbt_lh_01_raw.raw_babtec_complaints;      -- 2329
-    SELECT count(*) FROM iceberg_data.dbt_lh_01_raw.raw_component_state;        -- 1000
+    SELECT count(*) FROM iceberg_data.dbt_lh_01_raw.raw_opcua_component_states;        -- 1000
     ```
 
 ### `governance`
@@ -666,13 +667,9 @@ counts and exits.
 **Runs** lists every application with its name, script, an inferred "what it does", queue and run time and
 state; running ones are pinned on top, and the cards show the latest run per script:
 
-![Spark Monitor, Runs page: counters, the applications running now, the latest run per script and the application table](../assets/spark-monitor-runs.png)
-
 A click on an application opens its detail: the queued/running timeline, return code, Spark version, the
 script on object storage, and tabs for the script, logs, Spark conf (credentials redacted), the Spark UI proxy
 (running applications only) and the engine pods:
-
-![Spark Monitor, application detail of a running raw ingestion on spark915](../assets/spark-monitor-run-detail.png)
 
 ### `dbt`
 
@@ -743,8 +740,8 @@ run keeps its progress. The first run after this feature uploads everything.
 
 ### `kafka` (optional add-on)
 
-`bin/demo kafka [up|down|topics|produce|deploy|verify|status|token|run]`. Kafka Connect writes the four
-`bronze_<source>` tables straight into `kafka_lh_02_bronze` on the watsonx.data MDS Iceberg REST catalog
+`bin/demo kafka [up|down|topics|produce|deploy|verify|status|token|run]`. [Kafka](https://kafka.apache.org/documentation/) Connect writes the four
+`bronze_<source>` tables straight into `kafka_lh_02_bronze` on the [watsonx.data](https://www.ibm.com/docs/en/watsonx/watsonxdata) MDS Iceberg REST catalog
 (shift left: no Kafka raw layer); `bin/demo spark submit --mode merge` then merges silver and gold. dbt is
 not involved. Runs as the `kafka` stage of `bin/demo run-all kafka` (off in the default chain). Sources live in `03-kafka/`. Bronze landing verified live; see [Kafka add-on](../kafka.md)
 and `bin/demo help kafka` for the real option list.
@@ -758,7 +755,7 @@ and `bin/demo help kafka` for the real option list.
 | `up` | Idempotent: when every long-running service is running and healthy, compose is not called; otherwise `up -d` starts only what is missing |
 | `up --no-wait`, `--wait SECS` | Skip / set the health wait (default 60) |
 | `up --pull`, `--recreate` | Pull images first / force-recreate everything |
-| `up --show-credentials` | PRINT the login of every UI service (service, URL, username, password): Metabase (`MB_SETUP_EMAIL` / `MB_SETUP_PASSWORD` from `.env`, else `admin12345`), OpenMetadata `admin@open-metadata.org` / `admin`, its Airflow `admin` / `admin`; Marquez, Elasticsearch and the Kafka add-on UIs show "no login". Goes to stdout only, so the password never reaches `logs/` (the log holds stderr). Also printed on first creation. Opt-in: the terminal output contains secrets |
+| `up --show-credentials` | PRINT the login of every UI service (service, URL, username, password): Metabase (`MB_SETUP_EMAIL` / `MB_SETUP_PASSWORD` from `.env`), OpenMetadata `admin@open-metadata.org` / `admin`, its Airflow `admin` / `admin`; Marquez, Elasticsearch and the Kafka add-on UIs show "no login". Goes to stdout only, so the password never reaches `logs/` (the log holds stderr). Also printed on first creation. Opt-in: the terminal output contains secrets |
 | `up --show-urls` | Table of every published endpoint (Marquez, Metabase, OpenMetadata, Airflow, Elasticsearch, Kafka add-on incl. kafbat UI): URL, host port -> container port (read from the running containers, else the compose default), the in-network `service:port`, and the HTTP status now (3 s timeout). Alone it is read-only: starts nothing, takes no run lock. With other flags it runs after the normal `up` |
 | `urls [--show-credentials]` | Same table as `up --show-urls` (plus the logins); read-only, no run lock |
 | `down` | Stop; `-v`/`--volumes`/`--rmi` delete data or images and need `--yes` (or a typed `DELETE`) — `DEMO_ASSUME_YES` is not enough |
@@ -776,11 +773,11 @@ runtime answers, and with "compose is not available" when its compose plugin is 
 `MB_SETUP_PASSWORD` in `.env` — gets a random password (24 characters) written to `.env` as
 `MB_SETUP_PASSWORD` (`.env` is backed up first and stays 0600; the value is never printed).
 If the runtime does not answer the volume probe, nothing is generated. An existing Metabase
-keeps the password it was created with — `admin12345` for stacks created before this
+keeps the password it was created with — its own earlier password for stacks created before this
 (the compose default when `MB_SETUP_PASSWORD` is empty).
 
 Every published port is bound to `127.0.0.1` — there is no LAN access to Marquez,
-Metabase, OpenMetadata, Airflow or Elasticsearch. `bin/demo docker …` loads `.env` first;
+Metabase, OpenMetadata, [Airflow](https://airflow.apache.org/docs/) or [Elasticsearch](https://www.elastic.co/docs/solutions/search). `bin/demo docker …` loads `.env` first;
 a raw `docker compose -f docker/docker-compose.yml …` needs `--env-file .env`. Metabase gets
 no `.env` and mounts only `certs/`. Container probes give up after about 6 s, so a wedged
 daemon is reported instead of hanging the run.
@@ -850,14 +847,14 @@ collected problems: exit 4).
 
 `bin/demo reporting-db [options]` (`scripts/governance/provision_reporting_pg.py`) —
 PostgreSQL 18 in namespace `cpd-postgres`, a CPD connection + DSD, the reporting roles for
-cpadmin, and the IKC reporting data-mart registration. It is the `reporting` stage of
+the CPD admin user, and the IKC reporting data-mart registration. It is the `reporting` stage of
 `run-all`, **on by default**. Details: [Reporting database](../operations/reporting-database.md).
 
 | Option | Meaning |
 |---|---|
 | `--dry-run` | Print the writes instead of doing them — read-only: no run lock, no `last-status.json`, no oc login (also with `--drop`) |
 | `--skip-deploy` | The database already exists (refused while no password is set) |
-| `--skip-roles`, `--roles-only` | Leave cpadmin's roles alone / only grant them |
+| `--skip-roles`, `--roles-only` | Leave the CPD admin user's roles alone / only grant them |
 | `--skip-register`, `--register-only` | No IKC reporting registration / only that |
 | `--reset` | Reset the reporting registration first (after a FAILED sync) |
 | `--strict` | Pass a failed step on as the exit code (run-all passes it and records `warn`) |
@@ -874,7 +871,7 @@ The zone schema is `WXD_REPORTING_PG_ZONE_SCHEMA` (default `manufacturing`). The
 `WXD_CPD_PG_CONNECTION` / `WXD_CPD_PG_DSD` (a fresh `.env` gets
 `<DEMO_NAME>-reporting-pg-con` / `-dsd` from setup; unset they are
 `ibmas-reporting-postgres-con` / `-dsd`). `--drop` keeps the `ibmas-demo-reporting` group and
-the roles added to cpadmin and prints where to remove them. Without `--strict`,
+the roles added to the CPD admin user and prints where to remove them. Without `--strict`,
 `bin/demo reporting-db` exits 0 even when a step failed.
 
 ### `mcp-check`
@@ -1170,8 +1167,8 @@ SELECT (SELECT count(*) FROM (SELECT * FROM d EXCEPT SELECT * FROM s)) AS only_i
 | `WXD_OPENSHIFT_CA` | pinned on first contact | CA bundle for the OpenShift API + OAuth route |
 | `WXD_REPORTING_PG_PASSWORD` | generated into `.env` | reporting PostgreSQL password |
 | `DEMO_NAME` | `ibmas-lakehouse-demo` | owner marker `[owner:<DEMO_NAME>]`, the DataStage probe DSD name, and — on a fresh `.env` — every `WXD_CPD_*` name |
-| `MB_SETUP_PASSWORD` | generated by the first `docker up` of a new stack | Metabase admin password (`admin12345` on stacks created before) |
-| `WXD_GOLD_MATERIALIZED` | `view` | Set `table` to persist the Gold layer |
+| `MB_SETUP_PASSWORD` | generated by the first `docker up` of a new stack | Metabase admin password (a stack created earlier keeps its own) |
+| `WXD_GOLD_MATERIALIZED` | `view` | Folder default for a gold model that sets no `materialized` itself. A model's own config wins: `gold_production_quality_kpi` is a table, the other two gold models are views |
 | `OPENLINEAGE_URL` | `http://localhost:5020` | dbt lineage target |
 | `OPENLINEAGE_SPARK_URL` | in-cluster service | Spark lineage target |
 | `OPENLINEAGE_MANTA_URL` | unset | Manta lineage target (dbt emits to it **and** Marquez when both are up) |
@@ -1186,3 +1183,5 @@ SELECT (SELECT count(*) FROM (SELECT * FROM d EXCEPT SELECT * FROM s)) AS only_i
 
 See [Environment Variables](env-vars.md) for the complete list, including the CPD object names
 (`WXD_CPD_*`) and the other `DEMO_*` switches.
+
+Product documentation: [Kafka UI](https://github.com/kafbat/kafka-ui).

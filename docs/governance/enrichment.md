@@ -1,30 +1,14 @@
 # Metadata Enrichment
 
-Linking governance artifacts to actual data columns in watsonx.data.
+Step 6 of 9: Enrich the columns. Terms and classes only help when they sit on the columns. Metadata enrichment does that work: it reads the tables in [watsonx.data](https://www.ibm.com/docs/en/watsonx/watsonxdata), recognises columns with the data classes and attaches the matching business term, so nobody tags 600 columns by hand. This page shows how the job is set up and what you will see in the catalog afterwards. It follows [Govern it](ikc.md); the next step shows where each table came from.
+
+The settings used on this page live in `.env`; the complete file is in the [Full .env example](../configure.md#full-env-example).
 
 ## Overview
 
-Metadata enrichment connects published governance artifacts (business terms, data classes) to the actual columns in your Iceberg tables, enabling automated classification and semantic search.
+Metadata enrichment connects published governance artifacts (business terms, data classes) to the actual columns in your [Iceberg](https://iceberg.apache.org/docs/latest/) tables, enabling automated classification and semantic search.
 
-```mermaid
-flowchart LR
-    subgraph IKC["IBM Knowledge Catalog"]
-        BT["Business Terms"]
-        DC["Data Classes"]
-    end
-
-    subgraph WXD["watsonx.data"]
-        T["Tables"]
-        C["Columns"]
-    end
-
-    ME["Metadata<br/>Enrichment"]
-
-    BT --> ME
-    DC --> ME
-    ME --> C
-    C --> T
-```
+--8<-- "docs/snippets/enrichment-flow.html"
 
 ## Creating an Enrichment Asset
 
@@ -114,7 +98,7 @@ only processes un-enriched assets.
 
 **Verified result** (reset -> governance -> check -> catalog, 2026-11-10): 35 assets / 684 columns, 0 columns
 without a data class, 0 without a business term, 0 without a description; `governance check` 0 differences;
-3 imports + 3 enrichments `Completed`. Descriptions come from dbt `schema.yml` (Kafka-only objects:
+3 imports + 3 enrichments `Completed`. Descriptions come from [dbt](https://docs.getdbt.com/) `schema.yml` ([Kafka](https://kafka.apache.org/documentation/)-only objects:
 `03-kafka/catalog_docs.yml`).
 
 ## Relationships, keys and the project defaults
@@ -271,3 +255,9 @@ Read the run log before assuming the credential. A per-asset
 `JSONException: The value for key: [fields] was null` skips that asset and lets
 the rest through — check `entity.key_analyses` on the assets to see which ones
 produced keys.
+
+Product documentation: [IBM Knowledge Catalog](https://www.ibm.com/docs/en/software-hub/5.3.x?topic=services-knowledge-catalog).
+
+---
+
+Back: [Govern it](ikc.md) · Next: [See the lineage](../lineage/openlineage.md)

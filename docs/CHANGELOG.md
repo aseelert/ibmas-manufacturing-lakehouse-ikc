@@ -4,6 +4,26 @@ Newest first. This page replaces the status and summary files that used to sit a
 repository root (see "Retired status files" at the bottom); their full text stays in git
 history.
 
+The settings used on this page live in `.env`; the complete file is in the [Full .env example](configure.md#full-env-example).
+
+## 2026-12 - Documentation rebuilt on the shared docs standard
+
+- The site now follows the page set shared with the sibling repository: Overview, What you need, Quick start, Configure,
+  Check that it works, Stop and clean up and Troubleshooting come first; every other page sits under "Going deeper".
+- Configure is generated from `docs/options.yml`, which is checked against `.env.example` in CI. The whole `.env` example
+  and a configurator are on that page.
+- Troubleshooting is one page in symptom format. It absorbs the old troubleshooting guide, the known issues and the
+  troubleshooting parts of the FAQ. Precautions that nobody hit are marked "not observed".
+- Old pages were merged or removed and keep their URL through redirects: Which repository? (now "Running both demos"),
+  the getting-started pages, the pipeline guide, the lakehouse stack guide, the style guide and the internal story note.
+- Wrong statements fixed: table names `bronze_opcua_component_states` and `raw_opcua_component_states`, the Gold
+  materialisation (set per model, not one switch), OpenMetadata and Elasticsearch versions, the number of Metabase
+  dashboards and charts, the shape of the dbt and Spark bronze models (no type casting), container names.
+- Diagrams are drawn by `scripts/lineage.py` from `docs/lineage*.yml` in the family design; mermaid remains only for
+  sequence and ER diagrams. SQL and Python shown on pages is included from the real files.
+- Public-site clean-up: screenshots that showed a customer name or live engine ids were removed; real engine ids, the
+  CPD admin user name, a site label and a legacy password were replaced by placeholders.
+
 ## 2026-11 — docker: show URLs and logins
 
 - `bin/demo docker up --show-credentials` now prints service, URL, username and password for every local UI
@@ -138,8 +158,8 @@ usage text lives in `scripts/cli/help.sh`.
 
 **Documentation**
 
-- One bootstrap story: [Installation](getting-started/installation.md) and
-  [First pipeline run](getting-started/first-pipeline.md) are canonical; `README.md` is the only root
+- One bootstrap story: [Installation](requirements.md) and
+  [First pipeline run](quickstart.md) are canonical; `README.md` is the only root
   entry and links to them (the former `SETUP.md` and `RUNBOOK.md` were folded into these pages). Architecture, operations and lineage pages follow
   the code (lock exit 75, private kubeconfig, generated connection JSONs, `--submit`,
   loopback-only compose, `MB_SETUP_PASSWORD`, `openlineage-dbt` 1.54).
@@ -177,4 +197,4 @@ from any commit before this one.
 |---|---|
 | `CHANGES.md`, `REFACTORING_SUMMARY.md`, `PROJECT_COMPLETION_SUMMARY.md` | September 2 refactoring reports (summarised above) |
 | `MKDOCS_BUILD_STATUS.md`, `DOCUMENTATION_ENHANCEMENTS.md` | one-time MkDocs validation and redesign notes |
-| `RECOMMENDED_WORKFLOW.md` | an early pipeline walkthrough; superseded by [first pipeline run](getting-started/first-pipeline.md) and `run-all` |
+| `RECOMMENDED_WORKFLOW.md` | an early pipeline walkthrough; superseded by [first pipeline run](quickstart.md) and `run-all` |

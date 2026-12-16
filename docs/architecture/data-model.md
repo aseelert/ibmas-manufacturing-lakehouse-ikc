@@ -1,328 +1,91 @@
-# Data Model & Entity Relationships
+# Data Model and Entity Relationships
 
-## Medallion Architecture Overview
+Step 4 of 9: The tables you get. After the transformation you have eleven tables in three layers, and this page is the map. It shows which raw table feeds which bronze, silver and gold table, how the tables relate, and which hidden audit columns tell you when and from which file a row arrived. Use it whenever you wonder where a number comes from. It follows [Transform it](../transform/dbt.md); the next step adds meaning to the columns.
 
-```mermaid
-flowchart LR
-    subgraph raw["Raw Layer (dbt_lh_01_raw)"]
-        r1[raw_babtec_complaints]
-        r2[raw_sap_production_orders]
-        r3[raw_sap_operations]
-        r4[raw_component_state]
-    end
+## The tables at a glance
 
-    subgraph bronze["Bronze Layer (dbt_lh_02_bronze)"]
-        b1[bronze_babtec_complaints]
-        b2[bronze_sap_production_orders]
-        b3[bronze_sap_operations]
-        b4[bronze_opcua_component_states]
-    end
+The demo builds eleven tables on top of four raw tables, in the schemas `dbt_lh_01_raw`, `dbt_lh_02_bronze`, `dbt_lh_03_silver` and `dbt_lh_04_gold` of the `iceberg_data` catalog. The picture shows which table feeds which; click a box to open the page that explains it.
 
-    subgraph silver["Silver Layer (dbt_lh_03_silver)"]
-        s1[silver_babtec_complaints]
-        s2[silver_sap_production_orders]
-        s3[silver_sap_operations]
-        s4[silver_opcua_component_states]
-    end
+--8<-- "docs/snippets/model-lineage.html"
 
-    subgraph gold["Gold Layer (dbt_lh_04_gold)"]
-        g1[gold_production_quality_kpi]
-        g2[gold_complaint_analysis]
-        g3[gold_operations_by_order]
-    end
+Two things are worth noticing. The machine states stand alone: they are not linked to an order, so their gold table is separate. And `silver_sap_operations` feeds no gold table; it is there for your own queries and for the [reporting SQL](../consume/reporting-sql-dbt.md).
 
-    r1 --> b1 --> s1 --> g2
-    r2 --> b2 --> s2 --> g1
-    r3 --> b3 --> s3 --> g1
-    r4 --> b4 --> s4
-    s2 --> g3
-    s3 --> g3
+## What each layer holds
 
-    classDef rawStyle fill:#e8f4f8,stroke:#0066cc,stroke-width:2px
-    classDef bronzeStyle fill:#fff7e6,stroke:#d4a574,stroke-width:2px
-    classDef silverStyle fill:#f5f5f5,stroke:#b0b0b0,stroke-width:2px
-    classDef goldStyle fill:#fff9e6,stroke:#ffd700,stroke-width:3px
+Each row below is one table. Row counts are those of the demo data.
 
-    class r1,r2,r3,r4 rawStyle
-    class b1,b2,b3,b4 bronzeStyle
-    class s1,s2,s3,s4 silverStyle
-    class g1,g2,g3 goldStyle
-```
+| Source | Raw table | Bronze | Silver | Gold |
+|---|---|---|---|---|
+| SAP production orders (5,552 rows) | `raw_sap_production_orders` | `bronze_sap_production_orders` | `silver_sap_production_orders` | `gold_production_quality_kpi`, `gold_complaint_analysis` |
+| SAP operations (66,496 rows) | `raw_sap_operations` | `bronze_sap_operations` | `silver_sap_operations` | none |
+| Babtec complaints (2,329 rows) | `raw_babtec_complaints` | `bronze_babtec_complaints` | `silver_babtec_complaints` | `gold_complaint_analysis` |
+| OPC-UA machine states (1,000 rows) | `raw_opcua_component_states` | `bronze_opcua_component_states` | `silver_opcua_component_states` | `gold_machine_availability` |
 
-## Entity Relationship Diagram (Silver Layer)
+* **Bronze** copies the raw table as it is: no type casting, no business logic, German column names kept, three audit columns added.
+* **Silver** renames the columns to English snake case, casts the types and derives columns such as scrap rates, delivery delays and the state category.
+* **Gold** aggregates or joins silver into the marts the dashboards read.
+
+## How the silver tables relate
+
+The silver tables share one business key, the order number. The diagram shows the keys that exist in the tables; the database enforces none of them, data quality is checked by [dbt](https://docs.getdbt.com/) tests.
 
 ```mermaid
 erDiagram
-    SILVER_PRODUCTION_ORDERS ||--o{ SILVER_OPERATIONS : "has many"
-    SILVER_PRODUCTION_ORDERS ||--o{ SILVER_COMPLAINTS : "may have"
-    SILVER_OPERATIONS }o--|| SILVER_COMPONENT_STATES : "uses"
-
-    SILVER_PRODUCTION_ORDERS {
-        string auftrag_id PK "Production order ID"
-        string werk "Plant code"
-        string material_nr "Material number"
-        string bezeichnung "Material description"
-        decimal menge_soll "Target quantity"
-        string einheit "Unit of measure"
-        date start_datum "Start date"
-        date ende_datum "End date"
-        string status "Order status"
-        timestamp _ingested_at "Audit timestamp"
+    SILVER_SAP_PRODUCTION_ORDERS ||--o{ SILVER_SAP_OPERATIONS : "order_number"
+    SILVER_SAP_PRODUCTION_ORDERS ||--o{ SILVER_BABTEC_COMPLAINTS : "order_number"
+    SILVER_SAP_PRODUCTION_ORDERS {
+        string order_number
+        int plant_id
+        date order_registration_date
     }
-
-    SILVER_OPERATIONS {
-        string vorgang_id PK "Operation ID"
-        string auftrag_id FK "Production order (FK)"
-        int arbeitsgang_nr "Operation step number"
-        string arbeitsplatz "Work center"
-        string bezeichnung "Operation description"
-        decimal dauer_plan "Planned duration (hrs)"
-        decimal dauer_ist "Actual duration (hrs)"
-        date start_datum "Start date"
-        date ende_datum "End date"
-        string status "Operation status"
-        timestamp _ingested_at "Audit timestamp"
+    SILVER_SAP_OPERATIONS {
+        string order_number
+        string operation_number
+        string work_center
     }
-
-    SILVER_COMPLAINTS {
-        string reklamation_id PK "Complaint ID"
-        string auftrag_id FK "Production order (FK)"
-        string fehlertyp "Error type"
-        string beschreibung "Description"
-        string prioritaet "Priority (high/medium/low)"
-        date meldedatum "Reported date"
-        date erledigt_datum "Resolved date"
-        string status "Complaint status"
-        timestamp _ingested_at "Audit timestamp"
+    SILVER_BABTEC_COMPLAINTS {
+        string complaint_number
+        string order_number
+        string complaint_status
     }
-
-    SILVER_COMPONENT_STATES {
-        bigint id PK "State record ID"
-        string component_id "Component/machine ID"
-        string state "Machine state (running/idle/fault)"
-        timestamp timestamp "Observation timestamp"
-        decimal value "Sensor value"
-        string unit "Value unit"
-        timestamp _ingested_at "Audit timestamp"
+    SILVER_OPCUA_COMPONENT_STATES {
+        string component_name
+        timestamp state_start_ts
+        string state_category
     }
 ```
 
-## Table Relationships
+`order_number` is the natural key of an order (the SAP `AuftragsNummer`). `order_row_id` is only a surrogate row id from the export and is not unique per order. The full column lists with descriptions are in the `schema.yml` files under `01-dbt/models/`, and on [column mapping](column-mapping.md).
 
-### Primary Keys and Foreign Keys
+## Gold marts
 
-| Table | Primary Key | Foreign Keys | Relationships |
-|-------|-------------|--------------|---------------|
-| **silver_sap_production_orders** | `auftrag_id` | - | Parent to operations & complaints |
-| **silver_sap_operations** | `vorgang_id` | `auftrag_id` → production_orders | Child of orders, uses components |
-| **silver_babtec_complaints** | `reklamation_id` | `auftrag_id` → production_orders | Child of orders |
-| **silver_opcua_component_states** | `id` | - | Referenced by operations (implicit) |
+The three gold models answer the three questions of the dashboards. Two are views and one is a table: each model sets its own `materialized`, and that wins over the `WXD_GOLD_MATERIALIZED` default.
 
-### Join Patterns
+| Gold model | Grain | Built as | Reads |
+|---|---|---|---|
+| `gold_production_quality_kpi` | one row per plant, month and order type | table | `silver_sap_production_orders` |
+| `gold_complaint_analysis` | one row per complaint, with its order | view | `silver_babtec_complaints`, `silver_sap_production_orders` |
+| `gold_machine_availability` | one row per component and day | view | `silver_opcua_component_states` |
 
-**Common Query: Operations with Order Details**
-```sql
-SELECT 
-    po.auftrag_id,
-    po.bezeichnung AS order_description,
-    po.menge_soll,
-    op.arbeitsgang_nr,
-    op.bezeichnung AS operation_name,
-    op.dauer_plan,
-    op.dauer_ist,
-    op.status
-FROM silver_sap_production_orders po
-INNER JOIN silver_sap_operations op
-    ON po.auftrag_id = op.auftrag_id
-WHERE po.werk = 'PLANT01'
-ORDER BY po.start_datum DESC, op.arbeitsgang_nr;
+The head of the KPI table model shows how a gold model is configured (full file: `01-dbt/models/gold/gold_production_quality_kpi.sql`).
+
+```sql title="01-dbt/models/gold/gold_production_quality_kpi.sql (lines 1 to 40)"
+--8<-- "01-dbt/models/gold/gold_production_quality_kpi.sql:1:40"
 ```
 
-**Common Query: Orders with Quality Issues**
-```sql
-SELECT 
-    po.auftrag_id,
-    po.material_nr,
-    po.bezeichnung,
-    COUNT(c.reklamation_id) AS complaint_count,
-    SUM(CASE WHEN c.prioritaet = 'high' THEN 1 ELSE 0 END) AS high_priority_count
-FROM silver_sap_production_orders po
-LEFT JOIN silver_babtec_complaints c
-    ON po.auftrag_id = c.auftrag_id
-GROUP BY po.auftrag_id, po.material_nr, po.bezeichnung
-HAVING COUNT(c.reklamation_id) > 0
-ORDER BY complaint_count DESC;
-```
+!!! note "One view per query"
+    This [Presto](https://www.ibm.com/docs/en/watsonx/watsonxdata) engine fails a query that resolves two views, and a query that reads the same table twice. A view together with base tables is fine. When you write your own query over gold, join a view only with tables.
 
-## Gold Layer Marts
+## Audit columns
 
-### gold_production_quality_kpi
+Every layer carries columns that say when and from where a row came. This is a short overview; the reasons and the exceptions are on [metadata columns](../medallion-metadata-columns.md).
 
-Aggregates production orders with operation metrics.
+| Layer | Audit columns |
+|---|---|
+| Bronze | `_ingested_at`, `_source_file`, `_ingest_batch_id` |
+| Silver | the three bronze columns, passed through, plus `_transformed_at` |
+| Gold | `_computed_at` on the aggregated tables; row-level lineage ends at the aggregation |
 
-```sql
-SELECT
-    po.werk,
-    po.material_nr,
-    po.bezeichnung,
-    COUNT(DISTINCT po.auftrag_id) AS total_orders,
-    SUM(po.menge_soll) AS total_quantity,
-    COUNT(DISTINCT op.vorgang_id) AS total_operations,
-    AVG(op.dauer_ist) AS avg_operation_duration,
-    SUM(op.dauer_ist) AS total_production_time
-FROM silver_sap_production_orders po
-LEFT JOIN silver_sap_operations op
-    ON po.auftrag_id = op.auftrag_id
-GROUP BY po.werk, po.material_nr, po.bezeichnung;
-```
+---
 
-**Columns:**
-- `werk` - Plant code
-- `material_nr` - Material number
-- `bezeichnung` - Material description
-- `total_orders` - Count of production orders
-- `total_quantity` - Sum of target quantities
-- `total_operations` - Count of operation steps
-- `avg_operation_duration` - Average operation duration (hours)
-- `total_production_time` - Total time spent (hours)
-
-### gold_complaint_analysis
-
-Quality complaint metrics by order and error type.
-
-```sql
-SELECT
-    po.werk,
-    c.fehlertyp,
-    c.prioritaet,
-    COUNT(c.reklamation_id) AS complaint_count,
-    COUNT(DISTINCT c.auftrag_id) AS affected_orders,
-    AVG(DATEDIFF(c.erledigt_datum, c.meldedatum)) AS avg_resolution_days
-FROM silver_babtec_complaints c
-INNER JOIN silver_sap_production_orders po
-    ON c.auftrag_id = po.auftrag_id
-GROUP BY po.werk, c.fehlertyp, c.prioritaet;
-```
-
-**Columns:**
-- `werk` - Plant code
-- `fehlertyp` - Error/defect type
-- `prioritaet` - Priority level
-- `complaint_count` - Total number of complaints
-- `affected_orders` - Number of orders affected
-- `avg_resolution_days` - Average days to resolve
-
-### gold_operations_by_order
-
-Detailed operations breakdown per production order.
-
-```sql
-SELECT
-    po.auftrag_id,
-    po.werk,
-    po.material_nr,
-    po.bezeichnung AS order_description,
-    op.arbeitsgang_nr,
-    op.bezeichnung AS operation_name,
-    op.dauer_plan AS planned_hours,
-    op.dauer_ist AS actual_hours,
-    (op.dauer_ist - op.dauer_plan) AS variance_hours,
-    op.status
-FROM silver_sap_production_orders po
-INNER JOIN silver_sap_operations op
-    ON po.auftrag_id = op.auftrag_id;
-```
-
-**Columns:**
-- `auftrag_id` - Production order ID
-- `werk` - Plant code
-- `material_nr` - Material number
-- `order_description` - Order description
-- `arbeitsgang_nr` - Operation sequence number
-- `operation_name` - Operation description
-- `planned_hours` - Planned duration
-- `actual_hours` - Actual duration
-- `variance_hours` - Difference (actual - planned)
-- `status` - Operation status
-
-## Data Types and Constraints
-
-### Bronze Layer
-- **All columns**: `VARCHAR` (raw strings from CSV)
-- **Audit column**: `_ingested_at TIMESTAMP` (added by dbt)
-
-### Silver Layer
-- **Type casting applied**: strings → proper types (DATE, DECIMAL, INTEGER)
-- **Nullability**: Based on business rules
-- **Constraints**: None enforced at DB level (data quality via dbt tests)
-
-### Gold Layer
-- **Materialization**: `VIEW` by default (set `WXD_GOLD_MATERIALIZED=table` for tables)
-- **Refresh**: On-demand via `bin/demo dbt run`
-
-## Audit Metadata
-
-All bronze, silver, and gold tables include:
-
-```sql
-_ingested_at TIMESTAMP
-```
-
-- **Purpose**: Track when data entered the lakehouse
-- **Source**: Set by dbt macro at bronze creation
-- **Preserved**: Through silver and gold layers
-- **Use case**: Data lineage, debugging, incremental loads
-
-## Sample Queries
-
-### Find High-Value Orders with Issues
-
-```sql
-SELECT 
-    po.auftrag_id,
-    po.material_nr,
-    po.bezeichnung,
-    po.menge_soll * 1000 AS estimated_value_eur,
-    COUNT(DISTINCT c.reklamation_id) AS complaint_count,
-    STRING_AGG(DISTINCT c.fehlertyp, ', ') AS error_types
-FROM silver_sap_production_orders po
-LEFT JOIN silver_babtec_complaints c
-    ON po.auftrag_id = c.auftrag_id
-WHERE po.menge_soll > 100
-GROUP BY po.auftrag_id, po.material_nr, po.bezeichnung, po.menge_soll
-ORDER BY estimated_value_eur DESC;
-```
-
-### Calculate Production Efficiency
-
-```sql
-WITH efficiency AS (
-    SELECT
-        po.werk,
-        op.arbeitsplatz,
-        SUM(op.dauer_plan) AS total_planned_hours,
-        SUM(op.dauer_ist) AS total_actual_hours,
-        (SUM(op.dauer_ist) / NULLIF(SUM(op.dauer_plan), 0)) * 100 AS efficiency_pct
-    FROM silver_sap_operations op
-    INNER JOIN silver_sap_production_orders po
-        ON op.auftrag_id = po.auftrag_id
-    WHERE op.ende_datum >= CURRENT_DATE - INTERVAL '30' DAY
-    GROUP BY po.werk, op.arbeitsplatz
-)
-SELECT
-    werk,
-    arbeitsplatz,
-    ROUND(total_planned_hours, 2) AS planned_hrs,
-    ROUND(total_actual_hours, 2) AS actual_hrs,
-    ROUND(efficiency_pct, 2) AS efficiency
-FROM efficiency
-WHERE total_planned_hours > 0
-ORDER BY efficiency_pct DESC;
-```
-
-## Next Steps
-
-- Add dbt tests for referential integrity
-- Implement slowly changing dimensions (Type 2 SCD) if needed
-- Add incremental models for large fact tables
-- Create semantic layer via dbt metrics
+Back: [Transform it](../transform/dbt.md) · Next: [Govern it](../governance/ikc.md)

@@ -1,0 +1,246 @@
+# Pictures that replace the old text-art diagrams of event-flow.md, ikc.md, lineage-options.md and dbt.md (read by scripts/lineage.py).
+pictures:
+
+  - out: docs/snippets/om-column-lineage.html
+    title: "Column-level lineage in OpenMetadata: two columns followed from bronze through silver to gold"
+    columns:
+      - {id: b, title: BRONZE}
+      - {id: s, title: SILVER}
+      - {id: g, title: GOLD}
+    nodes:
+      - {id: b1, col: b, row: 0, title: FAUF, sub: bronze_babtec_complaints, kind: bronze, href: "architecture/column-mapping.md"}
+      - {id: s1, col: s, row: 0, title: order_number, sub: silver_babtec_complaints, kind: silver, href: "architecture/column-mapping.md"}
+      - {id: g1, col: g, row: 0, title: order_number, sub: gold_complaint_analysis, kind: gold, href: "architecture/column-mapping.md"}
+      - {id: b2, col: b, row: 1, title: operating_state_short, sub: bronze_opcua_component_states, kind: bronze, href: "architecture/column-mapping.md"}
+      - {id: s2, col: s, row: 1, title: operating_state_short, sub: silver_opcua_component_states, kind: silver, href: "architecture/column-mapping.md"}
+      - {id: g2, col: g, row: 1, title: gold_machine_availability, sub: "via silver aggregation", kind: gold, href: "architecture/column-mapping.md"}
+    edges:
+      - {from: b1, to: s1}
+      - {from: s1, to: g1}
+      - {from: b2, to: s2}
+      - {from: s2, to: g2, label: aggregates}
+
+  - out: docs/snippets/ikc-file-structure.html
+    title: "The folder governance/ikc with its six CSV files and the README"
+    columns:
+      - {id: dir, title: FOLDER}
+      - {id: f, title: "FILES · import order"}
+    nodes:
+      - {id: dir, col: dir, row: 3, title: governance/ikc, sub: "artifact files and import instructions", kind: src, href: "governance/ikc.md#import-order-critical"}
+      - {id: f1, col: f, row: 0, title: 01_categories.csv, sub: "Category hierarchy", kind: silver, href: "governance/ikc.md#import-order-critical"}
+      - {id: f2, col: f, row: 1, title: 02_business_terms.csv, sub: "Business term definitions (base pass)", kind: silver, href: "governance/ikc.md#import-order-critical"}
+      - {id: f3, col: f, row: 2, title: 02b_term_relationships.csv, sub: "Related / Type of / Part of / Synonyms (second pass)", kind: silver, href: "governance/ikc.md#import-order-critical"}
+      - {id: f4, col: f, row: 3, title: 03_classifications.csv, sub: "Classification tags", kind: silver, href: "governance/ikc.md#import-order-critical"}
+      - {id: f5, col: f, row: 4, title: 04_data_classes.csv, sub: "Pattern-matching data classes", kind: silver, href: "governance/ikc.md#import-order-critical"}
+      - {id: f6, col: f, row: 5, title: 06_rules.csv, sub: "Governance rules", kind: silver, href: "governance/ikc.md#import-order-critical"}
+      - {id: f7, col: f, row: 6, title: README.md, sub: "Import instructions", kind: "off", href: "governance/ikc.md#import-order-critical"}
+    edges:
+      - {from: dir, to: f1}
+      - {from: dir, to: f2}
+      - {from: dir, to: f3}
+      - {from: dir, to: f4}
+      - {from: dir, to: f5}
+      - {from: dir, to: f6}
+      - {from: dir, to: f7}
+
+  - out: docs/snippets/ikc-build-chain.html
+    title: "How the governance model is built: design inputs, CSV files, offline gate, provisioning over the REST API into IBM Knowledge Catalog"
+    columns:
+      - {id: d, title: DESIGN}
+      - {id: v, title: VALIDATE}
+      - {id: c, title: "SOURCE OF TRUTH"}
+      - {id: g, title: GATE}
+      - {id: p, title: PROVISION}
+      - {id: t, title: TARGET}
+    nodes:
+      - {id: design, col: d, title: design/*.json, sub: "historic and partial: 18 of 96 classes, 75 of 100 terms", kind: src, href: "governance/ikc.md#how-the-model-is-built"}
+      - {id: build, col: v, title: build_artifacts.py, sub: "validate only (--check)", kind: flink, href: "governance/ikc.md#how-the-model-is-built"}
+      - {id: csv, col: c, title: ikc/*.csv, sub: "committed and reviewable", kind: silver, href: "governance/ikc.md#file-structure"}
+      - {id: gate, col: g, title: validate_dataclasses.py, sub: "GATE (offline)", kind: flink, href: "governance/ikc.md#how-the-model-is-built"}
+      - {id: prov, col: p, title: provision_ikc.py, sub: "PROVISION (REST API)", kind: flink, href: "governance/ikc.md#how-the-model-is-built"}
+      - {id: ikc, col: t, title: IBM Knowledge Catalog, kind: gold, href: "governance/ikc.md#overview"}
+    edges:
+      - {from: design, to: build}
+      - {from: build, to: csv}
+      - {from: csv, to: gate}
+      - {from: gate, to: prov}
+      - {from: prov, to: ikc, label: REST API}
+
+  - out: docs/snippets/lineage-path1.html
+    title: "Path 1: bin/demo catalog creates catalog Table assets, and bin/demo dbt run pushes OpenLineage events that become the lineage graph"
+    columns:
+      - {id: cmd, title: COMMAND}
+      - {id: scr, title: SCRIPT}
+      - {id: svc, title: "CPD SERVICE"}
+      - {id: res, title: RESULT}
+    nodes:
+      - {id: c1, col: cmd, row: 0, title: bin/demo catalog, kind: src, href: "governance/lineage-options.md#lineage-architecture-three-independent-paths-updated-2026-09-30"}
+      - {id: s1, col: scr, row: 0, title: provision_cpd_catalog.py, kind: flink, href: "governance/cpd-catalog-api.md"}
+      - {id: m1, col: svc, row: 0, title: Metadata import, sub: "import_type metadata; scope /iceberg_data/dbt_lh_03_silver and /iceberg_data/dbt_lh_04_gold", kind: bronze, href: "governance/cpd-catalog-api.md"}
+      - {id: r1, col: res, row: 0, title: Catalog Table assets, sub: "no lineage", kind: "off", href: "governance/cpd-catalog-api.md"}
+      - {id: c2, col: cmd, row: 1, title: bin/demo dbt run, kind: src, href: "governance/lineage-options.md#the-event-contract-how-a-dbt-run-actually-reaches-manta"}
+      - {id: s2, col: scr, row: 1, title: emit_openlineage.py, kind: flink, href: "governance/lineage-options.md#the-event-contract-how-a-dbt-run-actually-reaches-manta"}
+      - {id: m2, col: svc, row: 1, title: Manta scanner-service, sub: "presto:// namespace, Presto DSD (<dsd-id>)", kind: bronze, href: "governance/lineage-options.md#data-source-definition-dsd-required-for-events-to-resolve-to-real-assets"}
+      - {id: r2, col: res, row: 1, title: Lineage graph, sub: "Table nodes, edges bronze to silver to gold", kind: gold, href: "governance/lineage-options.md#what-manta-gives-you-vs-marquez"}
+    edges:
+      - {from: c1, to: s1}
+      - {from: s1, to: m1, label: creates}
+      - {from: m1, to: r1}
+      - {from: c2, to: s2}
+      - {from: s2, to: m2, label: "START / COMPLETE"}
+      - {from: m2, to: r2}
+
+  - out: docs/snippets/lineage-path2.html
+    title: "Path 2: bin/demo datastage-demo pushes OpenLineage events from the flow run straight to Manta, without a metadata import"
+    columns:
+      - {id: cmd, title: "COMMAND · runtime"}
+      - {id: scr, title: SCRIPT}
+      - {id: svc, title: "CPD SERVICE"}
+      - {id: res, title: RESULT}
+    nodes:
+      - {id: c, col: cmd, title: bin/demo datastage-demo, sub: "runs automatically after every verified flow run", kind: src, href: "governance/lineage-options.md#path-2-detail-datastage-openlineage-push-active-workaround"}
+      - {id: s, col: scr, title: emit_datastage_lineage.py, kind: flink, href: "governance/lineage-options.md#path-2-detail-datastage-openlineage-push-active-workaround"}
+      - {id: m, col: svc, title: Manta scanner-service, sub: "no metadata import; presto:// namespace, Presto DSD as in Path 1", kind: bronze, href: "governance/lineage-options.md#path-2-detail-datastage-openlineage-push-active-workaround"}
+      - {id: r, col: res, title: Lineage graph, sub: "OpenLineage Job node (not DataStage-typed), source is the flow run itself", kind: gold, href: "governance/lineage-options.md#path-2-detail-datastage-openlineage-push-active-workaround"}
+    edges:
+      - {from: c, to: s}
+      - {from: s, to: m, label: "START / COMPLETE"}
+      - {from: m, to: r}
+
+  - out: docs/snippets/lineage-path3.html
+    title: "Path 3: bin/demo datastage-native-scan runs a lineage metadata import that reads the DataStage flow design and job logs"
+    columns:
+      - {id: cmd, title: "COMMAND · design time"}
+      - {id: scr, title: SCRIPT}
+      - {id: svc, title: "METADATA IMPORT"}
+      - {id: res, title: RESULT}
+    nodes:
+      - {id: c, col: cmd, row: 0, title: bin/demo datastage-native-scan, kind: src, href: "governance/lineage-options.md#path-3-detail-datastage-native-manta-scanner"}
+      - {id: d, col: cmd, row: 1, title: DataStage flow design, sub: "plus job run logs, which add the actual columns", kind: src, href: "governance/lineage-options.md#path-3-detail-datastage-native-manta-scanner"}
+      - {id: s, col: scr, row: 0, title: manta_data_lineage_scan.py, kind: flink, href: "governance/lineage-options.md#path-3-detail-datastage-native-manta-scanner"}
+      - {id: m, col: svc, row: 0, title: "Lineage import", sub: "import_type lineage, unified_lineage true; connector IBM DataStage for CPD; DataStage DSD (<dsd-id>); scope.paths Medallion Manufacturing Lakehouse/<flow-name>", kind: bronze, href: "governance/lineage-options.md#path-3-detail-datastage-native-manta-scanner"}
+      - {id: r, col: res, row: 0, title: Lineage graph, sub: "DataStage-typed nodes from flow definitions and job logs", kind: gold, href: "governance/lineage-options.md#path-3-detail-datastage-native-manta-scanner"}
+    edges:
+      - {from: c, to: s}
+      - {from: s, to: m}
+      - {from: d, to: m, label: "design + logs"}
+      - {from: m, to: r}
+
+  - out: docs/snippets/lineage-path2-detail.html
+    title: "Path 2 in detail: a DataStage job run, the push script, the Manta scanner-service endpoint and the runtime lineage graph"
+    columns:
+      - {id: run, title: RUNTIME}
+      - {id: scr, title: SCRIPT}
+      - {id: svc, title: "MANTA SERVICE"}
+      - {id: res, title: RESULT}
+    nodes:
+      - {id: job, col: run, title: DataStage job run, kind: src, href: "governance/lineage-options.md#path-2-detail-datastage-openlineage-push-active-workaround"}
+      - {id: emit, col: scr, title: emit_datastage_lineage.py, sub: "PUSH; presto:// namespace so datasets stitch to real Table nodes", kind: flink, href: "governance/lineage-options.md#path-2-detail-datastage-openlineage-push-active-workaround"}
+      - {id: mfs, col: svc, title: Manta scanner-service, sub: "POST /gov_lineage/v2/lineage_events/openlineage", kind: bronze, href: "governance/lineage-options.md#path-2-detail-datastage-openlineage-push-active-workaround"}
+      - {id: graph, col: res, title: Lineage graph, sub: "job node and table-level input/output edges; column level via ColumnLineageDatasetFacet in the payload", kind: gold, href: "governance/lineage-options.md#path-2-detail-datastage-openlineage-push-active-workaround"}
+    edges:
+      - {from: job, to: emit}
+      - {from: emit, to: mfs, label: "START + COMPLETE"}
+      - {from: mfs, to: graph}
+
+  - out: docs/snippets/lineage-datastage-job-chain.html
+    title: "Lineage edges of the DataStage demo: bronze table, OpenLineage Job, silver summary table"
+    columns:
+      - {id: i, title: "INPUT · Table"}
+      - {id: j, title: "JOB · OpenLineage Job"}
+      - {id: o, title: "OUTPUT · Table"}
+    nodes:
+      - {id: i, col: i, title: bronze_babtec_complaints, sub: Table, kind: bronze, href: "governance/lineage-options.md#path-2-detail-datastage-openlineage-push-active-workaround"}
+      - {id: j, col: j, title: Silver Complaints Status Summary, sub: "DataStage demo, OpenLineage Job", kind: flink, href: "governance/lineage-options.md#path-2-detail-datastage-openlineage-push-active-workaround"}
+      - {id: o, col: o, title: silver_complaints_status_summary, sub: Table, kind: silver, href: "governance/lineage-options.md#path-2-detail-datastage-openlineage-push-active-workaround"}
+    edges:
+      - {from: i, to: j}
+      - {from: j, to: o}
+
+  - out: docs/snippets/lineage-datastage-dataset-chain.html
+    title: "Verified edges of the DataStage demo: bronze table, OpenLineage Data Set, silver summary table"
+    columns:
+      - {id: i, title: "INPUT · Table"}
+      - {id: j, title: "OpenLineage Data Set"}
+      - {id: o, title: "OUTPUT · Table"}
+    nodes:
+      - {id: i, col: i, title: bronze_babtec_complaints, sub: Table, kind: bronze, href: "governance/lineage-options.md#path-2-detail-datastage-openlineage-push-active-workaround"}
+      - {id: j, col: j, title: iceberg_data.dbt_lh_03_silver.silver_complaints_status_summary, sub: "OpenLineage Data Set", kind: "off", href: "governance/lineage-options.md#path-2-detail-datastage-openlineage-push-active-workaround"}
+      - {id: o, col: o, title: silver_complaints_status_summary, sub: Table, kind: silver, href: "governance/lineage-options.md#path-2-detail-datastage-openlineage-push-active-workaround"}
+    edges:
+      - {from: i, to: j}
+      - {from: j, to: o}
+
+  - out: docs/snippets/datastage-demo-stages.html
+    title: "The three stages of the DataStage demo flow: read the bronze table, transform, write the silver summary table"
+    columns:
+      - {id: r, title: READ}
+      - {id: x, title: TRANSFORM}
+      - {id: w, title: WRITE}
+    nodes:
+      - {id: src, col: r, title: src_bronze_complaints, sub: "lakehouse, SQL read with GROUP BY rek_status", kind: bronze, href: "governance/lineage-options.md#what-was-built-and-verified-with-real-data"}
+      - {id: xfm, col: x, title: Xfm_silver_complaints_status_summary, sub: "CTransformerStage: a real DataStage transform stage, not another SQL query", kind: flink, href: "governance/lineage-options.md#what-was-built-and-verified-with-real-data"}
+      - {id: tgt, col: w, title: tgt_silver_complaints_status_summary, sub: "lakehouse, table_action replace", kind: silver, href: "governance/lineage-options.md#what-was-built-and-verified-with-real-data"}
+    edges:
+      - {from: src, to: xfm}
+      - {from: xfm, to: tgt}
+
+  - out: docs/snippets/datastage-combined-graph.html
+    title: "The combined graph today: raw, bronze, the DataStage job and its silver summary table, and the dbt chain from bronze to gold"
+    columns:
+      - {id: raw, title: RAW}
+      - {id: b, title: BRONZE}
+      - {id: j, title: JOB}
+      - {id: s, title: SILVER}
+      - {id: g, title: GOLD}
+    nodes:
+      - {id: raw, col: raw, row: 0, title: raw_babtec_complaints, kind: src, href: "governance/lineage-options.md#conclusion-updated-2026-09-30"}
+      - {id: b, col: b, row: 0, title: bronze_babtec_complaints, kind: bronze, href: "governance/lineage-options.md#conclusion-updated-2026-09-30"}
+      - {id: j, col: j, row: 0, title: DataStage Job, kind: flink, href: "governance/lineage-options.md#conclusion-updated-2026-09-30"}
+      - {id: ss, col: s, row: 0, title: silver_complaints_status_summary, kind: silver, href: "governance/lineage-options.md#conclusion-updated-2026-09-30"}
+      - {id: sb, col: s, row: 1, title: silver_babtec_complaints, kind: silver, href: "governance/lineage-options.md#conclusion-updated-2026-09-30"}
+      - {id: g, col: g, row: 1, title: gold_complaint_analysis, kind: gold, href: "governance/lineage-options.md#conclusion-updated-2026-09-30"}
+    edges:
+      - {from: raw, to: b}
+      - {from: b, to: j}
+      - {from: j, to: ss}
+      - {from: b, to: sb, label: also feeds}
+      - {from: sb, to: g}
+
+  - out: docs/snippets/dbt-model-structure.html
+    title: "The folder 01-dbt/models with its bronze, silver and gold folders and the model files in each"
+    columns:
+      - {id: root, title: FOLDER}
+      - {id: layer, title: LAYER}
+      - {id: files, title: "FILES · .sql unless noted"}
+    nodes:
+      - {id: root, col: root, row: 5, title: 01-dbt/models, kind: src, href: "transform/dbt.md#model-structure"}
+      - {id: bz, col: layer, row: 2, title: bronze/, sub: "Raw copy, add audit columns", kind: bronze, href: "transform/dbt.md#bronze-layer"}
+      - {id: sv, col: layer, row: 6, title: silver/, sub: "Business logic, derived columns", kind: silver, href: "transform/dbt.md#silver-layer"}
+      - {id: gd, col: layer, row: 9, title: gold/, sub: "Aggregated KPIs, marts", kind: gold, href: "transform/dbt.md#gold-layer"}
+      - {id: b0, col: files, row: 0, title: bronze_sources.yml, sub: "Source definitions", kind: bronze, href: "transform/dbt.md#bronze-layer"}
+      - {id: b1, col: files, row: 1, title: bronze_sap_production_orders, kind: bronze, href: "transform/dbt.md#bronze-layer"}
+      - {id: b2, col: files, row: 2, title: bronze_sap_operations, kind: bronze, href: "transform/dbt.md#bronze-layer"}
+      - {id: b3, col: files, row: 3, title: bronze_babtec_complaints, kind: bronze, href: "transform/dbt.md#bronze-layer"}
+      - {id: b4, col: files, row: 4, title: bronze_opcua_component_states, kind: bronze, href: "transform/dbt.md#bronze-layer"}
+      - {id: s1, col: files, row: 5, title: silver_sap_production_orders, kind: silver, href: "transform/dbt.md#silver-layer"}
+      - {id: s2, col: files, row: 6, title: silver_babtec_complaints, kind: silver, href: "transform/dbt.md#silver-layer"}
+      - {id: s3, col: files, row: 7, title: silver_opcua_component_states, kind: silver, href: "transform/dbt.md#silver-layer"}
+      - {id: g1, col: files, row: 8, title: gold_production_quality_kpi, kind: gold, href: "transform/dbt.md#gold-layer"}
+      - {id: g2, col: files, row: 9, title: gold_complaint_analysis, kind: gold, href: "transform/dbt.md#gold-layer"}
+      - {id: g3, col: files, row: 10, title: gold_machine_availability, kind: gold, href: "transform/dbt.md#gold-layer"}
+    edges:
+      - {from: root, to: bz}
+      - {from: root, to: sv}
+      - {from: root, to: gd}
+      - {from: bz, to: b0}
+      - {from: bz, to: b1}
+      - {from: bz, to: b2}
+      - {from: bz, to: b3}
+      - {from: bz, to: b4}
+      - {from: sv, to: s1}
+      - {from: sv, to: s2}
+      - {from: sv, to: s3}
+      - {from: gd, to: g1}
+      - {from: gd, to: g2}
+      - {from: gd, to: g3}

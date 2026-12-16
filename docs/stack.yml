@@ -1,0 +1,144 @@
+# What the project uses and exactly what it was tested on. scripts/stack-doc.py writes this into docs/index.md and docs/requirements.md.
+products:
+  - name: IBM watsonx.data
+    aliases: [watsonx.data, wxd]
+    what: "A lakehouse: a place where tables live as open files in cheap object storage, and where several query engines can work on the same tables."
+    role: "Holds all tables of this project in the Iceberg catalog iceberg_data, and provides the Presto and Spark engines, MinIO storage and the metadata service."
+    docs: https://www.ibm.com/docs/en/watsonx/watsonxdata
+  - name: Presto
+    aliases: [Presto engine]
+    what: "A fast SQL engine that reads and writes tables in a lakehouse without moving the data."
+    role: "Runs the SQL that dbt sends, and the queries behind the Metabase dashboards."
+    docs: https://www.ibm.com/docs/en/watsonx/watsonxdata
+  - name: Apache Spark
+    aliases: [Spark]
+    what: "An engine for processing large data sets in parallel, programmed in Python, Scala or SQL."
+    role: "Loads the raw CSV files (through cpdctl), runs the optional Spark path, and runs the MERGE job of the Kafka path."
+    docs: https://spark.apache.org/docs/latest/
+  - name: Apache Iceberg
+    aliases: [Iceberg]
+    what: "An open table format: it turns files in object storage into real tables with schemas, snapshots and safe updates."
+    role: "The format of every raw, bronze, silver and gold table."
+    docs: https://iceberg.apache.org/docs/latest/
+  - name: MinIO
+    aliases: []
+    what: "Object storage with an S3-style interface, like a very large shared folder reachable over HTTPS."
+    role: "Stores the uploaded CSV files and the data files of the Iceberg tables inside watsonx.data."
+    docs: https://min.io/docs/minio/linux/index.html
+  - name: dbt
+    aliases: [dbt-core]
+    what: "A tool that turns SQL select statements into tables and views, tests them and documents them."
+    role: "Builds bronze, silver and gold from raw tables that already exist. It does not load raw data here."
+    docs: https://docs.getdbt.com/
+    version: "dbt-core 1.12 or newer"
+  - name: dbt-watsonx-presto
+    aliases: [dbt-watsonx-presto adapter]
+    what: "The adapter that lets dbt talk to the Presto engine of watsonx.data."
+    role: "Connects dbt on your workstation to Presto on the cluster."
+    docs: https://github.com/IBM/dbt-watsonx-presto
+    version: "0.1.2"
+  - name: cpdctl
+    aliases: []
+    what: "The command line of IBM Cloud Pak for Data."
+    role: "Loads each CSV into a raw Iceberg table by submitting a Spark ingestion job."
+    docs: https://github.com/IBM/cpdctl
+    version: "1.8.233"
+  - name: Apache Kafka
+    aliases: [Kafka, Confluent Platform]
+    what: "A system that moves streams of records between programs through named topics."
+    role: "Optional path: carries every CSV row as an Avro record on a topic."
+    docs: https://kafka.apache.org/documentation/
+    version: "Confluent Platform 8.4.0"
+  - name: Schema Registry
+    aliases: []
+    what: "A service that stores the schema of Kafka records, so writers and readers agree on the fields."
+    role: "Stores the Avro schemas of the four topics."
+    docs: https://docs.confluent.io/platform/current/schema-registry/index.html
+  - name: Kafka Connect
+    aliases: [Iceberg sink]
+    what: "A framework that moves data between Kafka and other systems with ready-made connectors."
+    role: "Runs the Apache Iceberg sink connector that writes the topics straight into the bronze tables."
+    docs: https://iceberg.apache.org/docs/latest/kafka-connect/
+    version: "sink 1.9.2"
+  - name: IBM Knowledge Catalog
+    aliases: [IKC, watsonx.data intelligence, Knowledge Catalog]
+    what: "A data catalog and governance tool: it holds business terms, data classes and rules, and labels columns with them."
+    role: "Imports the glossary from governance/ikc, catalogs and enriches the silver and gold tables, and shows lineage."
+    docs: https://www.ibm.com/docs/en/software-hub/5.3.x?topic=services-knowledge-catalog
+  - name: IBM Manta Data Lineage
+    aliases: [Manta]
+    what: "A service that records and draws where data came from and where it goes."
+    role: "Optional: receives OpenLineage events when the cluster offers it."
+    docs: https://www.ibm.com/docs/en/manta-data-lineage
+  - name: OpenLineage
+    aliases: []
+    what: "An open standard for describing which job read which tables and wrote which tables."
+    role: "The format of the lineage events that dbt and Spark send."
+    docs: https://openlineage.io/docs/
+  - name: Marquez
+    aliases: []
+    what: "A web service that collects OpenLineage events and shows them as a graph."
+    role: "Shows the lineage of your runs at http://localhost:3002."
+    docs: https://marquezproject.ai/docs/quickstart
+  - name: OpenMetadata
+    aliases: []
+    what: "An open source data catalog with its own web interface."
+    role: "Optional second catalog view of the tables in local Docker."
+    docs: https://docs.open-metadata.org/
+  - name: Apache Airflow
+    aliases: [Airflow]
+    what: "A scheduler that runs workflows as code."
+    role: "Runs inside the OpenMetadata ingestion container; you do not use it directly."
+    docs: https://airflow.apache.org/docs/
+  - name: Metabase
+    aliases: []
+    what: "A point-and-click tool for charts and dashboards on top of a database."
+    role: "Shows five dashboards per path, reading the tables through Presto."
+    docs: https://www.metabase.com/docs/latest/
+  - name: Kafka UI
+    aliases: [kafbat]
+    what: "A web page to look at Kafka topics, messages and connectors."
+    role: "Optional: lets you look into the Kafka add-on at http://localhost:38080."
+    docs: https://github.com/kafbat/kafka-ui
+  - name: Elasticsearch
+    aliases: []
+    what: "A search engine that stores and indexes documents."
+    role: "The search index of OpenMetadata."
+    docs: https://www.elastic.co/docs/solutions/search
+  - name: PostgreSQL
+    aliases: [Postgres]
+    what: "A widely used open source relational database."
+    role: "Application database of Marquez and Metabase, and the reporting data mart in the cluster."
+    docs: https://www.postgresql.org/docs/18/
+  - name: Red Hat OpenShift
+    aliases: [OpenShift, oc]
+    what: "A Kubernetes platform; IBM Cloud Pak for Data runs on it."
+    role: "The platform under the cluster. You log in with the oc command line."
+    docs: https://docs.redhat.com/en/documentation/openshift_container_platform
+tested:
+  host:
+    computer: MacBook Pro (Mac16,5)
+    processor: Apple M4 Max, 14 (10 Performance and 4 Efficiency)
+    memory: 36 GB
+    os: macOS 26.6.2 (arm64)
+  runtime:
+    name: OrbStack
+    docker: 29.8.2
+    compose: 5.5.0
+    resources: 14 CPUs and 16 GB memory available to containers
+  date: '2026-12-16'
+  external:
+    - name: IBM Cloud Pak for Data (Software Hub)
+      version: "5.3.x (the author's cluster: 5.3.1 patch 14)"
+      role: "The platform that runs watsonx.data, IBM Knowledge Catalog and the Spark engine. Started by you, not by this project."
+      docs: https://www.ibm.com/docs/en/software-hub/5.3.x
+    - name: IBM watsonx.data
+      version: "installed with CPD 5.3.x (exact version not recorded)"
+      role: "Presto engine, Spark engine, MinIO and the metadata service."
+      docs: https://www.ibm.com/docs/en/watsonx/watsonxdata
+  compose_files: [docker/docker-compose.yml, 03-kafka/kafka-compose.yml]
+  requirements: [requirements.txt]
+  env_file: .env.example
+  extra:
+    - {name: cpdctl, version: "1.8.233"}
+    - {name: Python, version: "3.11 (3.10 or newer works)"}

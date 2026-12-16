@@ -1,6 +1,6 @@
 # From dbt Jobs to Enterprise Lineage: OpenLineage, Marquez, and IBM watsonx.data Intelligence
 
-*How a lakehouse can load data into Apache Iceberg, transform it with dbt on IBM watsonx.data Presto, emit OpenLineage events, validate the job flow in Marquez, and then lift that runtime lineage into IBM Manta Data Lineage as part of IBM Knowledge Catalog and watsonx.data Intelligence.*
+*How a lakehouse can load data into [Apache Iceberg](https://iceberg.apache.org/docs/latest/), transform it with [dbt](https://docs.getdbt.com/) on [IBM watsonx.data](https://www.ibm.com/docs/en/watsonx/watsonxdata) Presto, emit OpenLineage events, validate the job flow in [Marquez](https://marquezproject.ai/docs/quickstart), and then lift that runtime lineage into [IBM Manta Data Lineage](https://www.ibm.com/docs/en/manta-data-lineage) as part of [IBM Knowledge Catalog](https://www.ibm.com/docs/en/software-hub/5.3.x?topic=services-knowledge-catalog) and watsonx.data Intelligence.*
 
 ![dbt to OpenLineage and governed lineage](../assets/medium-dbt-lineage-flow.png)
 
@@ -27,7 +27,7 @@ The architecture uses a simple medallion shape:
 | Silver | Business logic and joins make the data reliable | `lakehouse_silver.silver_orders` |
 | Gold | Consumer-ready marts and KPIs are exposed | `lakehouse_gold.gold_operational_kpis` |
 
-The medallion architecture is the pattern, not the product. Bronze, Silver, and Gold can be built with dbt, Spark, DataStage, or another transformation engine. In this story, dbt is the open source transformation tool and Presto is the SQL execution engine against Iceberg. In an enterprise implementation, IBM DataStage can play the same transformation role, especially when teams want graphical ETL design, operational scheduling, or platform-native integration flows.
+The medallion architecture is the pattern, not the product. Bronze, Silver, and Gold can be built with dbt, [Spark](https://spark.apache.org/docs/latest/), DataStage, or another transformation engine. In this story, dbt is the open source transformation tool and Presto is the SQL execution engine against Iceberg. In an enterprise implementation, IBM DataStage can play the same transformation role, especially when teams want graphical ETL design, operational scheduling, or platform-native integration flows.
 
 The important detail is that dbt is not loading CSVs row-by-row into Presto. Raw data is ingested into Iceberg first. dbt then runs SQL transformations through Presto and writes back to Iceberg tables or views.
 
@@ -168,8 +168,6 @@ The architecture starts with the same event stream, but Manta is more than an Op
 4. Manta also brings in lineage from enterprise connectors and agents, for example BI tools, ETL tools, and databases.
 5. The combined graph resolves to cataloged assets in IBM Knowledge Catalog.
 6. Users explore lineage in the CPD or watsonx.data Intelligence UI.
-
-![Redacted Manta view of dbt OpenLineage tasks resolving into governed Iceberg tables and Gold columns](../assets/medium-manta-exact-masked.png)
 
 In the Manta view, the dbt run appears as OpenLineage task nodes between the Iceberg tables. The graph is not just a list of tables. It shows how raw tables feed Bronze, how Bronze feeds Silver, how Silver feeds the Gold KPI table, and how individual output columns can be traced back through the transformation chain. That is the practical difference between "a job succeeded" and "I can explain why this report number has this value."
 

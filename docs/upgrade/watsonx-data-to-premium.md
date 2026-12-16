@@ -1,6 +1,6 @@
 # Upgrade Path: watsonx.data → watsonx.data Premium
 
-**Cluster:** cluster.example.com · **CPD:** 5.3.1 patch 14 · **Executed:** 2026-10-05
+This guide covers the upgrade from the base [watsonx.data](https://www.ibm.com/docs/en/watsonx/watsonxdata) stack to watsonx.data Premium on the test cluster: what changes, the commands that were run and what was observed. It is for administrators who plan the same step. Read the [upgrade overview](../upgrade/README.md) first; the next guide is [standalone WKC to IKC Premium](../upgrade/standalone-wkc-to-ikc-premium.md).
 
 ---
 
@@ -207,3 +207,5 @@ print('GPU pods:', ', '.join(gpu) if gpu else 'NONE ✓')
 | `install-components` help text printed, exits `[SUCCESS]`, no CR created | `apply-cr` used instead of `install-components` | Use `install-components --operator_ns --instance_ns` (see step-07-bastion-commands.sh §7) |
 | wxdAddon stuck "unknown playbook failure" | Addon operator pod wedged | `oc delete pod -n cpd-operators -l control-plane=ibm-lakehouse-controller-manager` |
 | `wxd` shows `Shutdown` after upgrade | `spec.shutdown` left true | `oc get wxd lakehouse -n cpd-instance -o jsonpath='{.spec.shutdown}'` — must be `false` |
+
+Product documentation: [IBM Knowledge Catalog](https://www.ibm.com/docs/en/software-hub/5.3.x?topic=services-knowledge-catalog), [Red Hat OpenShift](https://docs.redhat.com/en/documentation/openshift_container_platform).

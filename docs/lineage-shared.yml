@@ -1,0 +1,29 @@
+pictures:
+  - out: docs/snippets/parallel-demos.html
+    title: "Two demos on one platform: both use the same CPD, watsonx.data engines, MinIO bucket and catalog, and each writes its own schema families"
+    columns:
+      - {id: demos, title: DEMOS}
+      - {id: platform, title: SHARED PLATFORM}
+      - {id: out, title: WHERE IT WRITES}
+    nodes:
+      - {id: ikc, col: demos, title: Manufacturing demo, sub: "IKC repo, dbt transforms", kind: src, row: 0}
+      - {id: dbt, col: demos, title: Retail demo, sub: "DBT repo, dbt loads + transforms", kind: src, row: 3}
+      - {id: cpd, col: platform, title: CPD + IBM Knowledge Catalog, sub: "one namespace, one admin user", kind: flink, row: 0}
+      - {id: eng, col: platform, title: Presto and Spark engines, sub: "one watsonx.data instance", kind: silver, row: 1}
+      - {id: cat, col: platform, title: "Catalog iceberg_data", sub: "metadata store", kind: gold, row: 2}
+      - {id: minio, col: platform, title: "MinIO iceberg-bucket", sub: "one folder per schema", kind: bronze, row: 3}
+      - {id: s_ikc, col: out, title: "dbt_lh_01..04", sub: "spark_lh_*, kafka_lh_*", kind: bronze, row: 0}
+      - {id: p_ikc, col: out, title: "lakehouse_demo/", sub: "CSV and job files", kind: "off", row: 1}
+      - {id: p_dbt, col: out, title: "spark_demo/", sub: "CSV and job files", kind: "off", row: 2}
+      - {id: s_dbt, col: out, title: "dbt_demo_*", sub: "spark_demo_*, confluent_demo_*", kind: bronze, row: 3}
+    edges:
+      - {from: ikc, to: cpd}
+      - {from: ikc, to: eng}
+      - {from: dbt, to: eng}
+      - {from: dbt, to: cpd, style: dim}
+      - {from: eng, to: cat}
+      - {from: eng, to: minio}
+      - {from: cat, to: s_ikc}
+      - {from: cat, to: s_dbt}
+      - {from: minio, to: p_ikc}
+      - {from: minio, to: p_dbt}

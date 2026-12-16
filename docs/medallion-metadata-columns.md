@@ -1,7 +1,9 @@
 # Medallion Layer Metadata Columns — Design Guide
 
-> **See also:** [`docs/lakehouse-stack-guide.md`](lakehouse-stack-guide.md) for the
-> complete service map, lineage flow, Marquez integration, and quick-start commands.
+This page explains the audit columns that start with an underscore: why each layer carries specific ones, how they survive joins and aggregations, and how you could extend the pattern. It is for readers who read the tables and wonder where `_ingested_at` comes from. See [column mapping](architecture/column-mapping.md) for the full column list and the [data model](architecture/data-model.md) for the tables.
+
+> **See also:** [Technology stack](architecture/tech-stack.md) and [Local services](operations/local-services.md) for the
+> service map, and [Lineage](lineage/openlineage.md) for the Marquez integration.
 
 This document is a focused reference on the `_` metadata columns — **why** each
 layer carries specific columns, how they survive joins and aggregations, and how
@@ -16,7 +18,7 @@ the pattern scales to multiple daily ingests (incremental / timely loading).
 | SAP Production Orders | `raw_sap_production_orders` (5,552 rows) | `bronze_sap_production_orders` | `silver_sap_production_orders` | `gold_production_quality_kpi` |
 | SAP Operations (routings) | `raw_sap_operations` (66,496 rows) | `bronze_sap_operations` | `silver_sap_operations` | _(joined into gold KPIs)_ |
 | Babtec Quality Complaints | `raw_babtec_complaints` (2,329 rows) | `bronze_babtec_complaints` | `silver_babtec_complaints` | `gold_complaint_analysis` |
-| OPC-UA Machine States | `raw_component_state` (1,000 rows) | `bronze_opcua_component_states` | `silver_opcua_component_states` | `gold_machine_availability` |
+| OPC-UA Machine States | `raw_opcua_component_states` (1,000 rows) | `bronze_opcua_component_states` | `silver_opcua_component_states` | `gold_machine_availability` |
 
 ---
 
@@ -42,12 +44,12 @@ Every bronze table adds **exactly three** underscore-prefixed columns at `SELECT
 ```sql
 -- How many rows landed today?
 SELECT _ingest_batch_id, COUNT(*) AS rows
-FROM dbt_demo_bronze.bronze_sap_production_orders
+FROM dbt_lh_02_bronze.bronze_sap_production_orders
 GROUP BY _ingest_batch_id ORDER BY _ingest_batch_id DESC;
 
 -- Which file introduced a suspicious article number?
 SELECT _source_file, _ingested_at, ART_NR
-FROM dbt_demo_bronze.bronze_babtec_complaints
+FROM dbt_lh_02_bronze.bronze_babtec_complaints
 WHERE ART_NR = '683362.0'
 ORDER BY _ingested_at;
 ```
@@ -86,12 +88,12 @@ Silver tables **pass through all three bronze columns unchanged** and add one mo
 ```sql
 -- Bronze: find the raw record
 SELECT autoIncID, AuftragsMenge, _ingest_batch_id, _ingested_at
-FROM dbt_demo_bronze.bronze_sap_production_orders
+FROM dbt_lh_02_bronze.bronze_sap_production_orders
 WHERE autoIncID = 5552;
 
 -- Silver: verify it survived and how it was cast
 SELECT order_row_id, order_quantity, _ingest_batch_id, _ingested_at, _transformed_at
-FROM dbt_demo_silver.silver_sap_production_orders
+FROM dbt_lh_03_silver.silver_sap_production_orders
 WHERE order_row_id = 5552;
 -- _ingested_at should match bronze; _transformed_at will be later
 ```
@@ -132,7 +134,7 @@ This pattern supports intra-day ingestion (e.g. hourly delta files from SAP).
 ### Batch ID granularity
 
 For **daily** loads:
-```
+```text
 _ingest_batch_id = date_format(current_date, '%Y%m%d')   -- e.g. '20260415'
 ```
 
@@ -144,7 +146,7 @@ cast(date_format(current_timestamp, '%Y%m%d%H%i') as varchar) as _ingest_batch_i
 
 ### The incremental rebuild chain
 
-```
+```text
 New file arrives  →  bronze appended (new _ingest_batch_id)
                   ↓
 Silver incremental:  MERGE/INSERT WHERE _ingest_batch_id > last_processed
@@ -192,12 +194,12 @@ The three lineage tools in this stack each see the metadata columns differently:
 | Tool | How it sees metadata columns | Where to look |
 |---|---|---|
 | **Marquez** (`:3002`) | Not visible in the lineage graph — Marquez tracks job inputs/outputs at the dataset level, not individual column values. But `_ingest_batch_id` in bronze is what identifies which dbt "run" produced a dataset, matching the Marquez run ID in the UI. | Marquez Web → namespace `dbt_lh` → job `bronze_babtec_complaints` → run history |
-| **OpenMetadata** (`:8595`) | After `run-ingestion.sh` Pass 1 (table discovery), OM shows `_ingested_at`, `_source_file`, `_ingest_batch_id` as columns with their dbt descriptions from `schema.yml`. Pass 2 (dbt lineage) adds column-level lineage showing `_ingested_at` flows from `bronze_babtec_complaints._ingested_at` → `silver_babtec_complaints._ingested_at`. | OM → Data Assets → `dbt_demo_silver.silver_babtec_complaints` → column `_ingested_at` → Lineage tab |
+| **OpenMetadata** (`:8595`) | After `run-ingestion.sh` Pass 1 (table discovery), OM shows `_ingested_at`, `_source_file`, `_ingest_batch_id` as columns with their dbt descriptions from `schema.yml`. Pass 2 (dbt lineage) adds column-level lineage showing `_ingested_at` flows from `bronze_babtec_complaints._ingested_at` → `silver_babtec_complaints._ingested_at`. | OM → Data Assets → `dbt_lh_03_silver.silver_babtec_complaints` → column `_ingested_at` → Lineage tab |
 | **Metabase** (`:3003`) | The "Metadata Freshness" and "Lineage Passthrough" charts in the Overview dashboard query these columns directly, making pipeline health visible as a BI chart rather than a catalog tool. | ` Medallion — Medallion Lakehouse Overview` dashboard |
 
 ### Column lineage chain in OpenMetadata
 
-```
+```text
 bronze_babtec_complaints._ingested_at
     → silver_babtec_complaints._ingested_at          (passthrough)
         (silver_babtec_complaints._transformed_at)   (new in silver, no upstream)
@@ -207,8 +209,8 @@ bronze_sap_production_orders._ingest_batch_id
         (gold_production_quality_kpi does NOT carry this — dropped at aggregation)
 ```
 
-The dbt `schema.yml` column descriptions for `_ingested_at`, `_source_file`,
-and `_ingest_batch_id` appear in OpenMetadata after ingestion,
+The [dbt](https://docs.getdbt.com/) `schema.yml` column descriptions for `_ingested_at`, `_source_file`,
+and `_ingest_batch_id` appear in [OpenMetadata](https://docs.open-metadata.org/) after ingestion,
 so any analyst clicking on a silver column can immediately read its purpose.
 
 ---
@@ -255,3 +257,5 @@ current_timestamp as _computed_at
 
 This pattern is enforced by dbt schema tests (`not_null` on all `_` columns at bronze)
 and visible in the `bronze/schema.yml` and `gold/schema.yml` column definitions.
+
+Product documentation: [cpdctl](https://github.com/IBM/cpdctl), [Marquez](https://marquezproject.ai/docs/quickstart), [Metabase](https://www.metabase.com/docs/latest/).

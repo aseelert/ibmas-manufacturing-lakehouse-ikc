@@ -1,6 +1,6 @@
 # Lineage Architecture
 
-Complete lineage landscape for the Medallion Lakehouse.
+This page shows how the three kinds of lineage fit together: execution lineage in [Marquez](https://marquezproject.ai/docs/quickstart), catalog lineage in [OpenMetadata](https://docs.open-metadata.org/) and business lineage in [IBM Knowledge Catalog](https://www.ibm.com/docs/en/software-hub/5.3.x?topic=services-knowledge-catalog). It is for readers who ask which lineage tool answers which question. Read [OpenLineage and Marquez](../lineage/openlineage.md) first; the full event path is on [event flow](../lineage/event-flow.md).
 
 ## Three Dimensions of Lineage
 
@@ -10,41 +10,21 @@ Complete lineage landscape for the Medallion Lakehouse.
 | **Catalog Lineage** | Table/column relationships | OpenMetadata |
 | **Business Lineage** | Impact analysis, governance | IBM Knowledge Catalog |
 
-```mermaid
-flowchart TB
-    subgraph Execution["Execution Lineage"]
-        M["Marquez"]
-        OL["OpenLineage Events"]
-    end
-
-    subgraph Catalog["Catalog Lineage"]
-        OM["OpenMetadata"]
-    end
-
-    subgraph Business["Business Lineage"]
-        IKC["IBM Knowledge<br/>Catalog"]
-    end
-
-    DBT["dbt"] -->|"events"| OL
-    SP["Spark"] -->|"events"| OL
-    OL --> M
-    M --> OM
-    OM --> IKC
-```
+--8<-- "docs/snippets/lineage-landscape.html"
 
 ## When to Use Each
 
 ### Execution Lineage (Marquez)
 
-**Question**: "What happened during this dbt run?"
+**Question**: "What happened during this [dbt](https://docs.getdbt.com/) run?"
 
 - Which jobs ran
 - Runtime duration
 - Success/failure status
 - Input/output datasets per run
 
-The same OpenLineage events optionally also go to **IBM Manta Data
-Lineage** — a separately licensed watsonx.data Intelligence component, not
+The same [OpenLineage](https://openlineage.io/docs/) events optionally also go to **IBM [Manta](https://www.ibm.com/docs/en/manta-data-lineage) Data
+Lineage** — a separately licensed [watsonx.data](https://www.ibm.com/docs/en/watsonx/watsonxdata) Intelligence component, not
 part of this repo's default Docker stack, included here purely as a
 side-by-side comparison. See
 [OpenLineage and Manta](../governance/lineage-options.md).
@@ -69,40 +49,7 @@ side-by-side comparison. See
 
 ## Data Flow
 
-```mermaid
-flowchart LR
-    subgraph Sources["Sources"]
-        S1["SAP ERP"]
-        S2["Babtec QMS"]
-        S3["OPC-UA"]
-    end
-
-    subgraph Transform["Transform"]
-        RAW["Raw"]
-        B["Bronze"]
-        S["Silver"]
-        G["Gold"]
-    end
-
-    subgraph Consume["Consume"]
-        MB["Metabase"]
-        REP["Reports"]
-    end
-
-    subgraph Lineage["Lineage"]
-        MQ["Marquez<br/>(execution)"]
-        OM["OpenMetadata<br/>(catalog)"]
-        IK["IKC<br/>(business)"]
-    end
-
-    S1 & S2 & S3 --> RAW
-    RAW --> B --> S --> G
-    G --> MB & REP
-
-    B & S & G -.->|"OpenLineage"| MQ
-    MQ -.->|"ingest"| OM
-    OM -.->|"enrichment"| IK
-```
+--8<-- "docs/snippets/lineage-end-to-end.html"
 
 ## Lineage Capture Methods
 
@@ -119,7 +66,7 @@ openlineage:
 
 ### Spark → Marquez
 
-Spark uses the OpenLineage listener:
+[Spark](https://spark.apache.org/docs/latest/) uses the OpenLineage listener:
 
 ```python
 spark.conf.set("spark.extraListeners", 

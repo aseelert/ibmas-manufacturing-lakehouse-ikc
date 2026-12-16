@@ -3,6 +3,8 @@
 How to take this demo from nothing to a fully populated lakehouse with
 governance, dashboards and lineage — and what actually goes wrong on the way.
 
+The settings used on this page live in `.env`; the complete file is in the [Full .env example](../configure.md#full-env-example).
+
 Everything below has been run against this cluster. Where a step is unproven,
 it says so.
 
@@ -22,19 +24,19 @@ Three values cannot be derived and must exist in `.env`; the rest is generated.
 | Python >= 3.10, `oc`, `curl` | setup builds `.venv`, logs in, downloads `cpdctl` | listed at step 0, nothing installed yet |
 
 `watsonx_data/instance_details.json` and `spark_details.json` are **built by setup** from the
-cluster API; exporting them from the watsonx.data UI is only the fallback without `oc` (see
-[Installation](../getting-started/installation.md)). `bin/demo preflight` lists anything missing.
+cluster API; exporting them from the [watsonx.data](https://www.ibm.com/docs/en/watsonx/watsonxdata) UI is only the fallback without `oc` (see
+[Installation](../requirements.md)). `bin/demo preflight` lists anything missing.
 
 !!! tip "The short route"
     `bin/demo run-all` runs steps 1 and 3 to 7 below in order, skips what is unchanged, and
     stops with the `--from` command at the first failure. Read
-    [Your first pipeline run](../getting-started/first-pipeline.md) first; this page is the
+    [Your first pipeline run](../quickstart.md) first; this page is the
     step-by-step reference with the verification of each step. `docker` (step 2) is off in
     `run-all` unless you pass `--with docker`.
 
 !!! warning "Reset keeps what setup cannot rediscover"
     `bin/demo reset` backs `.env` up to `.env.backup.<timestamp>` (mode 0600) and rewrites a
-    minimal one that carries every durable value: the OpenShift and CPD logins, the API key,
+    minimal one that carries every durable value: the [OpenShift](https://docs.redhat.com/en/documentation/openshift_container_platform) and CPD logins, the API key,
     host, schema prefixes, object-store settings, the `WXD_CPD_*` object names and
     `MB_SETUP_PASSWORD`. Only the short-lived bearer token is dropped. Run `bin/demo setup`
     (or `run-all --from setup`) on it; do **not** copy `.env.example` over it.
@@ -48,22 +50,12 @@ cluster API; exporting them from the watsonx.data UI is only the fallback withou
 
     To clear only the lakehouse schemas and keep everything else, use
     `bin/demo reset --skip-local --keep-governance --keep-docker` (add `--keep-spark` to keep
-    the Spark schemas too). `--keep-wxd` / `--skip-wxd` does the opposite of what its name
-    suggests here: it keeps the dbt schemas and nothing else.
+    the [Spark](https://spark.apache.org/docs/latest/) schemas too). `--keep-wxd` / `--skip-wxd` does the opposite of what its name
+    suggests here: it keeps the [dbt](https://docs.getdbt.com/) schemas and nothing else.
 
 ## The sequence
 
-```mermaid
-flowchart LR
-    S["setup"] --> D["docker up"] --> U["upload"] --> I["ingest"]
-    I --> R["dbt run"] --> T["dbt test"]
-    T --> G["governance"]
-    T --> K["spark submit"]
-    T --> O["om-ingest"]
-    G -.-> M["review in Metabase"]
-    K -.-> M
-    O -.-> M
-```
+--8<-- "docs/snippets/runbook-chain.html"
 
 | # | Command | Time | Touches the cluster |
 |---|---|---|---|
@@ -109,7 +101,7 @@ bin/demo setup --no-oc --no-fetch-tokens
 bin/demo docker up
 ```
 
-Nine long-running containers: Marquez (lineage), Metabase (BI), OpenMetadata (catalog) and
+Nine long-running containers: [Marquez](https://marquezproject.ai/docs/quickstart) (lineage), [Metabase](https://www.metabase.com/docs/latest/) (BI), [OpenMetadata](https://docs.open-metadata.org/) (catalog) and
 their databases, all on 127.0.0.1. Needs a running Docker, OrbStack or podman daemon with
 `compose`; otherwise it stops with the reason.
 
@@ -121,7 +113,7 @@ their databases, all on 127.0.0.1. Needs a running Docker, OrbStack or podman da
 bin/demo upload
 ```
 
-Pushes the four seed CSVs and the PySpark application to MinIO. Both the
+Pushes the four seed CSVs and the PySpark application to [MinIO](https://min.io/docs/minio/linux/index.html). Both the
 ingest jobs and the Spark job read from there, not from your laptop.
 
 **Verify:** the output prints a byte count per file, each marked `verified`.
@@ -132,7 +124,7 @@ ingest jobs and the Spark job read from there, not from your laptop.
 bin/demo ingest --wait
 ```
 
-Submits four cpdctl jobs that write Iceberg tables into `dbt_lh_01_raw`.
+Submits four [cpdctl](https://github.com/IBM/cpdctl) jobs that write [Iceberg](https://iceberg.apache.org/docs/latest/) tables into `dbt_lh_01_raw`.
 
 **Verify — and do this rather than trusting the exit code:**
 
@@ -140,7 +132,7 @@ Submits four cpdctl jobs that write Iceberg tables into `dbt_lh_01_raw`.
 SELECT count(*) FROM iceberg_data.dbt_lh_01_raw.raw_sap_production_orders;  -- 5552
 SELECT count(*) FROM iceberg_data.dbt_lh_01_raw.raw_sap_operations;         -- 66496
 SELECT count(*) FROM iceberg_data.dbt_lh_01_raw.raw_babtec_complaints;      -- 2329
-SELECT count(*) FROM iceberg_data.dbt_lh_01_raw.raw_component_state;        -- 1000
+SELECT count(*) FROM iceberg_data.dbt_lh_01_raw.raw_opcua_component_states;        -- 1000
 ```
 
 !!! warning "This step is the least reliable in the whole pipeline"
@@ -180,7 +172,7 @@ bin/demo dbt test
 `assert_operation_dates_valid` finds 21,713 of 66,496 operations with an end
 before their start. That is a real defect in the SAP extract — mostly the
 *scheduled* dates (18,682), not the actual ones (3,031) — so it is recorded as
-a warning and as the IKC rule *Operation Date Window*, rather than blocking
+a warning and as the [IKC](https://www.ibm.com/docs/en/software-hub/5.3.x?topic=services-knowledge-catalog) rule *Operation Date Window*, rather than blocking
 every build.
 
 Any `ERROR` is a genuine regression. Stop and investigate.
@@ -275,7 +267,7 @@ Expect 13 dbt jobs and 23 Spark jobs.
 |---|---|---|
 | setup | `bin/demo dbt debug` | `adapter type: watsonx_presto`, `Connection test: OK`, `All checks passed!` |
 | upload | `bin/demo upload --check` | the four CSVs match the recorded manifest |
-| ingest | row counts, not the exit code | `raw_sap_production_orders` 5552 · `raw_sap_operations` 66496 · `raw_babtec_complaints` 2329 · `raw_component_state` 1000 |
+| ingest | row counts, not the exit code | `raw_sap_production_orders` 5552 · `raw_sap_operations` 66496 · `raw_babtec_complaints` 2329 · `raw_opcua_component_states` 1000 |
 | dbt | `bin/demo dbt test` | `ERROR=0`, `WARN=1`; the one warning is a real SAP defect (operation end before start) |
 | governance | `bin/demo governance --verify-only` | `draft=0` on every artifact type |
 | catalog | `bin/demo catalog --status` | project, connection, MDI, MDE exist and terms are assigned (a green job over an empty scope proves nothing) |
@@ -287,7 +279,7 @@ proved nothing during development.
 ## Reviewing the result
 
 Metabase at [:3003](http://localhost:3003) (`admin@admin.com`; the password is
-`MB_SETUP_PASSWORD` in `.env` for a stack created by this version, `admin12345` for an older one)
+`MB_SETUP_PASSWORD` in `.env` for a stack created by this version and the password it was created with for an older one)
 has five boards, each opening with a panel explaining how to read it. Start
 with **Pipeline Health and Data Quality** — it says whether the other four can
 be trusted.
@@ -351,3 +343,5 @@ Stated plainly, so nobody demos on an assumption:
 | `scripts/governance/` | `provision_ikc.py`, `provision_cpd_catalog.py`, `provision_reporting_pg.py`, `document_catalog.py` |
 | `.state/` | private kubeconfig, `demo.lock`, skip manifests, `lineage.json`, `reset.json` |
 | `logs/` | one log per run, `last-status.json`, `run-history.jsonl` |
+
+Product documentation: [IBM Manta Data Lineage](https://www.ibm.com/docs/en/manta-data-lineage), [OpenLineage](https://openlineage.io/docs/).

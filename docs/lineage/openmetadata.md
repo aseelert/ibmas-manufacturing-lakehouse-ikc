@@ -1,6 +1,8 @@
 # OpenMetadata Integration
 
-Catalog lineage and metadata discovery with OpenMetadata.
+This page describes the [OpenMetadata](https://docs.open-metadata.org/) integration: how table metadata, the [dbt](https://docs.getdbt.com/) artifacts and the [Metabase](https://www.metabase.com/docs/latest/) dashboards are ingested in passes so that OpenMetadata shows a catalog with column-level lineage. It is for readers who run the optional local services. You need a finished dbt run and the Docker stack; see [Local services](../operations/local-services.md) and [lineage architecture](../lineage/architecture.md).
+
+The settings used on this page live in `.env`; the complete file is in the [Full .env example](../configure.md#full-env-example).
 
 ## Overview
 
@@ -15,26 +17,7 @@ OpenMetadata provides a unified catalog view of all data assets, combining:
 
 ## Architecture
 
-```mermaid
-flowchart TD
-    subgraph Sources["Data Sources"]
-        P["Presto<br/>(watsonx.data)"]
-        D["dbt<br/>(manifest.json)"]
-        M["Metabase<br/>(dashboards)"]
-    end
-
-    subgraph OM["OpenMetadata"]
-        I["Ingestion<br/>Service"]
-        C["Catalog"]
-        L["Lineage<br/>Graph"]
-    end
-
-    P -->|"Pass 1"| I
-    D -->|"Pass 2"| I
-    M -->|"Pass 3"| I
-    I --> C
-    I --> L
-```
+--8<-- "docs/snippets/om-passes.html"
 
 ## Ingestion Passes
 
@@ -53,7 +36,7 @@ Creates the Presto database service and discovers tables.
 
 ### Pass 2: dbt Ingestion
 
-Imports dbt models, tests, and lineage from `manifest.json` (dbt schemas only; Spark and Kafka are covered by Pass 5).
+Imports dbt models, tests, and lineage from `manifest.json` (dbt schemas only; [Spark](https://spark.apache.org/docs/latest/) and [Kafka](https://kafka.apache.org/documentation/) are covered by Pass 5).
 
 **Duration**: ~60 seconds  
 **Prerequisites**: `bin/demo dbt docs generate`  
@@ -97,7 +80,7 @@ Every step is idempotent and runs alone: `seed_om_all.py --only descriptions,lin
 - Data products are attached by **name**, not id. Custom properties are removed with a JSON patch on the type, not `DELETE`.
 - `docker compose up` for the OpenMetadata services needs `.env` exported (`bin/demo docker up` does it): without `OM_FERNET_KEY` the server cannot store a connection secret.
 - The Metabase dashboard service returns its password in cleartext through the API.
-- Not available here: Expand metadata in IKC needs a foundation model; alerts were not created (payload untested).
+- Not available here: Expand metadata in [IKC](https://www.ibm.com/docs/en/software-hub/5.3.x?topic=services-knowledge-catalog) needs a foundation model; alerts were not created (payload untested).
 
 ## Viewing Lineage
 
@@ -132,7 +115,7 @@ Use the search bar to find:
 ### Explore
 
 Browse by:
-- **Database Service**: watsonx.data (Presto)
+- **Database Service**: [watsonx.data](https://www.ibm.com/docs/en/watsonx/watsonxdata) (Presto)
 - **Schema**: dbt_lh_01_raw, bronze, silver, gold
 - **Tags**: Quality, Production, etc.
 

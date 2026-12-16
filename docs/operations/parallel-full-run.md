@@ -5,6 +5,8 @@ one after another (`scripts/cli/run_all.sh`). Several of them wait on the
 cluster, not on each other, so the full run can overlap them. Only the full run
 (`run-all`) changes; every single command keeps working exactly as now.
 
+The settings used on this page live in `.env`; the complete file is in the [Full .env example](../configure.md#full-env-example).
+
 ## Where the time goes
 
 From the recorded step durations (`docs/reference/durations.md`):
@@ -21,10 +23,9 @@ From the recorded step durations (`docs/reference/durations.md`):
 `upload` alone is too short to be worth overlapping. The useful overlap is the
 whole data chain against governance.
 
-```
-setup ─┬─ upload → ingest → dbt ──┬─ catalog
-       └─ governance ─────────────┘
-```
+The stages overlap like this:
+
+--8<-- "docs/snippets/parallel-run-stages.html"
 
 Serial: about 1,665 s before `catalog` (685 s data chain + 980 s governance). Overlapped:
 about 980 s (the slower branch), saving roughly **11 minutes** per full run. `catalog` stays last and
@@ -44,8 +45,8 @@ alone because it needs both branches.
 ## Risks to settle before building
 
 1. **Shared state.** Both branches call `_load_env` and write `logs/last-status.json`; give each branch its own status file and merge at the join. `.env` must not change while they run (only `setup` writes it, and it runs first).
-2. **Cluster load.** `ingest` runs four Spark jobs and governance issues many REST calls against the same CPD. Measure that governance slows by less than the time saved. **[unverified]**
-3. **Search side effects.** Governance import triggers global-search indexing; with the 2026-10-16 search issue (see [Known issues](known-issues.md)) the parallel run needs the search service healthy first. Add a pre-flight check for `GET /v3/search/heartbeat`.
+2. **Cluster load.** `ingest` runs four [Spark](https://spark.apache.org/docs/latest/) jobs and governance issues many REST calls against the same CPD. Measure that governance slows by less than the time saved. **[unverified]**
+3. **Search side effects.** Governance import triggers global-search indexing; with the 2026-10-16 search issue (see [Known issues](../troubleshooting.md)) the parallel run needs the search service healthy first. Add a pre-flight check for `GET /v3/search/heartbeat`.
 4. **Credentials.** The API key can be rotated by a failing `setup`; run `setup` strictly before the fork and never in a branch.
 5. **Output of `step_start/step_ok`.** `scripts/lib/progress` assumes one active step; the parallel mode needs a per-branch prefix or a separate progress sink.
 
@@ -63,3 +64,5 @@ alone because it needs both branches.
 3. Run the branches as background jobs with per-branch logs; wait on both; propagate the first non-zero exit.
 4. Rework the progress prefix and the run-history bucket.
 5. Verify on a clean run: serial vs parallel wall time, same final state (`bin/demo status`, `bin/demo governance check`).
+
+Product documentation: [MinIO](https://min.io/docs/minio/linux/index.html), [dbt](https://docs.getdbt.com/), [OpenMetadata](https://docs.open-metadata.org/), [Elasticsearch](https://www.elastic.co/docs/solutions/search).

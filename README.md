@@ -20,7 +20,7 @@ This project demonstrates how to:
 | Governance | Overview | Full IBM Knowledge Catalog automation |
 | Automation | Step by step | `bin/demo run-all`, one resumable command |
 
-Both use the same `iceberg_data` Iceberg catalog design and `bin/demo`; only the data domain and the dbt schema prefix (`dbt_lh_*`) differ. Details: [Which repository?](https://aseelert.github.io/ibmas-manufacturing-lakehouse-ikc/which-repo/).
+Both are built for the same kind of cluster (IBM watsonx.data on Cloud Pak for Data, catalog `iceberg_data`) and both have a `bin/demo` command, but they are two separate projects with different data, schema names, ports and settings. Whether and how you can run both at once is explained in [Running both demos](https://aseelert.github.io/ibmas-manufacturing-lakehouse-ikc/parallel-demos/).
 
 > Independent demo, not an official IBM product. All hosts, users and passwords in the examples are placeholders (`cluster.example.com`); real values live only in your own `.env`, which is git-ignored.
 
@@ -67,7 +67,7 @@ ibmas-manufacturing-lakehouse-ikc/
 ├── watsonx_data/               ← connection JSONs (built by setup, git-ignored)
 ├── .env.example                ← Copy to .env, set the three OpenShift keys
 ├── .state/                     ← private kubeconfig, run lock, skip manifests (git-ignored)
-├── .mcp.json                   ← Claude Code MCP servers (the -chemnitz pair; repo root, gitignored)
+├── .mcp.json                   ← Claude Code MCP servers (the two MCP servers; repo root, gitignored)
 ├── .bob/mcp.json               ← Bob MCP servers
 └── .codex/config.toml          ← Codex MCP servers   (`bin/demo mcp-check` checks all three)
 ```
@@ -111,11 +111,12 @@ One run at a time: a second mutating command exits 75 while `.state/demo.lock` i
 
 **Where to read on**
 
-- [Installation](docs/getting-started/installation.md): prerequisites, the `.env` keys, what setup builds
-- [First pipeline run](docs/getting-started/first-pipeline.md): the stages, reading `status`, re-running, reset, lineage order, troubleshooting table
+- [What you need](docs/requirements.md): prerequisites and tested versions
+- [Quick start](docs/quickstart.md), [Configure](docs/configure.md) and [Check that it works](docs/verify.md): the stages, the `.env` settings, what to look at
 - [End-to-end runbook](docs/operations/runbook.md) and [full clean run](docs/operations/clean-run.md): the same chain by hand, with verification
 - [Commands](docs/reference/commands.md) and `bin/demo help first-run`
-- [Local services](docs/operations/local-services.md) (Marquez, Metabase, OpenMetadata, ports) and [Troubleshooting](docs/operations/troubleshooting.md)
+- [Local services](docs/operations/local-services.md) (Marquez, Metabase, OpenMetadata, ports) and [Troubleshooting](docs/troubleshooting.md)
+- [Stop and clean up](docs/cleanup.md), [Running both demos](docs/parallel-demos.md)
 - [Credentials](docs/reference/credentials.md) and [environment variables](docs/reference/env-vars.md)
 
 ### Add your source data

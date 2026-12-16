@@ -3,9 +3,11 @@
 Every action needed to take this demo from a wiped state to a fully populated
 lakehouse, with the data each step produces and what happens inside it.
 
+The settings used on this page live in `.env`; the complete file is in the [Full .env example](../configure.md#full-env-example).
+
 For the condensed reference and the failure modes, see the
 [End-to-End Runbook](runbook.md); for the one-command route see
-[Your first pipeline run](../getting-started/first-pipeline.md). This page is the walkthrough.
+[Your first pipeline run](../quickstart.md). This page is the walkthrough.
 
 !!! tip "The same thing in two commands"
     ```bash
@@ -18,7 +20,7 @@ For the condensed reference and the failure modes, see the
 !!! warning "What reset keeps, and what it cannot"
     `bin/demo reset` copies `.env` to `.env.backup.<timestamp>` (mode 0600; if that fails,
     `.env` stays) and rewrites a minimal `.env` that carries every durable value: the
-    OpenShift and CPD logins (`WXD_OPENSHIFT_API`, `WXD_OC_USER`, `WXD_OC_PASSWORD`,
+    [OpenShift](https://docs.redhat.com/en/documentation/openshift_container_platform) and CPD logins (`WXD_OPENSHIFT_API`, `WXD_OC_USER`, `WXD_OC_PASSWORD`,
     `WXD_OC_TOKEN`, `WXD_OPENSHIFT_CA`), the API key, host, schema prefixes, object-store
     settings, the `WXD_CPD_*` object names and `MB_SETUP_PASSWORD`. Only the short-lived
     bearer token is dropped. `bin/demo setup` then runs on it. The OpenShift login must be
@@ -63,7 +65,7 @@ Optionally copy `.env` and `certs/` aside. The reset backup already covers `.env
 | 1.1 | `bin/demo reset --dry-run` | Inventory: "Will delete", "Will keep", "Not removed by reset". Deletes nothing |
 | 1.2 | `bin/demo reset` | You type `DELETE` once. `--yes` skips the prompt; non-interactive input without it is refused |
 
-On a terminal with no `--keep-*`, `--soft` or `--yes` flag, a checklist comes first (dbt, spark,
+On a terminal with no `--keep-*`, `--soft` or `--yes` flag, a checklist comes first ([dbt](https://docs.getdbt.com/), spark,
 ikc, cpd, docker, local files and `.env` are ticked; upload and venv are not). Cancel deletes
 nothing.
 
@@ -72,9 +74,9 @@ marker are deleted.
 
 === "watsonx.data"
 
-    The dbt and Spark Iceberg schemas, dropped with `CASCADE`:
+    The dbt and [Spark](https://spark.apache.org/docs/latest/) [Iceberg](https://iceberg.apache.org/docs/latest/) schemas, dropped with `CASCADE`:
 
-    ```
+    ```text
     iceberg_data.dbt_lh   _01_raw   _02_bronze   _03_silver   _04_gold
     iceberg_data.spark_lh_02_bronze   _silver   _gold
     ```
@@ -84,10 +86,10 @@ marker are deleted.
 
 === "Docker"
 
-    Containers and the named volumes, so Metabase dashboards, Marquez events and the
-    OpenMetadata catalog go with them:
+    Containers and the named volumes, so [Metabase](https://www.metabase.com/docs/latest/) dashboards, [Marquez](https://marquezproject.ai/docs/quickstart) events and the
+    [OpenMetadata](https://docs.open-metadata.org/) catalog go with them:
 
-    ```
+    ```text
     marquez-db-data      metabase-db-data     om-mysql-data
     om-es-data           om-ingestion-dags    om-ingestion-tmp
     om-ingestion-dag-airflow
@@ -105,12 +107,12 @@ marker are deleted.
 === "Reporting"
 
     `bin/demo reporting-db --drop`: the IKC reporting registration (only when it uses our
-    connection), the PostgreSQL connection and its project reference, the DSD, and the
+    connection), the [PostgreSQL](https://www.postgresql.org/docs/18/) connection and its project reference, the DSD, and the
     `cpd-postgres` namespace (only with the label `app.kubernetes.io/part-of=ibmas-lakehouse-demo`).
 
 === "Local files"
 
-    ```
+    ```text
     certs/              01-dbt/seeds/raw_*.csv    bin/cpdctl
     target/ 01-dbt/logs/   01-dbt/profiles/.user.yml   __pycache__
     .env  (backed up, rewritten minimal)    own temp files in /tmp and $TMPDIR
@@ -119,12 +121,12 @@ marker are deleted.
     `.venv` and `.venv-intelligence` stay unless `--wipe-venv`.
 
 **Kept:** `data/input/`, `governance/`, all source code, `.venv`, `.state/` (including the
-pinned OpenShift CA). **Never removed**, and listed as such: MinIO objects, running Spark
-applications, Manta lineage, the `ibmas-demo-reporting` group and `cpadmin`'s added roles, a
+pinned OpenShift CA). **Never removed**, and listed as such: [MinIO](https://min.io/docs/minio/linux/index.html) objects, running Spark
+applications, [Manta](https://www.ibm.com/docs/en/manta-data-lineage) lineage, the `ibmas-demo-reporting` group and `<cpd-admin-user>`'s added roles, a
 separate DataStage project.
 
 **Verify.** After the drops reset reads everything back (Iceberg schemas via a read-only
-`SHOW SCHEMAS`, CPD and IKC objects, the `cpd-postgres` namespace) and prints **CLEAN**,
+`SHOW SCHEMAS`, CPD and [IKC](https://www.ibm.com/docs/en/software-hub/5.3.x?topic=services-knowledge-catalog) objects, the `cpd-postgres` namespace) and prints **CLEAN**,
 **LEFT** or **UNKNOWN**. LEFT and UNKNOWN end the reset *not clean* (`.state/reset.json` has
 `clean: false`, `logs/last-status.json` `ok=0`), and `run-all --resume` re-runs what was wiped.
 Same-named objects without the owner marker show as "kept, not ours" and do not count.
@@ -138,7 +140,7 @@ Same-named objects without the owner marker show as "kept, not ours" and do not 
 | 2.1 | `bin/demo run-all --from setup --until setup` (or `bin/demo setup`) | step 0 input check, `.venv`, packages, `cpdctl`, seeds, then `.env` from the cluster |
 | 2.2 | `bin/demo dbt debug` | Gate: must connect before continuing |
 
-```
+```text
 Step 0    setup inputs      Python, .env, oc, Presto JSON      ~1 s, offline
 Step 1/6  Python virtual environment   (kept when >= 3.10 with pip)
 Step 2/6  pip install -r requirements.txt
@@ -164,12 +166,12 @@ bin/demo docker up        # or: bin/demo run-all --with docker
 ```
 
 Every port is bound to 127.0.0.1. Needs a running container daemon with `compose`. Nine containers: Marquez + Postgres, Metabase + Postgres, OpenMetadata +
-MySQL + Elasticsearch + ingestion.
+MySQL + [Elasticsearch](https://www.elastic.co/docs/solutions/search) + ingestion.
 
 | Service | URL | Login |
 |---|---|---|
 | Marquez | [:3002](http://localhost:3002) | none |
-| Metabase | [:3003](http://localhost:3003) | `admin@admin.com` / `MB_SETUP_PASSWORD` from `.env` (older stacks: `admin12345`) |
+| Metabase | [:3003](http://localhost:3003) | `admin@admin.com` / `MB_SETUP_PASSWORD` from `.env` |
 | OpenMetadata | [:8595](http://localhost:8595) | `admin@open-metadata.org` / `admin` |
 
 **Verify:** `docker ps | grep -c lakehouse` → `9`
@@ -183,7 +185,7 @@ bin/demo upload
 Pushes the seeds and the PySpark application to MinIO. Both the ingest jobs and
 the Spark job read from there — never from your laptop.
 
-```
+```text
 overwrote s3://iceberg-bucket/lakehouse_demo/app/load_medallion.py  (37371 bytes, verified)
 overwrote s3://iceberg-bucket/lakehouse_demo/raw/raw_babtec_complaints.csv  (572755 bytes, verified)
 overwrote s3://iceberg-bucket/lakehouse_demo/raw/raw_component_state.csv  (93477 bytes, verified)
@@ -197,11 +199,11 @@ overwrote s3://iceberg-bucket/lakehouse_demo/raw/raw_sap_production_orders.csv  
 bin/demo ingest --wait     # 10-30 minutes
 ```
 
-Submits four cpdctl jobs, each a Spark application that reads a CSV from MinIO
+Submits four [cpdctl](https://github.com/IBM/cpdctl) jobs, each a Spark application that reads a CSV from MinIO
 and writes a PARQUET Iceberg table into `dbt_lh_01_raw`. Each job drops its
 target table first, so re-running is safe.
 
-```
+```text
 Ingestion status:
   finished     ingest-raw_component_state-1788429596
   finished     ingest-raw_sap_production_orders-1788429596
@@ -217,7 +219,7 @@ Ingestion status:
 SELECT count(*) FROM iceberg_data.dbt_lh_01_raw.raw_sap_production_orders;  -- 5552
 SELECT count(*) FROM iceberg_data.dbt_lh_01_raw.raw_sap_operations;         -- 66496
 SELECT count(*) FROM iceberg_data.dbt_lh_01_raw.raw_babtec_complaints;      -- 2329
-SELECT count(*) FROM iceberg_data.dbt_lh_01_raw.raw_component_state;        -- 1000
+SELECT count(*) FROM iceberg_data.dbt_lh_01_raw.raw_opcua_component_states;        -- 1000
 ```
 
 !!! warning "The least reliable step in the pipeline"
@@ -250,7 +252,7 @@ smaller *because* it aggregates. Full detail in
 bin/demo dbt test          # ~2 minutes
 ```
 
-```
+```text
 Done. PASS=<n> WARN=1 ERROR=0 SKIP=0 TOTAL=<n+1>
 ```
 
@@ -282,7 +284,7 @@ bulk request. Afterwards `bin/demo governance check` must report 0 differences.
     Re-created terms and classes get new ids and the catalog assets keep the old ones. After
     a reset or `governance --drop` run `bin/demo catalog --run --recreate-enrichment`.
 
-```
+```text
 category             published=...  draft=  0
 classification       published=...  draft=  0
 glossary_term        published=...  draft=  0
@@ -312,7 +314,7 @@ bin/demo spark submit --submit    # ~10 minutes
 A dry run is the default; `--submit` really submits. Builds
 `spark_lh_02_bronze/silver/gold` from the **same** raw tables.
 
-```
+```text
 state: ACCEPTED -> STARTING -> RUNNING -> FINISHED
 [OK] Spark medallion app FINISHED.
 ```
@@ -390,3 +392,5 @@ documentation) and the three totals are estimates derived from them, not separat
 runs. Governance and catalog are off by default (`--enable-governance`), and the catalog alone is
 about 44 min with the three paths. Steps 3.6, 3.7 and 3.8 are independent of each other once
 3.5 passes. `ingest` dominates the data load and is the step most worth starting first.
+
+Product documentation: [IBM watsonx.data](https://www.ibm.com/docs/en/watsonx/watsonxdata), [Apache Kafka](https://kafka.apache.org/documentation/).

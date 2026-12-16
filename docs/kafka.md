@@ -1,7 +1,7 @@
 # Kafka streaming add-on (optional)
 
-The third use case, next to dbt and Spark: a **shift-left** track with **no raw layer**. Rows are
-produced to Kafka and a Kafka Connect Iceberg sink writes them **directly into the watsonx.data
+The third use case, next to [dbt](https://docs.getdbt.com/) and [Spark](https://spark.apache.org/docs/latest/): a **shift-left** track with **no raw layer**. Rows are
+produced to [Kafka](https://kafka.apache.org/documentation/) and a [Kafka Connect](https://iceberg.apache.org/docs/latest/kafka-connect/) [Iceberg](https://iceberg.apache.org/docs/latest/) sink writes them **directly into the [watsonx.data](https://www.ibm.com/docs/en/watsonx/watsonxdata)
 metastore (MDS) Iceberg REST catalog** as the Kafka **bronze** layer. A Spark job then merges
 bronze into silver and gold. Nothing here runs in `run-all`, and it shares no schema with the dbt
 or Spark tracks.
@@ -9,7 +9,7 @@ or Spark tracks.
 !!! note "Verification status"
     Verified live (2026-11-04): `bin/demo kafka down -v --yes` then `bin/demo kafka run` lands all four
     `kafka_lh_02_bronze.bronze_*` tables in Iceberg and `bin/demo kafka verify` reports them identical
-    to the cpdctl raw tables (5,552 / 66,496 / 2,329 / 1,000 rows). The Spark merge to silver and gold
+    to the [cpdctl](https://github.com/IBM/cpdctl) raw tables (5,552 / 66,496 / 2,329 / 1,000 rows). The Spark merge to silver and gold
     is not part of that run.
 
     The add-on lives in `03-kafka/` (next to `01-dbt/` and `02-spark/`): compose file, scripts,
@@ -29,18 +29,7 @@ can be demoed on its own. Table names are identical in every schema of a layer
 
 ## Architecture
 
-```mermaid
-flowchart LR
-    CSV["seed CSVs<br/>01-dbt/seeds/raw_*.csv"] --> P["producer<br/>(Avro, typed from TABLE_SCHEMAS)"]
-    P --> K[("Kafka topics")]
-    P -. schemas .-> SR["Schema Registry"]
-    K --> C["Kafka Connect<br/>Iceberg sink x4"]
-    SR -. schemas .-> C
-    C -->|"Iceberg REST + auth"| MDS["watsonx.data MDS<br/>REST catalog"]
-    MDS --> B["iceberg_data.kafka_lh_02_bronze.bronze_*"]
-    B -->|"Spark MERGE INTO<br/>(merge_medallion.py)"| S["kafka_lh_03_silver"]
-    S --> G["kafka_lh_04_gold"]
-```
+--8<-- "docs/snippets/kafka-flow.html"
 
 Tables written by Connect: `bronze_sap_production_orders`, `bronze_sap_operations`,
 `bronze_babtec_complaints`, `bronze_opcua_component_states`. They hold the source columns with the
@@ -62,7 +51,7 @@ and re-merges all of bronze (idempotent).
 An earlier design wrote Iceberg files through a local REST catalog fixture and then registered them
 into watsonx.data with `register_table`. That keeps two catalogs: the fixture's metadata pointer and
 the one Presto sees, and they drift (every new snapshot needs a re-register). Writing straight to
-the MDS REST catalog means **one catalog of record**: Presto, IKC metadata import, lineage and
+the MDS REST catalog means **one catalog of record**: Presto, [IKC](https://www.ibm.com/docs/en/software-hub/5.3.x?topic=services-knowledge-catalog) metadata import, lineage and
 Connect all see the same table, snapshots are visible as soon as Connect commits, and there is no
 fixture to run or reset.
 
@@ -77,7 +66,7 @@ fixture to run or reset.
   one: it mints a new API key and breaks every other holder.
 - TLS: the route is served with the cluster CA. Connect (a JVM) needs it in a Java truststore,
   built from `certs/watsonxdata-ca.pem` by `03-kafka/build_truststore.sh`. The object store
-  (MinIO route) is HTTPS-only as well. Never switch verification off for Connect; follow
+  ([MinIO](https://min.io/docs/minio/linux/index.html) route) is HTTPS-only as well. Never switch verification off for Connect; follow
   `WXD_SSL_VERIFY` as the Python scripts do.
 
 ## Schema and type contract
@@ -127,3 +116,5 @@ The multi-schema drop is *[unverified]* on a cluster (only `--dry-run` and synta
 | Tables exist but stay at 0 rows; Connect log: `committed to 0 table(s)`, no `DATA_WRITTEN`; `cg-control-*` groups log `UnknownMemberIdException` | the control topic and `cg-control-*` groups were deleted and recreated while the Connect worker was running, so the sink coordinators hold stale membership. `docker restart <project>-kafka-connect-1` (connectors come back from the config topic); the next commit cycle (30 s) writes the data. Avoid by stopping Connect before deleting the control topic/groups |
 | `verify` reports `sap_production_orders` DIFF with equal row counts, and the differing rows are exactly those with a non-empty `TagesDatum` | was a cpdctl-side defect, fixed 2026-11-04: `csv_to_seeds.py` dropped the always-empty `Abschlussdatum` column, so the 22-column seed was mapped by position onto the 23-column `TABLE_SCHEMAS` and `TagesDatum` landed in `raw_sap_production_orders.abschlussdatum`. The seed now keeps all 23 columns and `cpdctl_ingest.py` refuses to load a seed whose header differs from `TABLE_SCHEMAS`. If you see it on an older raw table, `bin/demo upload && bin/demo ingest --wait` reloads it |
 | Presto 500 "authenticator was not loaded" | transient; retry |
+
+Product documentation: [Schema Registry](https://docs.confluent.io/platform/current/schema-registry/index.html), [OpenLineage](https://openlineage.io/docs/).

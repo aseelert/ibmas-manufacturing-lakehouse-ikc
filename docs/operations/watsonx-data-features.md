@@ -1,8 +1,10 @@
 # watsonx.data switches: semantic layer, OpenTelemetry and Manta lineage
 
-`bin/demo features` turns the **Semantic layer integration**, **OpenTelemetry** and **IBM Manta Data lineage** tiles of the watsonx.data page
+`bin/demo features` turns the **Semantic layer integration**, **OpenTelemetry** and **IBM [Manta](https://www.ibm.com/docs/en/manta-data-lineage) Data lineage** tiles of the [watsonx.data](https://www.ibm.com/docs/en/watsonx/watsonxdata) page
 **Configurations** on and off, and reports their state. It calls the same REST API the page calls. Host, instance id,
 engine, API key and cluster login all come from `.env`, so nothing is typed or copied by hand.
+
+The settings used on this page live in `.env`; the complete file is in the [Full .env example](../configure.md#full-env-example).
 
 ```bash
 bin/demo features                                  # status: ON / OFF / PENDING per switch (read-only)
@@ -74,7 +76,7 @@ only; it creates no enrichment and no glossary.
 **Why the API used to fail while the UI worked:** every registration creates a catalog `SAL integration <instance>`
 and a category `SAL_<instance>_<timestamp>`. After **Remove registration** that catalog stays, hidden from
 `GET /v2/catalogs`. The next registration then tries `POST /v3/governance_artifact_types/cascade_delete/<category>`
-to clean up and gets `403 WKCBG1025E`, even for `cpadmin` with every role permission, so it ends in
+to clean up and gets `403 WKCBG1025E`, even for `<cpd-admin-user>` with every role permission, so it ends in
 `status: failure` (`SAL0050E` / `SAL0002E`). The failure text names the leftover as `catalog <uuid>`.
 
 `enable` therefore handles it: on a `failure` it reads the catalog id from the error text, deletes that catalog
@@ -100,3 +102,5 @@ the failed entry (`DELETE /sal_integration`) and registers once more. That is wh
 `scripts/ops/features.py` (state in `.state/features.json`), wrapper `cmd_features` in `scripts/cli/tools.sh`,
 usage text in `scripts/cli/help.sh` (`bin/demo help features`). Endpoint notes:
 `.claude/skills/ibmas-watsonxdata-rest-api/SKILL.md`.
+
+Product documentation: [Apache Spark](https://spark.apache.org/docs/latest/), [dbt](https://docs.getdbt.com/), [Apache Kafka](https://kafka.apache.org/documentation/).

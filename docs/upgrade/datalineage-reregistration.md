@@ -1,13 +1,13 @@
 # Upgrade Path: Manta Data Lineage → Premium endpoint
 
-**Cluster:** cluster.example.com · **CPD:** 5.3.1 patch 14 · **Executed:** 2026-10-05
+This guide covers the re-registration of [Manta](https://www.ibm.com/docs/en/manta-data-lineage) Data Lineage on the Premium endpoint after the upgrade: what the step changes, the commands that were run and the result that was observed. It is for administrators who upgraded [watsonx.data](https://www.ibm.com/docs/en/watsonx/watsonxdata) Intelligence. Read the [upgrade overview](../upgrade/README.md) first; the next guide is [DataStage Enterprise to Enterprise Plus](../upgrade/datastage-ent-to-ent-plus.md).
 
 ---
 
 ## What this upgrade does
 
 Re-registers **Manta Data Lineage** (`datalineage`) against the new
-**IKC Premium** metadata endpoint. Manta itself does not change version —
+**[IKC](https://www.ibm.com/docs/en/software-hub/5.3.x?topic=services-knowledge-catalog) Premium** metadata endpoint. Manta itself does not change version —
 it is re-provisioned to point at the Premium governance repository instead
 of the standalone WKC endpoint.
 
@@ -64,16 +64,9 @@ cpd-cli manage apply-cr \
 
 ## Dependency chain
 
-```
-datalineage
- ├─ opencontent_opensearch
- ├─ ccs
- ├─ wkc                   ← must be present (migrated to IKC Premium)
- ├─ analyticsengine
- ├─ opencontent_fdb
- ├─ ibm_neo4j
- └─ datastage_ent         ← lineage scanners depend on DataStage connectivity
-```
+These are the components the lineage service needs first:
+
+--8<-- "docs/snippets/datalineage-dependencies.html"
 
 ---
 
@@ -112,3 +105,5 @@ curl -sk "${CPD_URL}/v2/data_lineage/assets?limit=1" \
 | Manta CR `NotFound` after install | Different CR name | Try: `oc get all -n cpd-instance \| grep -i manta` to find correct kind |
 | Lineage not ingesting from DataStage | Endpoint not re-registered | Trigger re-scan from CPD UI: Governance → Lineage → Data Sources |
 | Manta pods `Pending` | NFS PVC slow | `oc get pvc -n cpd-instance \| grep manta` — wait for Bound |
+
+Product documentation: [Red Hat OpenShift](https://docs.redhat.com/en/documentation/openshift_container_platform).

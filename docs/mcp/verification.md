@@ -1,8 +1,8 @@
 # Verification results
 
-Every tool below was called against the live cluster
-`cpd-cpd-instance.apps.cluster.example.com` (CPD 5.3,
-watsonx.data 2.3, Presto `presto653`, Spark `spark588`) on **4 September 2026**.
+This page records what happened when every tool of the two MCP servers was called against a live Cloud Pak for Data 5.3 cluster on 4 September 2026: what worked, what failed and why. It is for readers who need proof before they rely on a tool, and nothing here is inferred from source code. Cluster names are placeholders. Read the [MCP overview](../mcp/index.md) first.
+
+The settings used on this page live in `.env`; the complete file is in the [Full .env example](../configure.md#full-env-example).
 
 Nothing here is inferred from source or from a tool listing.
 
@@ -40,7 +40,7 @@ the cluster. That is what this page records.
 
 ## Lakehouse server — 33 tools
 
-`ibm-watsonx-data-lakehouse-chemnitz` · handshake returned
+`ibm-watsonx-data-lakehouse-example` · handshake returned
 `{"serverInfo": {"name": "lakehouse-watsonxdata-lakehouse", "version": "2.0.0"}}` and
 33 tools.
 
@@ -48,8 +48,8 @@ the cluster. That is what this page records.
 
 | Tool | Evidence |
 |---|---|
-| `list_engines` | `presto653` RUNNING (starter), `spark588` running; summary `{presto_count: 1, spark_count: 1}` |
-| `get_engine_details` | `presto653` — display name `ibmas-presto`, catalogs `hive_data, iceberg_data, wxd_system_data` |
+| `list_engines` | `presto-01` RUNNING (starter), `spark-01` running; summary `{presto_count: 1, spark_count: 1}` |
+| `get_engine_details` | `presto-01` — display name `ibmas-presto`, catalogs `hive_data, iceberg_data, wxd_system_data` |
 | `list_catalogs` | `hive_data` (hive-hadoop2), `iceberg_data`, `wxd_system_data` with MDS URIs |
 | `list_schemas` | 19 schemas in `iceberg_data`, including all four `dbt_lh_*` layers |
 | `list_tables` | `dbt_lh_04_gold` → `gold_complaint_analysis`, `gold_machine_availability`, `gold_production_quality_kpi` |
@@ -61,7 +61,7 @@ the cluster. That is what this page records.
 | `add_columns` | added `note varchar`, confirmed via `describe_table` |
 | `rename_column` | `note` → `note_renamed` |
 | `rename_table` | `mcp_probe` → `mcp_probe_renamed`, confirmed via `list_tables` |
-| `list_spark_applications` | 93 applications on `spark588`; most recent `manufacturing-lakehouse-medallion`, Spark 4.0 |
+| `list_spark_applications` | 93 applications on `spark-01`; most recent `manufacturing-lakehouse-medallion`, Spark 4.0 |
 | `get_spark_application_status` | full conf for `f617799a-…`, `s3a://iceberg-bucket/lakehouse_demo/app/load_medallion.py` |
 | `stop_spark_application` | `{}` on an already-FINISHED application (no-op, no error) |
 | `get_spark_history_server` | `state: stopped`, cores 1, memory 4G |
@@ -81,13 +81,13 @@ dropped inside the same run. No project schema was touched.
 
 | Tool | Result |
 |---|---|
-| `list_ingestion_jobs` | `400 Spark ingestion error. No application endpoint is passed in.` for `presto653`, for `spark588`, and with an explicit `application_endpoint` parameter. Native ingestion is not configured on this cluster — [details](lakehouse-server.md#the-ingestion-gap) |
+| `list_ingestion_jobs` | `400 Spark ingestion error. No application endpoint is passed in.` for `presto-01`, for `spark-01`, and with an explicit `application_endpoint` parameter. Native ingestion is not configured on this cluster — [details](lakehouse-server.md#the-ingestion-gap) |
 
 ### Not exercised
 
 Destructive or heavyweight against a shared demo cluster. Their endpoints are
 confirmed present — `get_engine_details` lists `pause`, `resume`, `restart` and
-`scale` among `presto653`'s permitted `actions` — but no call was made.
+`scale` among `presto-01`'s permitted `actions` — but no call was made.
 
 `pause_presto_engine` · `resume_presto_engine` · `restart_presto_engine` ·
 `scale_presto_engine` · `submit_spark_application` · `create_ingestion_job` ·
@@ -111,7 +111,7 @@ validation text that identifies the actual problem.
 
 ## Intelligence server — 87 tools
 
-`ibm-watsonx-data-intelligence-chemnitz` · handshake returned
+`ibm-watsonx-data-intelligence-example` · handshake returned
 `{"serverInfo": {"name": "WXDI MCP Server", "version": "1.0.0"}}` and 87 tools.
 
 ### Verified working
@@ -124,7 +124,7 @@ validation text that identifies the actual problem.
 | `list_connection_paths` | `/iceberg_data`, `/wxd_system_data` |
 | `search_asset` | `silver_babtec_complaints` → `f191aa33-…` in the Medallion catalog |
 | `dynamic_query_search` | same asset via `artifact_types: ["data_asset"]` |
-| `get_asset_details` | usage block, last updated 2026-09-04 by `cpadmin` |
+| `get_asset_details` | usage block, last updated 2026-09-04 by `<cpd-admin-user>` |
 | `get_asset_glossary_artifacts` | reached the asset; reported no glossary artifacts bound |
 | `search_governance_artifacts` | `Betriebszustand`, `Betriebszustandsbeschreibung` with global ids |
 | `list_business_terms_by_search_term` | `Maschinenstatus` with its full German description |
@@ -142,7 +142,7 @@ validation text that identifies the actual problem.
 | `search_data_protection_rules` | 0 rules, `success: true` |
 | `get_data_protection_rule_schema` | full rule JSON specification |
 | `get_policy_metrics` | 35 daily enforcement buckets, 2026-08-01 → 2026-09-04 |
-| `search_user_groups_roles` | 11 roles; `cpadmin` → user id `1000331001` |
+| `search_user_groups_roles` | 11 roles; `<cpd-admin-user>` |
 | `list_data_product_business_domains` | empty list, 200 |
 
 ### Blocked — service not installed on this cluster
@@ -170,14 +170,14 @@ All three are version skew between package 1.4.0 and `mcp` 2.1.1 / `fastmcp`
 
 Before patch 2:
 
-```
+```text
 list_business_terms_by_search_term  {"success": false,
   "error": "'InitializeRequestParams' object has no attribute 'clientInfo'"}
 ```
 
 After:
 
-```
+```text
 list_business_terms_by_search_term  {"success": true,
   "business_terms": [{"name": "Maschinenstatus", "artifact_id": "1e5799fe-…"}]}
 ```
@@ -191,10 +191,10 @@ is proven, not just the current tree.
 ## Configuration guard
 
 `bin/demo mcp-check` counted only servers with a hardcoded endpoint in their
-client config. Once both `-chemnitz` servers moved to reading `.env` at launch,
+client config. Once both `-example` servers moved to reading `.env` at launch,
 neither had one, and the guard failed with:
 
-```
+```text
 no MCP server targets cpd-cpd-instance.apps.cluster.example.com
 (the .env cluster) — MCP tools would operate on a different instance
 ```
@@ -202,12 +202,12 @@ no MCP server targets cpd-cpd-instance.apps.cluster.example.com
 A server with no endpoint of its own reads `.env` and therefore targets the
 `.env` cluster by construction. `scripts/setup/check_mcp_cluster.py` now counts
 those as active; the separate check that their *site label* still matches `.env`
-is unchanged, and still catches a `-chemnitz` server left behind when `.env` is
+is unchanged, and still catches a `-example` server left behind when `.env` is
 repointed elsewhere.
 
-```
- [OK] active server(s): ibm-watsonx-data-intelligence-chemnitz,
-                        ibm-watsonx-data-lakehouse-chemnitz
+```text
+ [OK] active server(s): ibm-watsonx-data-intelligence-example,
+                        ibm-watsonx-data-lakehouse-example
                         → cpd-cpd-instance.apps.cluster.example.com
       also configured, not used here: toronto
 ```
@@ -225,3 +225,5 @@ Then handshake each server and call one real tool —
 [the verify step in Installation](installation.md#6-verify) has the snippet.
 `validate_lakehouse` (no arguments) and `list_containers` (no arguments) are the
 cheapest end-to-end proofs for the two servers respectively.
+
+Product documentation: [IBM watsonx.data](https://www.ibm.com/docs/en/watsonx/watsonxdata), [Apache Spark](https://spark.apache.org/docs/latest/), [dbt](https://docs.getdbt.com/), [IBM Manta Data Lineage](https://www.ibm.com/docs/en/manta-data-lineage), [OpenLineage](https://openlineage.io/docs/).

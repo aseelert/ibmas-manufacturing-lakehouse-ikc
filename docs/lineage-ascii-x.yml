@@ -1,0 +1,190 @@
+pictures:
+  - out: docs/snippets/ikc-premium-dependencies.html
+    title: "IBM Knowledge Catalog Premium depends on eleven components, including the migrated WKC and the new Neo4j graph backend"
+    columns:
+      - {id: top, title: PRODUCT}
+      - {id: dep, title: NEEDED COMPONENTS}
+    nodes:
+      - {id: ikc, col: top, title: ikc_premium, sub: "installed by install-components", kind: gold, row: 4}
+      - {id: d1, col: dep, title: opencontent_opensearch, kind: silver, row: 0}
+      - {id: d2, col: dep, title: ccs, kind: silver, row: 1}
+      - {id: d3, col: dep, title: wkc, sub: "existing standalone WKC is migrated", kind: bronze, row: 2}
+      - {id: d4, col: dep, title: analyticsengine, kind: silver, row: 3}
+      - {id: d5, col: dep, title: opencontent_fdb, kind: silver, row: 4}
+      - {id: d6, col: dep, title: ibm_neo4j, sub: "new: knowledge graph backend", kind: flink, row: 5}
+      - {id: d7, col: dep, title: datastage_ent, sub: "existing DataStage", kind: bronze, href: "upgrade/datastage-ent-to-ent-plus.md", row: 6}
+      - {id: d8, col: dep, title: datarefinery, kind: silver, row: 7}
+      - {id: d9, col: dep, title: watsonx_ai_ifm, kind: silver, row: 8}
+      - {id: d10, col: dep, title: ibm_redis_cp, kind: silver, row: 9}
+      - {id: d11, col: dep, title: ikc_standard, sub: "base IKC layer, installed as sub-dependency", kind: src, row: 10}
+    edges:
+      - {from: ikc, to: d1}
+      - {from: ikc, to: d2}
+      - {from: ikc, to: d3}
+      - {from: ikc, to: d4}
+      - {from: ikc, to: d5}
+      - {from: ikc, to: d6}
+      - {from: ikc, to: d7}
+      - {from: ikc, to: d8}
+      - {from: ikc, to: d9}
+      - {from: ikc, to: d10}
+      - {from: ikc, to: d11}
+
+  - out: docs/snippets/datalineage-dependencies.html
+    title: "Manta Data Lineage depends on seven components; WKC must already be migrated to IKC Premium"
+    columns:
+      - {id: top, title: PRODUCT}
+      - {id: dep, title: NEEDED COMPONENTS}
+    nodes:
+      - {id: dl, col: top, title: datalineage, kind: gold, row: 3}
+      - {id: d1, col: dep, title: opencontent_opensearch, kind: silver, row: 0}
+      - {id: d2, col: dep, title: ccs, kind: silver, row: 1}
+      - {id: d3, col: dep, title: wkc, sub: "must be present (migrated to IKC Premium)", kind: bronze, href: "upgrade/standalone-wkc-to-ikc-premium.md", row: 2}
+      - {id: d4, col: dep, title: analyticsengine, kind: silver, row: 3}
+      - {id: d5, col: dep, title: opencontent_fdb, kind: silver, row: 4}
+      - {id: d6, col: dep, title: ibm_neo4j, kind: silver, row: 5}
+      - {id: d7, col: dep, title: datastage_ent, sub: "lineage scanners depend on DataStage connectivity", kind: bronze, href: "upgrade/datastage-ent-to-ent-plus.md", row: 6}
+    edges:
+      - {from: dl, to: d1}
+      - {from: dl, to: d2}
+      - {from: dl, to: d3}
+      - {from: dl, to: d4}
+      - {from: dl, to: d5}
+      - {from: dl, to: d6}
+      - {from: dl, to: d7}
+
+  - out: docs/snippets/premium-before-after.html
+    title: "What changes in the Premium stack: watsonx.data, WKC, DataStage and Manta each move to their Premium form"
+    columns:
+      - {id: before, title: BEFORE}
+      - {id: after, title: AFTER}
+    nodes:
+      - {id: wxd0, col: before, title: watsonx.data 2.3, sub: "wxd CR (WxdAddon)", kind: "off", row: 0}
+      - {id: wxd1, col: after, title: watsonx.data Premium, sub: "same version, new CR: wxd CR + wxdaddon-premium (WxdAddonPremium)", kind: gold, href: "upgrade/watsonx-data-to-premium.md", row: 0}
+      - {id: wkc0, col: before, title: WKC standalone, sub: "wkc-cr, standard catalog and governance", kind: "off", row: 2}
+      - {id: wkc1, col: after, title: IKC Premium, sub: "ikc-premium-cr; unified under Premium metadata repository; data quality and knowledge graph enabled; AI/LLM features off (no GPU)", kind: gold, href: "upgrade/standalone-wkc-to-ikc-premium.md", row: 2}
+      - {id: ds0, col: before, title: DataStage Enterprise, sub: "datastage-cr", kind: "off", row: 4}
+      - {id: ds1, col: after, title: DataStage Enterprise Plus, sub: "datastage-cr with new edition flag; data observability enabled", kind: gold, href: "upgrade/datastage-ent-to-ent-plus.md", row: 4}
+      - {id: mt0, col: before, title: Manta Data Lineage, sub: "registered to WKC", kind: "off", row: 6}
+      - {id: mt1, col: after, title: Manta Premium endpoint, sub: "re-registered to IKC Premium", kind: gold, href: "upgrade/datalineage-reregistration.md", row: 6}
+    edges:
+      - {from: wxd0, to: wxd1, label: upgrade}
+      - {from: wkc0, to: wkc1, label: upgrade}
+      - {from: ds0, to: ds1, label: upgrade}
+      - {from: mt0, to: mt1, label: re-register}
+
+  - out: docs/snippets/premium-bastion-files.html
+    title: "Key reference files on the bastion: install options and upgrade runner, logs, and the CPD variables file"
+    columns:
+      - {id: dir, title: FOLDER}
+      - {id: file, title: FILES}
+    nodes:
+      - {id: w, col: dir, title: "~/cpd-cli-workspace/work/", kind: src, row: 2}
+      - {id: w1, col: file, title: install-options.yml, sub: "Premium options (non_olm + custom_spec)", kind: gold, row: 0}
+      - {id: w2, col: file, title: "5.3.1-p14-premium-cluster_scoped_resources.yaml", sub: "archived CRDs applied 2026-10-05", kind: silver, row: 1}
+      - {id: w3, col: file, title: run-premium-upgrade.sh, sub: "full upgrade runner (tmux session)", kind: flink, row: 2}
+      - {id: w4, col: file, title: "install-options.yml.bak-20261002-134052", sub: "original 3-line backup", kind: "off", row: 3}
+      - {id: w5, col: file, title: "install-options.yml.bak-20261002-135157", sub: "intermediate backup", kind: "off", row: 4}
+      - {id: l, col: dir, title: "~/cpd-cli-workspace/logs/", kind: src, row: 6}
+      - {id: l1, col: file, title: "premium-upgrade-20261005-*.log", sub: "live upgrade log", kind: bronze, row: 5}
+      - {id: l2, col: file, title: "case-download-premium-20261002-134302.log", sub: "CASE download (completed)", kind: bronze, row: 6}
+      - {id: c, col: dir, title: "~/.config/ibm-software-hub/", kind: src, row: 8}
+      - {id: c1, col: file, title: cpd_vars.sh, sub: "all CPD_INSTALL_* variables", kind: gold, row: 8}
+    edges:
+      - {from: w, to: w1}
+      - {from: w, to: w2}
+      - {from: w, to: w3}
+      - {from: w, to: w4}
+      - {from: w, to: w5}
+      - {from: l, to: l1}
+      - {from: l, to: l2}
+      - {from: c, to: c1}
+
+  - out: docs/snippets/mcp-scripts-folder.html
+    title: "The scripts/mcp folder: launcher, intelligence venv installer, lakehouse validator server and README"
+    columns:
+      - {id: dir, title: FOLDER}
+      - {id: file, title: FILES}
+    nodes:
+      - {id: d, col: dir, title: "scripts/mcp/", kind: src, row: 1}
+      - {id: f1, col: file, title: launch-mcp, sub: "sources .env, exports DI_*, execs the server", kind: flink, row: 0}
+      - {id: f2, col: file, title: install-intelligence-venv, sub: "one-shot .venv-intelligence build + 3 patches", kind: silver, row: 1}
+      - {id: f3, col: file, title: watsonxdata-validator-mcp.py, sub: "the lakehouse server (this repo's own code)", kind: gold, href: "mcp/lakehouse-server.md", row: 2}
+      - {id: f4, col: file, title: README.md, sub: "short operator note; this section is the reference", kind: "off", row: 3}
+    edges:
+      - {from: d, to: f1}
+      - {from: d, to: f2}
+      - {from: d, to: f3}
+      - {from: d, to: f4}
+
+  - out: docs/snippets/mcp-config-files.html
+    title: "Each AI client reads only its own MCP config file; Claude Code does not read .claude/.mcp.json"
+    columns:
+      - {id: file, title: CONFIG FILE}
+      - {id: client, title: READ BY}
+    nodes:
+      - {id: a, col: file, title: .mcp.json, sub: "repo root; gitignored, .example tracked", kind: gold, row: 0}
+      - {id: b, col: file, title: .bob/mcp.json, sub: "gitignored, .example tracked", kind: gold, row: 1}
+      - {id: c, col: file, title: .claude/.mcp.json, sub: "wrong place: silently ignored", kind: "off", row: 2}
+      - {id: d, col: file, title: .codex/config.toml, kind: gold, row: 3}
+      - {id: ca, col: client, title: Claude Code, kind: src, row: 0}
+      - {id: cb, col: client, title: Bob, kind: src, row: 1}
+      - {id: cc, col: client, title: Nothing, sub: "Claude Code uses .mcp.json", kind: "off", row: 2}
+      - {id: cd, col: client, title: Codex, kind: src, row: 3}
+    edges:
+      - {from: a, to: ca, label: read by}
+      - {from: b, to: cb, label: read by}
+      - {from: c, to: cc, label: read by, style: dim}
+      - {from: d, to: cd, label: read by}
+
+  - out: docs/snippets/parallel-run-stages.html
+    title: "Parallel full run: after setup, the data chain upload, ingest, dbt runs beside governance; catalog waits for both"
+    columns:
+      - {id: c0, title: FIRST}
+      - {id: c1, title: BRANCH}
+      - {id: c2, title: BRANCH}
+      - {id: c3, title: BRANCH}
+      - {id: c4, title: LAST}
+    nodes:
+      - {id: setup, col: c0, title: setup, sub: "runs alone, first", kind: src, row: 0}
+      - {id: upload, col: c1, title: upload, sub: "about 25 s", kind: bronze, row: 0}
+      - {id: ingest, col: c2, title: ingest, sub: "about 590 s", kind: bronze, row: 0}
+      - {id: dbt, col: c3, title: dbt, sub: "about 70 s", kind: silver, row: 0}
+      - {id: gov, col: c2, title: governance, sub: "about 980 s, CPD only", kind: flink, row: 1}
+      - {id: cat, col: c4, title: catalog, sub: "needs both branches", kind: gold, row: 0}
+    edges:
+      - {from: setup, to: upload}
+      - {from: upload, to: ingest}
+      - {from: ingest, to: dbt}
+      - {from: dbt, to: cat}
+      - {from: setup, to: gov}
+      - {from: gov, to: cat}
+
+  - out: docs/snippets/local-services-startup.html
+    title: "Startup order of the local services: each service waits until the one before it is healthy"
+    columns:
+      - {id: c0, title: DATABASES}
+      - {id: c1, title: FIRST SERVICE}
+      - {id: c2, title: SECOND SERVICE}
+      - {id: c3, title: LAST}
+    nodes:
+      - {id: mdb, col: c0, title: marquez-db, kind: silver, row: 0}
+      - {id: mapi, col: c1, title: marquez-api, kind: bronze, row: 0}
+      - {id: mweb, col: c2, title: marquez-web, sub: "no healthcheck", kind: gold, row: 0}
+      - {id: bdb, col: c0, title: metabase-db, kind: silver, row: 1}
+      - {id: mb, col: c1, title: metabase, kind: bronze, row: 1}
+      - {id: mbp, col: c2, title: metabase-provision, sub: "one-shot job", kind: flink, row: 1}
+      - {id: oms, col: c0, title: om-mysql, kind: silver, row: 2}
+      - {id: ome, col: c0, title: om-elasticsearch, kind: silver, row: 3}
+      - {id: omm, col: c1, title: om-execute-migrate-all, sub: "one-shot job", kind: flink, row: 2}
+      - {id: omsrv, col: c2, title: openmetadata-server, kind: bronze, row: 2}
+      - {id: omi, col: c3, title: om-ingestion, kind: gold, row: 2}
+    edges:
+      - {from: mdb, to: mapi, label: healthy}
+      - {from: mapi, to: mweb, label: healthy}
+      - {from: bdb, to: mb, label: healthy}
+      - {from: mb, to: mbp, label: healthy}
+      - {from: oms, to: omm, label: healthy}
+      - {from: ome, to: omm, label: healthy}
+      - {from: omm, to: omsrv, label: completed}
+      - {from: omsrv, to: omi, label: healthy}

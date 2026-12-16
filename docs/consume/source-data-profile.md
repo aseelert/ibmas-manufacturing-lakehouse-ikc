@@ -1,8 +1,6 @@
 # Source Data Profile
 
-A full profile of the four raw sources behind the medallion pipeline — how they join, what the
-joined data actually says, and which data-quality defects must be handled before any figure
-reaches a dashboard.
+Step 1 of 9: The data. Every demo starts with data, and this one starts with a factory. Four exports from three systems (SAP production orders and operations, Babtec quality complaints, OPC-UA machine states) are the raw material, and they are not clean: dates are text, names are German, and some rows break simple rules. This page shows what is in the files and which defects the rest of the demo has to handle, so you know what "good" looks like later. You need nothing installed to read it; the next step brings the files into the lakehouse.
 
 Every number on this page was computed directly from `01-dbt/seeds/*.csv` with no sampling.
 
@@ -27,7 +25,7 @@ Three of the four sources form one clean star. `AuftragsNummer` is the productio
 | `operations` → `complaints` | 66,496 | 2,329 | indirect, via order | — |
 | anything → `component_state` | — | 1,000 | **no key exists** | none |
 
-1,403 orders (25.3%) carry at least one complaint. 885 carry exactly one; 13 carry six or more.
+1,403 orders (25.3%) carry at least one complaint. 885 carry exactly one; 15 carry six or more.
 
 !!! warning "Two key traps"
     `autoIncID` is **not** unique in the order header — 2,055 of 5,552 rows repeat a value, so it
@@ -65,7 +63,7 @@ erDiagram
 | `raw_sap_production_orders` | one order | `AuftragsNummer` | 5,552 |
 | `raw_sap_operations` | order × operation step | `autoIncID` | 66,496 |
 | `raw_babtec_complaints` | one complaint position line | `autoIncID` | 2,329 |
-| `raw_component_state` | component × interval | `row_id` | 1,000 |
+| `raw_opcua_component_states` | component × interval | `row_id` | 1,000 |
 
 ## What the data says
 
@@ -160,3 +158,9 @@ The script writes `scripts/analysis/seed_profile.json` and then refreshes the em
 data inside `docs/assets/dashboards/source-data-profile.html`, which MkDocs serves as a static
 asset. The prose figures on this page are not generated — check them against the rebuilt page after
 a seed change.
+
+Product documentation: [dbt](https://docs.getdbt.com/).
+
+---
+
+Next: [Bring it in](../architecture/data-flow.md)

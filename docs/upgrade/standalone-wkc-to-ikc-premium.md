@@ -1,13 +1,13 @@
 # Upgrade Path: WKC (standalone) → IKC Premium
 
-**Cluster:** cluster.example.com · **CPD:** 5.3.1 patch 14 · **Executed:** 2026-10-05
+This guide covers the upgrade of a standalone Watson Knowledge Catalog to [IBM Knowledge Catalog](https://www.ibm.com/docs/en/software-hub/5.3.x?topic=services-knowledge-catalog) Premium on the test cluster: what changes, the commands that were run and what was observed. It is for administrators of the governance stack. Read the [upgrade overview](../upgrade/README.md) first; the next guide is [DataStage Enterprise to Enterprise Plus](../upgrade/datastage-ent-to-ent-plus.md).
 
 ---
 
 ## What this upgrade does
 
 Promotes a running **IBM Knowledge Catalog (WKC)** standalone installation to
-**IKC Premium** (`ikc_premium` — also called *watsonx.data intelligence*).
+**IKC Premium** (`ikc_premium` — also called *[watsonx.data](https://www.ibm.com/docs/en/watsonx/watsonxdata) intelligence*).
 
 IKC Premium is **not a separate product** — it is an upgraded edition of WKC that
 integrates with the watsonx.data Premium metadata repository and adds:
@@ -106,20 +106,9 @@ cpd-cli manage apply-cr \
 IKC Premium has a large dependency set — these must all be available before or
 during the install (resolved automatically by `install-components`):
 
-```
-ikc_premium
- ├─ opencontent_opensearch
- ├─ ccs
- ├─ wkc                   ← existing standalone WKC is migrated
- ├─ analyticsengine
- ├─ opencontent_fdb
- ├─ ibm_neo4j             ← new: knowledge graph backend
- ├─ datastage_ent         ← existing DataStage
- ├─ datarefinery
- ├─ watsonx_ai_ifm
- ├─ ibm_redis_cp
- └─ ikc_standard          ← base IKC layer (installed as a sub-dependency)
-```
+The dependency tree looks like this:
+
+--8<-- "docs/snippets/ikc-premium-dependencies.html"
 
 ---
 
@@ -163,3 +152,5 @@ curl -sk "${CPD_URL}/v3/glossary_terms?limit=1" \
 | `wkc-cr` blocked "Dependency CCS failed" | CCS reconcile issue | Wait ~8 min (self-heals). Nudge: `oc patch wkc wkc-cr -n cpd-instance --type merge --patch '{"spec":{"dummyone":true}}'` |
 | IKC Premium not showing new features | Old `wkc-cr` not migrated | Check: `oc get wkc.wkc.cpd.ibm.com -n cpd-instance -o yaml \| grep -i premium` |
 | Neo4j pods Pending | PVC provisioning slow (NFS) | Wait 5–10 min; NFS dynamic provisioner can be slow on first volume |
+
+Product documentation: [Red Hat OpenShift](https://docs.redhat.com/en/documentation/openshift_container_platform).

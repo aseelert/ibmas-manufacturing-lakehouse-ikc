@@ -3,8 +3,8 @@
 # The core stack is requirements.txt.
 
 # Docs (optional — needed only for mkdocs serve/build)
-mkdocs>=1.6,<2.0
-mkdocs-material>=9.7,<10.0
+mkdocs>=1.6,<2
+mkdocs-material>=9.5,<10
 mkdocs-glightbox>=0.5,<1.0
 mkdocs-git-revision-date-localized-plugin>=1.6,<2.0
 pymdown-extensions>=10.0,<13.0

@@ -43,3 +43,5 @@ it as a custom abbreviation file for all projects. Not uploaded by this repo.
 - `CoC` (`ABTEILUNG_ERSTELLER_CoC`) is not covered: its meaning is not defined
   anywhere in the schema or glossary.
 - `ID` -> Identifier (English); `PCT`, `AVG`, `HRS`, `MIN` are generic.
+
+Product documentation: [dbt](https://docs.getdbt.com/).

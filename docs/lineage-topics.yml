@@ -1,0 +1,524 @@
+# Pictures of the topic pages for scripts/lineage.py (docs/lineage.yml belongs to the Overview page).
+# Output: docs/snippets/<name>.html, included with --8<-- "docs/snippets/<name>.html".
+pictures:
+
+  # ---- architecture/data-flow.md ---------------------------------------------------------
+  - out: docs/snippets/pipeline-flow.html
+    title: "From the CSV and Excel files through upload and ingest to the bronze, silver and gold tables, and on to the consumers"
+    columns:
+      - {id: src, title: SOURCE FILES}
+      - {id: prep, title: "PREPARE · setup"}
+      - {id: store, title: "STORE · upload, ingest"}
+      - {id: bronze, title: "BRONZE · raw + audit"}
+      - {id: silver, title: "SILVER · typed"}
+      - {id: gold, title: "GOLD · KPIs"}
+      - {id: use, title: CONSUMERS}
+    nodes:
+      - {id: csv, col: src, row: 0, title: CSV files, sub: "data/input/csv", kind: src, href: "architecture/data-flow.md"}
+      - {id: xlsx, col: src, row: 1, title: Excel file, sub: "data/input/excel", kind: src, href: "architecture/data-flow.md"}
+      - {id: seeds, col: prep, row: 0, title: Comma seeds, sub: "01-dbt/seeds/raw_*.csv", kind: flink, href: "architecture/data-flow.md"}
+      - {id: minio, col: store, row: 0, title: Object storage, sub: "bin/demo upload", kind: "off", href: "operations/clean-run.md"}
+      - {id: raw, col: store, row: 1, title: Raw Iceberg, sub: "bin/demo ingest", kind: bronze, href: "operations/clean-run.md"}
+      - {id: b, col: bronze, row: 1, title: dbt_lh_02_bronze, sub: "4 tables", kind: bronze, href: "architecture/data-model.md"}
+      - {id: s, col: silver, row: 1, title: dbt_lh_03_silver, sub: "4 tables", kind: silver, href: "architecture/data-model.md"}
+      - {id: g, col: gold, row: 1, title: dbt_lh_04_gold, sub: "3 marts", kind: gold, href: "architecture/data-model.md"}
+      - {id: mb, col: use, row: 0, title: Metabase, sub: "dashboards", kind: gold, href: "consume/metabase.md"}
+      - {id: ikc, col: use, row: 1, title: Knowledge Catalog, sub: "terms, data classes", kind: "off", href: "governance/ikc.md"}
+      - {id: lin, col: use, row: 2, title: Lineage, sub: "Marquez, Manta, OpenMetadata", kind: "off", href: "lineage/architecture.md"}
+    edges:
+      - {from: csv, to: seeds, label: convert}
+      - {from: xlsx, to: seeds, label: convert}
+      - {from: seeds, to: minio}
+      - {from: minio, to: raw, label: cpdctl + Spark}
+      - {from: raw, to: b}
+      - {from: b, to: s}
+      - {from: s, to: g}
+      - {from: g, to: mb}
+      - {from: g, to: ikc, label: governs}
+      - {from: g, to: lin, style: dim}
+
+  # ---- architecture/tech-stack.md and architecture/data-flow.md ---------------------------
+  - out: docs/snippets/stack-layers.html
+    title: "The technology stack in layers: ingestion, storage, transformation, tables, consumption"
+    columns:
+      - {id: ing, title: INGESTION}
+      - {id: sto, title: STORAGE}
+      - {id: tra, title: TRANSFORM}
+      - {id: tab, title: TABLES}
+      - {id: use, title: "CONSUME AND GOVERN"}
+    nodes:
+      - {id: cpdctl, col: ing, row: 0, title: cpdctl, sub: "ingestion jobs", kind: flink, href: "architecture/tech-stack.md"}
+      - {id: spark, col: ing, row: 1, title: Spark engine, sub: "writes raw tables", kind: flink, href: "architecture/tech-stack.md"}
+      - {id: minio, col: sto, row: 0, title: MinIO S3, sub: "object storage", kind: "off", href: "architecture/tech-stack.md"}
+      - {id: ice, col: sto, row: 1, title: Apache Iceberg, sub: "iceberg_data catalog", kind: bronze, href: "architecture/tech-stack.md"}
+      - {id: dbt, col: tra, row: 0, title: dbt, sub: "bin/demo dbt", kind: flink, href: "architecture/tech-stack.md"}
+      - {id: presto, col: tra, row: 1, title: Presto engine, sub: "runs the SQL", kind: flink, href: "architecture/tech-stack.md"}
+      - {id: lay, col: tab, row: 1, title: Bronze, Silver, Gold, sub: "dbt_lh_0N_*", kind: silver, href: "architecture/tech-stack.md"}
+      - {id: mb, col: use, row: 0, title: Metabase, sub: "BI", kind: gold, href: "architecture/tech-stack.md"}
+      - {id: om, col: use, row: 1, title: OpenMetadata, sub: "catalog, lineage", kind: gold, href: "architecture/tech-stack.md"}
+      - {id: mq, col: use, row: 2, title: Marquez, sub: "OpenLineage", kind: gold, href: "architecture/tech-stack.md"}
+      - {id: ikc, col: use, row: 3, title: Knowledge Catalog, sub: "governance", kind: "off", href: "architecture/tech-stack.md"}
+    edges:
+      - {from: cpdctl, to: spark}
+      - {from: spark, to: minio, label: reads CSV}
+      - {from: minio, to: ice, label: raw tables}
+      - {from: ice, to: dbt}
+      - {from: dbt, to: presto}
+      - {from: presto, to: lay}
+      - {from: lay, to: mb}
+      - {from: lay, to: om}
+      - {from: dbt, to: mq, label: events, style: dim}
+      - {from: lay, to: ikc, label: enrich}
+
+  # ---- architecture/data-model.md --------------------------------------------------------
+  - out: docs/snippets/model-lineage.html
+    title: "Table lineage from the four raw tables through bronze and silver to the three gold marts"
+    columns:
+      - {id: raw, title: "RAW · dbt_lh_01_raw"}
+      - {id: bronze, title: "BRONZE · 02"}
+      - {id: silver, title: "SILVER · 03"}
+      - {id: gold, title: "GOLD · 04"}
+    nodes:
+      - {id: r1, col: raw, row: 0, title: raw_babtec, sub: "complaints", kind: src, href: "architecture/data-model.md"}
+      - {id: r2, col: raw, row: 1, title: raw_sap_production, sub: "_orders", kind: src, href: "architecture/data-model.md"}
+      - {id: r3, col: raw, row: 2, title: raw_sap_operations, sub: "", kind: src, href: "architecture/data-model.md"}
+      - {id: r4, col: raw, row: 3, title: raw_opcua, sub: "_component_states", kind: src, href: "architecture/data-model.md"}
+      - {id: b1, col: bronze, row: 0, title: bronze_babtec, sub: "_complaints", kind: bronze, href: "architecture/data-model.md"}
+      - {id: b2, col: bronze, row: 1, title: bronze_sap_production, sub: "_orders", kind: bronze, href: "architecture/data-model.md"}
+      - {id: b3, col: bronze, row: 2, title: bronze_sap_operations, sub: "", kind: bronze, href: "architecture/data-model.md"}
+      - {id: b4, col: bronze, row: 3, title: bronze_opcua, sub: "_component_states", kind: bronze, href: "architecture/data-model.md"}
+      - {id: s1, col: silver, row: 0, title: silver_babtec, sub: "_complaints", kind: silver, href: "architecture/data-model.md"}
+      - {id: s2, col: silver, row: 1, title: silver_sap_production, sub: "_orders", kind: silver, href: "architecture/data-model.md"}
+      - {id: s3, col: silver, row: 2, title: silver_sap_operations, sub: "", kind: silver, href: "architecture/data-model.md"}
+      - {id: s4, col: silver, row: 3, title: silver_opcua, sub: "_component_states", kind: silver, href: "architecture/data-model.md"}
+      - {id: g2, col: gold, row: 0, title: gold_complaint, sub: "_analysis (view)", kind: gold, href: "architecture/data-model.md"}
+      - {id: g1, col: gold, row: 1, title: gold_production, sub: "_quality_kpi (table)", kind: gold, href: "architecture/data-model.md"}
+      - {id: g3, col: gold, row: 3, title: gold_machine, sub: "_availability (view)", kind: gold, href: "architecture/data-model.md"}
+    edges:
+      - {from: r1, to: b1}
+      - {from: r2, to: b2}
+      - {from: r3, to: b3}
+      - {from: r4, to: b4}
+      - {from: b1, to: s1}
+      - {from: b2, to: s2}
+      - {from: b3, to: s3}
+      - {from: b4, to: s4}
+      - {from: s1, to: g2}
+      - {from: s2, to: g1}
+      - {from: s2, to: g2}
+      - {from: s4, to: g3}
+
+  # ---- architecture/column-mapping.md ----------------------------------------------------
+  - out: docs/snippets/column-layers.html
+    title: "How the columns change from raw to bronze, silver and gold"
+    columns:
+      - {id: raw, title: RAW}
+      - {id: bronze, title: BRONZE}
+      - {id: silver, title: SILVER}
+      - {id: gold, title: GOLD}
+    nodes:
+      - {id: r, col: raw, title: 23 columns, sub: "German names, dates as text", kind: src, href: "architecture/column-mapping.md"}
+      - {id: b, col: bronze, title: 21 columns, sub: "names kept, +3 audit", kind: bronze, href: "architecture/column-mapping.md"}
+      - {id: s, col: silver, title: 27 columns, sub: "English, typed, +5 derived", kind: silver, href: "architecture/column-mapping.md"}
+      - {id: g, col: gold, title: 19 columns, sub: "1 row per plant, month, type", kind: gold, href: "architecture/column-mapping.md"}
+    edges:
+      - {from: r, to: b, label: drop 2, add audit}
+      - {from: b, to: s, label: translate, cast}
+      - {from: s, to: g, label: GROUP BY}
+
+  - out: docs/snippets/metadata-columns.html
+    title: "Where the audit columns live in bronze, silver and gold"
+    columns:
+      - {id: b, title: BRONZE}
+      - {id: s, title: SILVER}
+      - {id: g, title: GOLD}
+    nodes:
+      - {id: b1, col: b, title: _ingested_at, sub: "_source_file, _ingest_batch_id", kind: bronze, href: "medallion-metadata-columns.md"}
+      - {id: s1, col: s, title: + _transformed_at, sub: "bronze columns passed through", kind: silver, href: "medallion-metadata-columns.md"}
+      - {id: g1, col: g, title: _computed_at, sub: "row lineage ends here", kind: gold, href: "medallion-metadata-columns.md"}
+    edges:
+      - {from: b1, to: s1, label: unchanged}
+      - {from: s1, to: g1, label: aggregation}
+
+  # ---- kafka.md --------------------------------------------------------------------------
+  - out: docs/snippets/kafka-flow.html
+    title: "Kafka add-on: seed CSVs through the producer, Kafka and the Iceberg sink to bronze, then Spark merges silver and gold"
+    columns:
+      - {id: src, title: SOURCE}
+      - {id: kafka, title: "KAFKA"}
+      - {id: sink, title: "CONNECT"}
+      - {id: bronze, title: "BRONZE"}
+      - {id: silver, title: "SILVER"}
+      - {id: gold, title: "GOLD"}
+    nodes:
+      - {id: csv, col: src, row: 0, title: Seed CSVs, sub: "01-dbt/seeds/raw_*.csv", kind: src, href: "kafka.md"}
+      - {id: prod, col: kafka, row: 0, title: Producer, sub: "Avro, typed schemas", kind: flink, href: "kafka.md"}
+      - {id: topics, col: kafka, row: 1, title: Kafka topics, sub: "mfg.raw.*", kind: flink, href: "kafka.md"}
+      - {id: sr, col: kafka, row: 2, title: Schema Registry, sub: "schemas", kind: "off", href: "kafka.md"}
+      - {id: conn, col: sink, row: 1, title: Iceberg sink x4, sub: "Kafka Connect", kind: flink, href: "kafka.md"}
+      - {id: b, col: bronze, row: 1, title: kafka_lh_02_bronze, sub: "bronze_*", kind: bronze, href: "kafka.md"}
+      - {id: s, col: silver, row: 1, title: kafka_lh_03_silver, sub: "Spark MERGE INTO", kind: silver, href: "kafka.md"}
+      - {id: g, col: gold, row: 1, title: kafka_lh_04_gold, sub: "merge_medallion.py", kind: gold, href: "kafka.md"}
+    edges:
+      - {from: csv, to: prod}
+      - {from: prod, to: topics}
+      - {from: prod, to: sr, style: dim, label: schemas}
+      - {from: topics, to: conn}
+      - {from: sr, to: conn, style: dim}
+      - {from: conn, to: b, label: REST catalog}
+      - {from: b, to: s}
+      - {from: s, to: g}
+
+  # ---- operations/runbook.md -------------------------------------------------------------
+  - out: docs/snippets/runbook-chain.html
+    title: "The run-all chain: setup, upload, ingest, dbt run, dbt test, then the optional stages"
+    columns:
+      - {id: a, title: "PREPARE"}
+      - {id: b, title: "LOAD"}
+      - {id: c, title: "TRANSFORM"}
+      - {id: d, title: "OPTIONAL STAGES"}
+      - {id: e, title: "LOOK"}
+    nodes:
+      - {id: setup, col: a, row: 0, title: setup, sub: "input check, .env", kind: flink, href: "operations/runbook.md"}
+      - {id: docker, col: a, row: 1, title: docker up, sub: "off by default", kind: "off", href: "operations/runbook.md"}
+      - {id: upload, col: b, row: 0, title: upload, sub: "CSV to object storage", kind: bronze, href: "operations/runbook.md"}
+      - {id: ingest, col: b, row: 1, title: ingest, sub: "raw Iceberg tables", kind: bronze, href: "operations/runbook.md"}
+      - {id: run, col: c, row: 0, title: dbt run, sub: "bronze, silver, gold", kind: silver, href: "operations/runbook.md"}
+      - {id: test, col: c, row: 1, title: dbt test, sub: "data checks", kind: silver, href: "operations/runbook.md"}
+      - {id: gov, col: d, row: 0, title: governance, sub: "IKC artifacts", kind: "off", href: "operations/runbook.md"}
+      - {id: spark, col: d, row: 1, title: spark submit, sub: "second path", kind: "off", href: "operations/runbook.md"}
+      - {id: om, col: d, row: 2, title: om-ingest, sub: "OpenMetadata", kind: "off", href: "operations/runbook.md"}
+      - {id: mb, col: e, row: 1, title: Metabase, sub: "review the dashboards", kind: gold, href: "operations/runbook.md"}
+    edges:
+      - {from: setup, to: upload}
+      - {from: docker, to: upload, style: dim}
+      - {from: upload, to: ingest}
+      - {from: ingest, to: run}
+      - {from: run, to: test}
+      - {from: test, to: gov}
+      - {from: test, to: spark}
+      - {from: test, to: om}
+      - {from: gov, to: mb, style: dim}
+      - {from: spark, to: mb, style: dim}
+      - {from: om, to: mb, style: dim}
+
+  # ---- lineage/architecture.md -----------------------------------------------------------
+  - out: docs/snippets/lineage-landscape.html
+    title: "Three kinds of lineage: execution in Marquez, catalog in OpenMetadata, business in Knowledge Catalog"
+    columns:
+      - {id: eng, title: ENGINES}
+      - {id: ev, title: EVENTS}
+      - {id: exe, title: EXECUTION}
+      - {id: cat, title: CATALOG}
+      - {id: biz, title: BUSINESS}
+    nodes:
+      - {id: dbt, col: eng, row: 0, title: dbt, sub: "after run and build", kind: flink, href: "lineage/openlineage.md"}
+      - {id: sp, col: eng, row: 1, title: Spark, sub: "job events", kind: flink, href: "lineage/openlineage.md"}
+      - {id: ol, col: ev, row: 0, title: OpenLineage, sub: "START, COMPLETE", kind: bronze, h: 44, href: "lineage/openlineage.md"}
+      - {id: mq, col: exe, row: 0, title: Marquez, sub: "who ran what", kind: silver, href: "lineage/openlineage.md"}
+      - {id: om, col: cat, row: 0, title: OpenMetadata, sub: "tables and columns", kind: silver, href: "lineage/openmetadata.md"}
+      - {id: ikc, col: biz, row: 0, title: Knowledge Catalog, sub: "terms and classes", kind: gold, href: "governance/ikc.md"}
+    edges:
+      - {from: dbt, to: ol, label: events}
+      - {from: sp, to: ol, label: events}
+      - {from: ol, to: mq}
+      - {from: mq, to: om}
+      - {from: om, to: ikc}
+
+  - out: docs/snippets/lineage-end-to-end.html
+    title: "Sources through the medallion layers to consumers, with lineage flowing to Marquez, OpenMetadata and Knowledge Catalog"
+    columns:
+      - {id: src, title: SOURCES}
+      - {id: med, title: MEDALLION}
+      - {id: use, title: CONSUME}
+      - {id: lin, title: LINEAGE}
+    nodes:
+      - {id: sap, col: src, row: 0, title: SAP ERP, sub: "orders, operations", kind: src, href: "architecture/data-model.md"}
+      - {id: bab, col: src, row: 1, title: Babtec QMS, sub: "complaints", kind: src, href: "architecture/data-model.md"}
+      - {id: opc, col: src, row: 2, title: OPC-UA, sub: "machine states", kind: src, href: "architecture/data-model.md"}
+      - {id: raw, col: med, row: 0, title: Raw, sub: "dbt_lh_01_raw", kind: src, href: "architecture/data-model.md"}
+      - {id: b, col: med, row: 1, title: Bronze, sub: "dbt_lh_02_bronze", kind: bronze, href: "architecture/data-model.md"}
+      - {id: s, col: med, row: 2, title: Silver, sub: "dbt_lh_03_silver", kind: silver, href: "architecture/data-model.md"}
+      - {id: g, col: med, row: 3, title: Gold, sub: "dbt_lh_04_gold", kind: gold, href: "architecture/data-model.md"}
+      - {id: mb, col: use, row: 3, title: Metabase, sub: "dashboards", kind: gold, href: "consume/metabase.md"}
+      - {id: mq, col: lin, row: 0, title: Marquez, sub: "execution", kind: "off", href: "lineage/openlineage.md"}
+      - {id: om, col: lin, row: 1, title: OpenMetadata, sub: "catalog", kind: "off", href: "lineage/openmetadata.md"}
+      - {id: ik, col: lin, row: 2, title: Knowledge Catalog, sub: "business", kind: "off", href: "governance/ikc.md"}
+    edges:
+      - {from: sap, to: raw}
+      - {from: bab, to: raw}
+      - {from: opc, to: raw}
+      - {from: raw, to: b}
+      - {from: b, to: s}
+      - {from: s, to: g}
+      - {from: g, to: mb}
+      - {from: b, to: mq, style: dim, label: OpenLineage}
+      - {from: mq, to: om, style: dim}
+      - {from: om, to: ik, style: dim}
+
+  # ---- lineage/openlineage.md ------------------------------------------------------------
+  - out: docs/snippets/openlineage-events.html
+    title: "dbt and Spark send OpenLineage events to the Marquez API, which stores them in PostgreSQL and shows them in the web UI"
+    columns:
+      - {id: eng, title: ENGINES}
+      - {id: ev, title: "EVENTS · HTTP POST"}
+      - {id: api, title: MARQUEZ API}
+      - {id: db, title: STORE}
+      - {id: ui, title: WEB UI}
+    nodes:
+      - {id: dbt, col: eng, row: 0, title: dbt, sub: "Presto", kind: flink, href: "lineage/openlineage.md"}
+      - {id: sp, col: eng, row: 1, title: Spark, sub: "watsonx.data", kind: flink, href: "lineage/openlineage.md"}
+      - {id: ev, col: ev, row: 0, title: START, RUNNING, sub: "COMPLETE", kind: bronze, href: "lineage/openlineage.md"}
+      - {id: api, col: api, row: 0, title: API, sub: "port 5020", kind: silver, href: "lineage/openlineage.md"}
+      - {id: db, col: db, row: 0, title: PostgreSQL, sub: "jobs, datasets, runs", kind: silver, href: "lineage/openlineage.md"}
+      - {id: ui, col: ui, row: 0, title: Web UI, sub: "port 3002", kind: gold, href: "lineage/openlineage.md"}
+    edges:
+      - {from: dbt, to: ev}
+      - {from: sp, to: ev}
+      - {from: ev, to: api}
+      - {from: api, to: db}
+      - {from: db, to: ui}
+
+  # ---- lineage/openmetadata.md -----------------------------------------------------------
+  - out: docs/snippets/om-passes.html
+    title: "OpenMetadata ingestion: Presto, the dbt manifest and Metabase feed the ingestion service, which fills the catalog and the lineage graph"
+    columns:
+      - {id: src, title: SOURCES}
+      - {id: ing, title: INGESTION}
+      - {id: om, title: OPENMETADATA}
+    nodes:
+      - {id: p, col: src, row: 0, title: Presto, sub: "watsonx.data tables", kind: src, href: "lineage/openmetadata.md"}
+      - {id: d, col: src, row: 1, title: dbt, sub: "manifest.json, catalog.json", kind: src, href: "lineage/openmetadata.md"}
+      - {id: m, col: src, row: 2, title: Metabase, sub: "dashboards", kind: src, href: "lineage/openmetadata.md"}
+      - {id: i, col: ing, row: 1, title: Ingestion service, sub: "bin/demo om-ingest", kind: flink, href: "lineage/openmetadata.md"}
+      - {id: c, col: om, row: 0, title: Catalog, sub: "tables, columns", kind: gold, href: "lineage/openmetadata.md"}
+      - {id: l, col: om, row: 2, title: Lineage graph, sub: "model and BI lineage", kind: gold, href: "lineage/openmetadata.md"}
+    edges:
+      - {from: p, to: i, label: Pass 1}
+      - {from: d, to: i, label: Pass 2}
+      - {from: m, to: i, label: Pass 3}
+      - {from: i, to: c}
+      - {from: i, to: l}
+
+  # ---- lineage/event-flow.md -------------------------------------------------------------
+  - out: docs/snippets/dbt-lineage-paths.html
+    title: "A dbt run emits OpenLineage events; they go live to Marquez, and the dbt artifacts go in batch to OpenMetadata"
+    columns:
+      - {id: dbt, title: "DBT RUN"}
+      - {id: em, title: "EMITTER"}
+      - {id: live, title: "LIVE PATH"}
+      - {id: batch, title: "BATCH PATH"}
+    nodes:
+      - {id: models, col: dbt, row: 1, title: Models, sub: "bronze, silver, gold", kind: flink, href: "lineage/event-flow.md"}
+      - {id: emit, col: em, row: 1, title: emit_openlineage.py, sub: "one RunEvent per model", kind: bronze, href: "lineage/event-flow.md"}
+      - {id: mq, col: live, row: 0, title: Marquez API, sub: "port 5020", kind: silver, href: "lineage/event-flow.md"}
+      - {id: mqw, col: live, row: 1, title: Marquez web, sub: "port 3002", kind: gold, href: "lineage/event-flow.md"}
+      - {id: art, col: batch, row: 2, title: dbt artifacts, sub: "after docs generate", kind: silver, href: "lineage/event-flow.md"}
+      - {id: om, col: batch, row: 3, title: OpenMetadata, sub: "port 8595", kind: gold, href: "lineage/event-flow.md"}
+    edges:
+      - {from: models, to: emit}
+      - {from: emit, to: mq, label: POST}
+      - {from: mq, to: mqw, style: dim}
+      - {from: models, to: art, style: dim}
+      - {from: art, to: om, label: om-ingest}
+
+  - out: docs/snippets/marquez-graph.html
+    title: "The Marquez graph of the complaints chain: datasets are inputs and outputs of one job per model"
+    columns:
+      - {id: d0, title: "DATASET"}
+      - {id: j1, title: "JOB"}
+      - {id: d1, title: "DATASET"}
+      - {id: j2, title: "JOB"}
+      - {id: d2, title: "DATASET"}
+      - {id: j3, title: "JOB"}
+      - {id: d3, title: "DATASET"}
+    nodes:
+      - {id: raw, col: d0, row: 0, title: raw_babtec, sub: "_complaints", kind: src, href: "lineage/event-flow.md"}
+      - {id: jb, col: j1, row: 0, title: bronze_babtec, sub: "_complaints", kind: flink, href: "lineage/event-flow.md"}
+      - {id: b, col: d1, row: 0, title: bronze_babtec, sub: "_complaints", kind: bronze, href: "lineage/event-flow.md"}
+      - {id: js, col: j2, row: 0, title: silver_babtec, sub: "_complaints", kind: flink, href: "lineage/event-flow.md"}
+      - {id: s, col: d2, row: 0, title: silver_babtec, sub: "_complaints", kind: silver, href: "lineage/event-flow.md"}
+      - {id: o, col: d2, row: 1, title: silver_sap_production, sub: "_orders", kind: silver, href: "lineage/event-flow.md"}
+      - {id: jg, col: j3, row: 0, title: gold_complaint, sub: "_analysis", kind: flink, href: "lineage/event-flow.md"}
+      - {id: g, col: d3, row: 0, title: gold_complaint, sub: "_analysis", kind: gold, href: "lineage/event-flow.md"}
+    edges:
+      - {from: raw, to: jb, label: input}
+      - {from: jb, to: b, label: output}
+      - {from: b, to: js, label: input}
+      - {from: js, to: s, label: output}
+      - {from: s, to: jg, label: input}
+      - {from: o, to: jg, label: input}
+      - {from: jg, to: g, label: output}
+
+  # ---- governance/enrichment.md ----------------------------------------------------------
+  - out: docs/snippets/enrichment-flow.html
+    title: "Business terms and data classes feed metadata enrichment, which labels the columns of the watsonx.data tables"
+    columns:
+      - {id: ikc, title: "KNOWLEDGE CATALOG"}
+      - {id: me, title: ENRICHMENT}
+      - {id: wxd, title: "WATSONX.DATA"}
+    nodes:
+      - {id: bt, col: ikc, row: 0, title: Business terms, sub: "100 in the CSV", kind: gold, href: "governance/artifacts.md"}
+      - {id: dc, col: ikc, row: 1, title: Data classes, sub: "96 in the CSV", kind: gold, href: "governance/artifacts.md"}
+      - {id: me, col: me, row: 0, title: Metadata enrichment, sub: "bin/demo catalog", kind: flink, h: 44, href: "governance/enrichment.md"}
+      - {id: col, col: wxd, row: 0, title: Columns, sub: "get a term and a class", kind: silver, href: "governance/enrichment.md"}
+      - {id: tab, col: wxd, row: 1, title: Tables, sub: "iceberg_data", kind: bronze, href: "governance/enrichment.md"}
+    edges:
+      - {from: bt, to: me}
+      - {from: dc, to: me}
+      - {from: me, to: col}
+      - {from: col, to: tab, style: dim}
+
+  # ---- governance/ikc.md -----------------------------------------------------------------
+  - out: docs/snippets/governance-import-order.html
+    title: "Import order of the governance CSV files: categories, classifications, terms, data classes, term relationships, rules"
+    columns:
+      - {id: a, title: "1"}
+      - {id: b, title: "2"}
+      - {id: c, title: "3"}
+      - {id: d, title: "4"}
+      - {id: e, title: "5"}
+      - {id: f, title: "6"}
+    nodes:
+      - {id: cat, col: a, title: 01_categories, sub: ".csv", kind: src, href: "governance/ikc.md"}
+      - {id: cls, col: b, title: 03_classifications, sub: ".csv", kind: src, href: "governance/ikc.md"}
+      - {id: bt, col: c, title: 02_business_terms, sub: ".csv", kind: bronze, href: "governance/ikc.md"}
+      - {id: dc, col: d, title: 04_data_classes, sub: ".csv", kind: silver, href: "governance/ikc.md"}
+      - {id: tr, col: e, title: 02b_term_relations, sub: ".csv (one bulk request)", kind: bronze, href: "governance/ikc.md"}
+      - {id: ru, col: f, title: 06_rules, sub: ".csv", kind: gold, href: "governance/ikc.md"}
+    edges:
+      - {from: cat, to: cls}
+      - {from: cls, to: bt}
+      - {from: bt, to: dc}
+      - {from: dc, to: tr}
+      - {from: tr, to: ru}
+
+  - out: docs/snippets/artifact-relations.html
+    title: "How the artifact types reference each other and how they reach a catalogued column"
+    columns:
+      - {id: cat, title: CONTAINER}
+      - {id: art, title: ARTIFACTS}
+      - {id: col, title: COLUMN}
+    nodes:
+      - {id: c, col: cat, row: 1, title: Category, sub: "01_categories", kind: src, href: "governance/artifacts.md"}
+      - {id: t, col: art, row: 0, title: Business term, sub: "02_business_terms", kind: gold, href: "governance/artifacts.md"}
+      - {id: d, col: art, row: 1, title: Data class, sub: "04_data_classes", kind: silver, href: "governance/artifacts.md"}
+      - {id: k, col: art, row: 2, title: Classification, sub: "03_classifications", kind: bronze, href: "governance/artifacts.md"}
+      - {id: r, col: art, row: 3, title: Rule, sub: "06_rules", kind: "off", href: "governance/artifacts.md"}
+      - {id: x, col: col, row: 1, title: Catalogued column, sub: "in watsonx.data", kind: flink, href: "governance/artifacts.md"}
+    edges:
+      - {from: c, to: t, label: contains}
+      - {from: c, to: d}
+      - {from: c, to: k}
+      - {from: c, to: r}
+      - {from: d, to: x, label: regex match during enrichment, style: dim}
+      - {from: t, to: x, label: assigned to, style: dim}
+
+  - out: docs/snippets/category-tree.html
+    title: "The root category Manufacturing Lakehouse and its six child categories with the number of artifacts in each"
+    columns:
+      - {id: root, title: ROOT}
+      - {id: kids, title: "CHILD CATEGORIES"}
+    nodes:
+      - {id: r, col: root, row: 2, title: Manufacturing, sub: "Lakehouse (root)", kind: src, href: "governance/artifacts.md"}
+      - {id: c1, col: kids, row: 0, title: Fertigung, sub: "32 terms, 26 classes, 8 rules", kind: gold, href: "governance/artifacts.md"}
+      - {id: c2, col: kids, row: 1, title: Qualität, sub: "16 terms, 11 classes, 5 rules", kind: gold, href: "governance/artifacts.md"}
+      - {id: c3, col: kids, row: 2, title: Anlagen und Maschinen, sub: "8 terms, 7 classes, 3 rules", kind: gold, href: "governance/artifacts.md"}
+      - {id: c4, col: kids, row: 3, title: Stammdaten, sub: "14 terms, 13 classes", kind: gold, href: "governance/artifacts.md"}
+      - {id: c5, col: kids, row: 4, title: Kennzahlen, sub: "18 terms, 16 classes, 1 rule", kind: gold, href: "governance/artifacts.md"}
+      - {id: c6, col: kids, row: 5, title: Data Governance, sub: "4 classifications", kind: bronze, href: "governance/artifacts.md"}
+    edges:
+      - {from: r, to: c1}
+      - {from: r, to: c2}
+      - {from: r, to: c3}
+      - {from: r, to: c4}
+      - {from: r, to: c5}
+      - {from: r, to: c6}
+
+  # ---- governance/lineage-options.md -----------------------------------------------------
+  - out: docs/snippets/manta-path.html
+    title: "dbt lineage events travel through the emitter to the Manta scanner service, are matched to the data source definition and end in the CPD lineage screen"
+    columns:
+      - {id: dbt, title: "DBT RUN"}
+      - {id: em, title: EMITTER}
+      - {id: sc, title: "SCANNER SERVICE"}
+      - {id: map, title: MATCHING}
+      - {id: kg, title: GRAPH}
+      - {id: ui, title: "CPD CONSOLE"}
+    nodes:
+      - {id: m, col: dbt, title: Models, sub: "watsonx_presto adapter", kind: flink, href: "governance/lineage-options.md"}
+      - {id: p, col: em, title: emit_openlineage.py, sub: "namespace presto://host:port", kind: bronze, href: "governance/lineage-options.md"}
+      - {id: ing, col: sc, title: lineage_events, sub: "POST, answers 201", kind: silver, href: "governance/lineage-options.md"}
+      - {id: dsd, col: map, title: Data source definition, sub: "host:port, bin/demo catalog", kind: silver, href: "governance/lineage-options.md"}
+      - {id: kg, col: kg, title: Knowledge graph, sub: "Neo4j", kind: silver, href: "governance/lineage-options.md"}
+      - {id: ui, col: ui, title: Data lineage screen, sub: "resolved to catalog assets", kind: gold, href: "governance/lineage-options.md"}
+    edges:
+      - {from: m, to: p}
+      - {from: p, to: ing, label: HTTP POST}
+      - {from: ing, to: dsd, label: match}
+      - {from: dsd, to: kg}
+      - {from: kg, to: ui}
+
+  # ---- transform/spark.md ----------------------------------------------------------------
+  - out: docs/snippets/spark-path.html
+    title: "The Spark path: a local submit script calls the Spark engine, which reads CSV from object storage, writes Iceberg tables and sends lineage to Marquez"
+    columns:
+      - {id: loc, title: "YOUR MACHINE"}
+      - {id: eng, title: "SPARK ENGINE"}
+      - {id: wxd, title: "WATSONX.DATA"}
+    nodes:
+      - {id: s, col: loc, row: 0, title: submit_job.py, sub: "bin/demo spark submit", kind: flink, href: "transform/spark.md"}
+      - {id: env, col: loc, row: 1, title: ".env", sub: "credentials", kind: "off", href: "transform/spark.md"}
+      - {id: se, col: eng, row: 0, title: Spark engine, sub: "WXD_SPARK_ENGINE_ID", kind: flink, href: "transform/spark.md"}
+      - {id: m, col: wxd, row: 0, title: Object storage, sub: "raw CSVs", kind: src, href: "transform/spark.md"}
+      - {id: ic, col: wxd, row: 1, title: Iceberg catalog, sub: "spark_lh_* schemas", kind: gold, href: "transform/spark.md"}
+      - {id: mq, col: wxd, row: 2, title: Marquez, sub: "OpenShift or local", kind: "off", href: "transform/spark.md"}
+    edges:
+      - {from: s, to: se, label: REST API}
+      - {from: env, to: s, style: dim}
+      - {from: se, to: m, label: read}
+      - {from: se, to: ic, label: write}
+      - {from: se, to: mq, label: OpenLineage, style: dim}
+
+  # ---- transform/dbt.md ------------------------------------------------------------------
+  - out: docs/snippets/dbt-phases.html
+    title: "The five dbt phases: parse, compile, run, test, docs generate"
+    columns:
+      - {id: a, title: PARSE}
+      - {id: b, title: COMPILE}
+      - {id: c, title: RUN}
+      - {id: d, title: TEST}
+      - {id: e, title: DOCS GENERATE}
+    nodes:
+      - {id: p, col: a, title: Read, sub: "YAML and SQL, build the DAG", kind: src, href: "transform/dbt.md"}
+      - {id: c, col: b, title: Resolve, sub: "ref and source to tables", kind: bronze, href: "transform/dbt.md"}
+      - {id: r, col: c, title: Execute, sub: "against Presto", kind: silver, href: "transform/dbt.md"}
+      - {id: t, col: d, title: Assert, sub: "the result is trustworthy", kind: silver, href: "transform/dbt.md"}
+      - {id: d, col: e, title: Catalog query, sub: "real column types", kind: gold, href: "transform/dbt.md"}
+    edges:
+      - {from: p, to: c}
+      - {from: c, to: r}
+      - {from: r, to: t}
+      - {from: t, to: d}
+
+  - out: docs/snippets/dbt-hooks.html
+    title: "After dbt run, the run artifacts feed the OpenLineage emitter and Marquez; OpenMetadata ingestion follows when OM_AUTO_INGEST is set"
+    columns:
+      - {id: a, title: "DBT RUN"}
+      - {id: b, title: ARTIFACTS}
+      - {id: c, title: "HOOK 1"}
+      - {id: d, title: MARQUEZ}
+      - {id: e, title: "WEB UI"}
+    nodes:
+      - {id: run, col: a, row: 0, title: dbt run, sub: "or dbt build", kind: flink, href: "transform/dbt.md"}
+      - {id: art, col: b, row: 0, title: Run artifacts, sub: "run_results, manifest", kind: bronze, href: "transform/dbt.md"}
+      - {id: em, col: c, row: 0, title: emit_openlineage.py, sub: "sends the events", kind: silver, href: "transform/dbt.md"}
+      - {id: mq, col: d, row: 0, title: Marquez API, sub: "localhost:5020", kind: silver, href: "transform/dbt.md"}
+      - {id: ui, col: e, row: 0, title: Marquez UI, sub: "localhost:3002", kind: gold, href: "transform/dbt.md"}
+      - {id: om, col: c, row: 1, title: OpenMetadata, sub: "Pass 2", kind: "off", href: "transform/dbt.md"}
+    edges:
+      - {from: run, to: art}
+      - {from: art, to: em}
+      - {from: em, to: mq}
+      - {from: mq, to: ui}
+      - {from: art, to: om, label: OM_AUTO_INGEST=1, style: dim}

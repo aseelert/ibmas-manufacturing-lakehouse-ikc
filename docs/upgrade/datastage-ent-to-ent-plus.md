@@ -1,6 +1,6 @@
 # Upgrade Path: DataStage Enterprise → DataStage Enterprise Plus
 
-**Cluster:** cluster.example.com · **CPD:** 5.3.1 patch 14 · **Executed:** 2026-10-05
+This guide covers the upgrade of DataStage from Enterprise to Enterprise Plus on the test cluster: what changes, the commands that were run and what was observed. It is for administrators who run DataStage next to [watsonx.data](https://www.ibm.com/docs/en/watsonx/watsonxdata) Intelligence. Read the [upgrade overview](../upgrade/README.md) first; the lineage step follows on [data lineage re-registration](../upgrade/datalineage-reregistration.md).
 
 ---
 
@@ -15,7 +15,7 @@ Enterprise Plus adds:
 - Advanced pipeline debugging
 
 Realtime streaming, replication, and unstructured data integration are **not enabled**
-because this cluster has no Confluent/Kafka and no replication license.
+because this cluster has no Confluent/[Kafka](https://kafka.apache.org/documentation/) and no replication license.
 
 ### Before / After
 
@@ -118,3 +118,5 @@ oc get pods -n cpd-instance | grep -i databand | grep Running
 | `datastage` stuck `InProgress` | PX Runtime upgrade taking time | Wait — PX Runtime reconciles separately and slowly on NFS |
 | Databand pods `Pending` | NFS PVC slow to bind | Wait 5–10 min; check `oc get pvc -n cpd-instance \| grep databand` |
 | Enterprise Plus features not visible | Old CSV still active | `oc get csv -n cpd-operators \| grep datastage` — ensure `11.1.12` |
+
+Product documentation: [Red Hat OpenShift](https://docs.redhat.com/en/documentation/openshift_container_platform).

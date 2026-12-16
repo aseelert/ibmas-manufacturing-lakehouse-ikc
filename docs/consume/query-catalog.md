@@ -1,4 +1,8 @@
-# SQL Query Reference
+# SQL Query Catalogue
+
+This is the long list of ready-made queries over the gold, silver and bronze tables, grouped by topic. It is for readers who want a query for a specific question, for example scrap, delays or complaints; the shorter, explained set is the [SQL query reference](queries.md), and the tables are described in the [data model](../architecture/data-model.md).
+
+The settings used on this page live in `.env`; the complete file is in the [Full .env example](../configure.md#full-env-example).
 
 > All queries use fully-qualified table names:
 > **`iceberg_data.dbt_lh_<NN_layer>.<table>`**
@@ -13,7 +17,7 @@
 
 ### Scrap Rate Trend by Plant (monthly)
 
-*Used in Metabase: "Production — Scrap Rate Trend by Plant (monthly)" · line chart*
+*Used in [Metabase](https://www.metabase.com/docs/latest/): "Production — Scrap Rate Trend by Plant (monthly)" · line chart*
 
 ```sql
 SELECT
@@ -784,3 +788,5 @@ JOIN iceberg_data.dbt_lh_03_silver.silver_opcua_component_states s
 WHERE LENGTH(b.operating_state_short) > LENGTH(TRIM(b.operating_state_short))
 LIMIT 10;
 ```
+
+Product documentation: [IBM watsonx.data](https://www.ibm.com/docs/en/watsonx/watsonxdata).

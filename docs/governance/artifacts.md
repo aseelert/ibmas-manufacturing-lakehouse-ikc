@@ -1,6 +1,6 @@
 # Governance Artifacts
 
-The artifacts provisioned into IBM Knowledge Catalog by `bin/demo governance` are the
+The artifacts provisioned into [IBM Knowledge Catalog](https://www.ibm.com/docs/en/software-hub/5.3.x?topic=services-knowledge-catalog) by `bin/demo governance` are the
 CSVs in `governance/ikc/`. They are the **source of truth**, edited by hand and reviewed in
 git (not generated; `build_artifacts.py` only validates the historic design JSON).
 
@@ -131,5 +131,5 @@ for the dependency table and error-code reference.
 
 ## Next Steps
 
-- [IKC Integration](ikc.md) — how the catalog connects to watsonx.data
+- [IKC Integration](ikc.md) — how the catalog connects to [watsonx.data](https://www.ibm.com/docs/en/watsonx/watsonxdata)
 - [Metadata Enrichment](enrichment.md) — applying data classes to Gold columns

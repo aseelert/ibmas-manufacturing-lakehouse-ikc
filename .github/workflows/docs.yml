@@ -10,6 +10,11 @@ on:
       - mkdocs.yml
       - overrides/**
       - requirements-docs.txt
+      - options.yml
+      - lineage*.yml
+      - .env.example
+      - repo-meta.yml
+      - scripts/*.py
       - .github/workflows/docs.yml
   workflow_dispatch:
 
@@ -33,6 +38,7 @@ jobs:
           cache: pip
           cache-dependency-path: requirements-docs.txt
       - run: python -m pip install -r requirements-docs.txt
+      - run: python3 scripts/docs-checks.py          # options-doc --check, lineage --check, repo-meta
       - run: mkdocs build --strict
         env:
           NO_MKDOCS_2_WARNING: "1"

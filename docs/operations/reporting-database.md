@@ -1,11 +1,13 @@
 # Reporting database (optional PostgreSQL)
 
-A small PostgreSQL 18 that lives **next to** CPD, registered inside CPD, so the demo
+A small [PostgreSQL](https://www.postgresql.org/docs/18/) 18 that lives **next to** CPD, registered inside CPD, so the demo
 has a writable SQL database to point CPD features at. It is optional — nothing in the
 medallion pipeline needs it, and a failure to create it never stops `run-all` — but the
 `reporting` stage of `run-all` is **off by default**: `bin/demo run-all --enable-governance` creates the
 namespace, PVC, connection, DSD, reporting registration and role grants. It needs `oc` logged in (from `.env`, into
 `.state/kubeconfig`) as a user that can create a namespace.
+
+The settings used on this page live in `.env`; the complete file is in the [Full .env example](../configure.md#full-env-example).
 
 ## What it is for
 
@@ -28,12 +30,12 @@ bin/demo run-all --enable-governance   # runs it as the last stage (off by defau
 
 In order, each step idempotent and non-fatal:
 
-1. **Deploy** PostgreSQL into namespace `cpd-postgres` (created if absent) from `openshift/reporting-postgres/postgres.yaml`: one Deployment, one 5 Gi volume, one Service, **no operator**. Image `quay.io/sclorg/postgresql-18-c9s` (built for OpenShift's random-UID security setting; the Docker Hub `postgres` image cannot start there). The deploy script runs on **every** call: when the pod already runs it re-syncs the Secret, the role password and both schemas. It refuses a `cpd-postgres` namespace that lacks the `app.kubernetes.io/part-of=ibmas-lakehouse-demo` label, and builds the Secret itself (`oc apply -f -`), so no password is on a command line. If the connection test fails after the sync, the connection's password is rewritten once and the test retried.
-2. **Connection** `WXD_CPD_PG_CONNECTION` (`<DEMO_NAME>-reporting-pg-con` on a fresh `.env`) in the Platform assets catalog (the credential lives once), plus a reference in the project (`WXD_CPD_PROJECT`), the same shape as the Presto connection.
+1. **Deploy** PostgreSQL into namespace `cpd-postgres` (created if absent) from `openshift/reporting-postgres/postgres.yaml`: one Deployment, one 5 Gi volume, one Service, **no operator**. Image `quay.io/sclorg/postgresql-18-c9s` (built for [OpenShift](https://docs.redhat.com/en/documentation/openshift_container_platform)'s random-UID security setting; the Docker Hub `postgres` image cannot start there). The deploy script runs on **every** call: when the pod already runs it re-syncs the Secret, the role password and both schemas. It refuses a `cpd-postgres` namespace that lacks the `app.kubernetes.io/part-of=ibmas-lakehouse-demo` label, and builds the Secret itself (`oc apply -f -`), so no password is on a command line. If the connection test fails after the sync, the connection's password is rewritten once and the test retried.
+2. **Connection** `WXD_CPD_PG_CONNECTION` (`<DEMO_NAME>-reporting-pg-con` on a fresh `.env`) in the Platform assets catalog (the credential lives once), plus a reference in the project (`WXD_CPD_PROJECT`), the same shape as the [Presto](https://www.ibm.com/docs/en/watsonx/watsonxdata) connection.
 3. **DSD** `WXD_CPD_PG_DSD` (`<DEMO_NAME>-reporting-pg-dsd` on a fresh `.env`) for the same host and port.
-4. **Roles** for `cpadmin` (see below).
+4. **Roles** for `<cpd-admin-user>` (see below).
 
-5. **IKC reporting registration** (`/v3/reporting/{tenant}/register`, then `…/start`) with a zone for the project and the governed catalog. An existing registration whose zone does not name them is reset, waited out and registered again (the registration body is never printed: it carries `user_apikey`).
+5. **[IKC](https://www.ibm.com/docs/en/software-hub/5.3.x?topic=services-knowledge-catalog) reporting registration** (`/v3/reporting/{tenant}/register`, then `…/start`) with a zone for the project and the governed catalog. An existing registration whose zone does not name them is reset, waited out and registered again (the registration body is never printed: it carries `user_apikey`).
 
 If any step fails, the error is printed and the remaining steps still run. `provision_reporting_pg.py` then exits 1; `bin/demo reporting-db` turns that into exit 0 unless `--strict` is given. `run-all` passes `--strict` and records the stage as `warn`, so `--resume` retries it.
 
@@ -69,9 +71,9 @@ oc -n cpd-postgres exec -it deploy/reporting-postgres -- psql -d ibmas_reporting
 scripts/governance/deploy_reporting_postgres.sh --status
 ```
 
-## Permissions for `cpadmin`
+## Permissions for `<cpd-admin-user>`
 
-`cpadmin` holds only `zen_administrator_role`. The reporting and quality features check for:
+`<cpd-admin-user>` holds only `zen_administrator_role`. The reporting and quality features check for:
 
 | Role | Why |
 |---|---|
@@ -79,7 +81,7 @@ scripts/governance/deploy_reporting_postgres.sh --status
 | `wkc_data_quality_analyst_role` | data quality rules |
 | `wkc_data_steward_role` | governance artifacts and assets |
 
-**Granted and verified (2026-10-16).** The group-member API answers HTTP 400 "failed schema validation" on this build (the body is not published), so the script adds the roles to the user directly: `PUT /icp4d-api/v1/users/cpadmin`. That call **replaces** the whole role list, so the script reads the current list, sends current plus missing roles, reads it back, and puts the original list back if anything is lost. A second Admin (`kubeadmin`) exists on this cluster. A fresh token for `cpadmin` now carries `manage_reporting`, `manage_data_quality_sla_rules` and `manage_glossary`.
+**Granted and verified (2026-10-16).** The group-member API answers HTTP 400 "failed schema validation" on this build (the body is not published), so the script adds the roles to the user directly: `PUT /icp4d-api/v1/users/<cpd-admin-user>`. That call **replaces** the whole role list, so the script reads the current list, sends current plus missing roles, reads it back, and puts the original list back if anything is lost. A second Admin (`kubeadmin`) exists on this cluster. A fresh token for `<cpd-admin-user>` now carries `manage_reporting`, `manage_data_quality_sla_rules` and `manage_glossary`.
 
 A role lives inside the login token, so MCP servers and open sessions need a fresh login to see it. The IKC MCP server here still holds the old credentials: run `bin/demo mcp-check --fix` and restart Claude Code.
 
@@ -124,12 +126,12 @@ connection), the connection and its project reference, the DSD, and the `cpd-pos
 namespace with its volume (only when the namespace carries the
 `app.kubernetes.io/part-of=ibmas-lakehouse-demo` label — otherwise WARN and exit 1). Objects
 without this demo's owner marker are kept and listed. `bin/demo reset` runs it unless
-`--keep-cpd`. The `ibmas-demo-reporting` group and the roles added to `cpadmin` are kept on
+`--keep-cpd`. The `ibmas-demo-reporting` group and the roles added to `<cpd-admin-user>` are kept on
 purpose (the users API replaces the whole role list) — remove them in Administration →
 Access control if you need a blank cluster.
 
 ## Known limits
 
 - One pod, one volume on the cluster's default NFS storage class: fine for a demo, not highly available, no backups.
-- PostgreSQL 18.1, the newest build of the OpenShift-friendly image; upstream is further along (the dbt repo pins 18.6).
+- PostgreSQL 18.1, the newest build of the OpenShift-friendly image; upstream is further along (the [dbt](https://docs.getdbt.com/) repo pins 18.6).
 - No TLS inside the cluster.

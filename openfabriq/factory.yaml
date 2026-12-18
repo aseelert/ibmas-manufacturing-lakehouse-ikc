@@ -1,0 +1,36 @@
+# The Manufacturing lakehouse IKC factory: issues in, reviewed pull requests out, a person merges.
+# Engine: openfabriq, in the ibmas-openfabriq Docker container on the owner's Mac
+# (aseelert/bublex: docker/factory/compose.yml, docs/factory.md).
+name: Manufacturing lakehouse IKC factory
+description: From a labeled issue to a checked, reviewed pull request for ibmas-manufacturing-lakehouse-ikc. One agent builds, a second reviews it before the pull request opens, the owner merges.
+repository: aseelert/ibmas-manufacturing-lakehouse-ikc
+maintainers: [aseelert] # only this account's labels and comments start work
+model: sonnet # default model; the reviewer overrides it with opus
+timezone: Europe/Berlin
+
+setup: scripts/setup-python.sh requirements.txt requirements-docs.txt
+
+commands: # by name; scripts/... are files of openfabriq/scripts/
+  docs: scripts/docs.sh # mkdocs build --strict, as CI does
+  shell: scripts/shell-syntax.sh # bash -n on bin/demo and every .sh file
+  python: scripts/python-syntax.sh # python -m compileall on the Python files
+
+# What the engine runs itself before a pull request may leave the machine.
+checks: [docs, shell, python]
+
+limits:
+  usd_per_run: 10 # an estimate on the Claude subscription (list prices); the plan's quota is the real limit
+  usd_per_day: 60
+  minutes_per_run: 60
+  review_rounds: 3
+
+# The wiki: a map of the code in wiki/, written by an agent of the engine, by pull request. On request
+# (the studio's Wiki page or `openfabriq run wiki`).
+wiki:
+  folder: wiki
+  refresh: manual
+
+# Learning: every Monday at 08:00 the engine studies the runs that failed and proposes the missing rule.
+learning: true
+
+answer_mentions: true # "@openfabriq do X" on the factory's own pull request sends the implementer back

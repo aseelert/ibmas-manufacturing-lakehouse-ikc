@@ -83,3 +83,7 @@ certs/cacerts*
 .state/kafka-probe.md
 # Kafka Connect Iceberg sink plugin (downloaded by 03-kafka/kafka-compose, sha256-pinned)
 03-kafka/connect-plugins/
+
+# openfabriq factory: local engine state and the environments its setup creates
+.openfabriq/
+node_modules/
